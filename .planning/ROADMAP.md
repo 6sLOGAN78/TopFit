@@ -39,7 +39,7 @@ SPEC.md §17 used phases 0–10. This roadmap compresses them into 6 coarse phas
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundations & Walking-Skeleton Deploy** - Pinned monorepo, CI, and a live API + pgvector on the production custom domain from day 1 (completed 2026-11-21)
-- [ ] **Phase 2: Live Jobs Index** - Source spike, then scheduled, idempotent, normalised, embedded ingestion from the free source mix (Greenhouse/Lever/Ashby boards, Internshala, Remotive, Arbeitnow, RemoteOK, Jobicy; Adzuna adapter ready but disabled), plus the LLM gateway and tasks queue
+- [x] **Phase 2: Live Jobs Index** - Source spike, then scheduled, idempotent, normalised, embedded ingestion from the free source mix (Greenhouse/Lever/Ashby boards, Internshala, Remotive, Arbeitnow, RemoteOK, Jobicy; Adzuna adapter ready but disabled), plus the LLM gateway and tasks queue (completed 2026-12-11)
 - [ ] **Phase 3: Hybrid Search & Eval Baseline** - Correct lexical + vector + RRF retrieval with hard filters, guest search UI with chips, and a frozen-snapshot eval with a CI gate
 - [ ] **Phase 4: Profiles, Ranking & Personalised Feed** - Resume → editable profile, services/ + pure rank(), cached LLM rerank with degraded mode, fit labels, save/skip, ablation, guest-session security
 - [ ] **Phase 5: Grounded Agent, Memory & MVP Launch** - Streaming tool-calling chat with grounding and cross-session memory, profile page, accessibility polish, Sentry, README: MVP is live
@@ -117,7 +117,7 @@ Plans:
      - runnable against the fake provider in tests
 
      Background jobs enqueued in `tasks` are picked up by the worker exactly once, using `SKIP LOCKED`.
-**Plans:** 16/18 plans executed
+**Plans:** 18/21 plans complete
 
 Plans:
 **Wave 1**
@@ -168,11 +168,11 @@ Plans:
 
 **Wave 11** *(blocked on Wave 10 completion)*
 
-- [ ] 02-15-PLAN.md — Production secrets, one-off-container backfill of all free sources, morning-read check, eval label review and ING-12 verdict against 1500 in ADR 0001 (owner checkpoints)
+- [x] 02-15-PLAN.md — Production secrets, one-off-container backfill of all free sources, morning-read check, eval label review and ING-12 verdict against 1500 in ADR 0001 (owner checkpoints)
 
 **Wave 12** *(gap closure; blocked on 02-14 and 02-16)*
 
-- [ ] 02-18-PLAN.md — Gap closure: board-drop expiry with guarded age fallback, one-board-at-a-time ingest memory bound (Greenhouse OOM risk), cheap readyz + hidden SQL params (CR-01/WR-04), Lever/Ashby display names, Jobicy geo validation, ECB FX refresh (ING-08, ING-13, NORM-04, OPS-02, OPS-04, SEC-07)
+- [x] 02-18-PLAN.md — Gap closure: board-drop expiry with guarded age fallback, one-board-at-a-time ingest memory bound (Greenhouse OOM risk), cheap readyz + hidden SQL params (CR-01/WR-04), Lever/Ashby display names, Jobicy geo validation, ECB FX refresh (ING-08, ING-13, NORM-04, OPS-02, OPS-04, SEC-07)
 
 **Research**: Yes. Run `/gsd:plan-phase --research-phase 2`: live Adzuna quota, `results_per_page`/`max_days_old`/`sort_by`, ToS on storing descriptions; Greenhouse/Lever board APIs as a fallback volume source.
 

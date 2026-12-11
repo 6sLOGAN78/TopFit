@@ -1,7 +1,8 @@
 ---
 phase: 02-live-jobs-index
 verified: 2026-12-11T11:04:15Z
-status: human_needed
+status: passed
+resolved: 2026-12-11 (owner: "Fix both, then close")
 score: 5/5 roadmap success criteria verified (SC2 relies on owner-measured production evidence in ADR 0001)
 overrides_applied: 0
 deferred:
@@ -168,3 +169,13 @@ No blocking gaps. All five roadmap success criteria and all 23 Phase 2 requireme
 
 _Verified: 2026-12-11T11:04:15Z_
 _Verifier: Claude (gsd-verifier)_
+
+## Resolution (2026-12-11)
+
+The owner chose "Fix both, then close":
+- **Arbeitnow pacing:** `min_interval_seconds` raised from 1.0 to 3.0 in `backend/config/sources.yaml`. 40 pages now take about 2 min, and the morning read still ends well before 01:00 UTC. The next scheduled runs should end `succeeded`; check them in `ingest_runs`.
+- **Worker memory:** `mem_limit` raised from 1g to 1536m in `deploy/compose.prod.yaml`. The host has 4 GB, and api plus db use about 0.6 GB at rest.
+- **Production numbers:** the owner accepted the ADR 0001 recheck of 2026-12-11 as the production evidence for SC2.
+- **Internshala:** remains a follow-up under plan 02-21.
+
+Phase 2 is closed as **passed**. Plans 02-19, 02-20 and 02-21 are deferred.
