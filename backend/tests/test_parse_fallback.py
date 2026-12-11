@@ -169,8 +169,8 @@ async def test_failures_degrade_to_rules_only(engine: AsyncEngine, provider: Fak
 
 
 @pytest.mark.usefixtures("clean_db")
-async def test_default_timeout_is_1_2_seconds() -> None:
-    assert get_settings().parse_fallback_timeout_seconds == 1.2
+async def test_default_timeout_is_3_seconds() -> None:
+    assert get_settings().parse_fallback_timeout_seconds == 3.0
 
 
 @pytest.mark.usefixtures("clean_db")

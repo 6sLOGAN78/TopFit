@@ -54,7 +54,11 @@ uv run ranker eval parse --variants rules,haiku,jev --yes   # paid calls need --
 - **Haiku is too slow for the current budget.** Its p95 of 2.8 s is far above the 1.2 s budget.
 - **Jev is worse than Haiku on every axis here,** at about 7× the cost per query.
 
-## Decision input (owner)
+## Decision (owner, 2026-12-12)
+
+Raise `parse_fallback_timeout_seconds` from 1.2 to **3.0 s**. Only queries with residue the rules can't map trigger the fallback. Results are cached per normalised query, so a repeated query doesn't wait again.
+
+## Decision input (as presented)
 
 - **Jev stays off** (`JEV_ENABLED=false`). ADR 0006 has the measurement.
 - **The fallback timeout needs an owner decision.** Options:

@@ -33,7 +33,8 @@ class Settings(BaseSettings):
     jev_enabled: bool = False
     jev_model: str = "typesafe/jev-router"
     jev_reserve_usd: float = 0.001
-    parse_fallback_timeout_seconds: float = 1.2
+    # 3 s: Haiku via OpenRouter p95 2.8 s; 1.2 s cancelled 52/53 calls (docs/evals/query-parse.md)
+    parse_fallback_timeout_seconds: float = 3.0
     rate_limit_enabled: bool = True
     rate_limit_guest_per_hour: int = 60
     rate_limit_ip_per_hour: int = 300

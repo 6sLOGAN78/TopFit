@@ -142,4 +142,4 @@ def test_settings_defaults() -> None:
     assert s.jev_enabled is False
     assert s.jev_model == "typesafe/jev-router"
     assert s.jev_reserve_usd == 0.001
-    assert s.parse_fallback_timeout_seconds == 1.2
+    assert s.parse_fallback_timeout_seconds == 3.0
