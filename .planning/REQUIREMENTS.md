@@ -16,40 +16,40 @@
 - [x] **FND-03** [MVP]: Every PR runs lint (ruff), type-check (pyright), tests and Docker build in GitHub Actions
 - [x] **FND-04** [MVP]: A walking skeleton (API with the embedding model loaded + Postgres with pgvector) is deployed to the target host in the first phase, proving memory fit, pgvector version and cold-start behaviour before feature work
 - [x] **FND-05** [MVP]: The embedding model is baked into the Docker image (`FASTEMBED_CACHE_PATH`), so startup needs no network download
-- [ ] **FND-06** [MVP]: All LLM calls go through one gateway (`ranker/llm/`) with timeout, retry, per-call logging to `llm_calls`, monthly budget check, a fake provider for tests, typed structured outputs (no free-form `dict` fields) and correct pass-through of thinking/tool content blocks
-- [ ] **FND-07**: Async background work (memory extraction, feedback-vector updates, embedding backfill) runs through a Postgres `tasks` table using `SKIP LOCKED`, processed by the worker
+- [x] **FND-06** [MVP]: All LLM calls go through one gateway (`ranker/llm/`) with timeout, retry, per-call logging to `llm_calls`, monthly budget check, a fake provider for tests, typed structured outputs (no free-form `dict` fields) and correct pass-through of thinking/tool content blocks
+- [x] **FND-07**: Async background work (memory extraction, feedback-vector updates, embedding backfill) runs through a Postgres `tasks` table using `SKIP LOCKED`, processed by the worker
 - [ ] **FND-08** [MVP]: Route handlers and agent tools both call one `services/` layer; ranking exposes a DB-free `rank(candidates, user, config)` function used by production, evals and weight tuning alike
 
 ### Ingestion (ING)
 
-- [ ] **ING-00** [MVP]: Before ingestion code is written, real per-source volumes, quotas and terms are measured and recorded (Remotive returned 16 jobs on 2026-11-21; Adzuna free quota ≈ 250 calls/day unconfirmed), and the source mix is chosen to reach the job-count target
-- [ ] **ING-01** [MVP]: System ingests Remotive jobs at most 4 times/day, honouring its terms (attribution, no signup wall in front of its jobs)
-- [ ] **ING-02** [MVP]: System ingests Adzuna India jobs within the measured daily quota (search terms × cities × pages budgeted in `config/sources.yaml`)
+- [x] **ING-00** [MVP]: Before ingestion code is written, real per-source volumes, quotas and terms are measured and recorded (Remotive returned 16 jobs on 2026-11-21; Adzuna free quota ≈ 250 calls/day unconfirmed), and the source mix is chosen to reach the job-count target
+- [x] **ING-01** [MVP]: System ingests Remotive jobs at most 4 times/day, honouring its terms (attribution, no signup wall in front of its jobs)
+- [x] **ING-02** [MVP]: System ingests Adzuna India jobs within the measured daily quota (search terms × cities × pages budgeted in `config/sources.yaml`)
 - [ ] **ING-03**: System ingests the monthly HN "Who is hiring" thread and turns top-level comments into structured job records via the LLM gateway, cached by comment ID and hash
 - [x] **ING-04** [MVP]: Each source is a plugin implementing one `SourceAdapter` interface; adding a source touches only `ingest/sources/`
-- [ ] **ING-05** [MVP]: Ingestion is idempotent: re-running a batch leaves the database unchanged (upsert on `source, source_job_id`; `content_hash` detects changes)
+- [x] **ING-05** [MVP]: Ingestion is idempotent: re-running a batch leaves the database unchanged (upsert on `source, source_job_id`; `content_hash` detects changes)
 - [x] **ING-06** [MVP]: Every run is recorded in `ingest_runs` with fetched / inserted / updated / unchanged / expired / failed counts and errors
-- [ ] **ING-07** [MVP]: Source calls retry with exponential backoff and jitter on 429/5xx (max 5 tries)
+- [x] **ING-07** [MVP]: Source calls retry with exponential backoff and jitter on 429/5xx (max 5 tries)
 - [x] **ING-08** [MVP]: Jobs expire by per-source rules: "not seen in 2 complete runs" only for sources fetched in full; age-based (30–45 days) for quota-capped sources like Adzuna; 45 days after thread date for HN. No expiry happens when a run fetched under 50% of its normal volume
-- [ ] **ING-09** [MVP]: Embeddings and skills are recomputed only when `content_hash` changes
+- [x] **ING-09** [MVP]: Embeddings and skills are recomputed only when `content_hash` changes
 - [ ] **ING-10**: Cross-source duplicates collapse to one canonical job; the dedupe key keeps seniority (junior and senior roles at the same company stay separate); when a canonical job expires, the next duplicate is promoted
-- [ ] **ING-11** [MVP]: Admin can trigger one source from the CLI (`ranker ingest <source>`) or an admin endpoint
+- [x] **ING-11** [MVP]: Admin can trigger one source from the CLI (`ranker ingest <source>`) or an admin endpoint
 - [x] **ING-12** [MVP]: Production index holds a target number of active tech jobs set in ING-00 (aim ≥ 10k; record the real achievable number if the sources can't reach it)
-- [ ] **ING-13**: System ingests public Greenhouse/Lever job boards for a curated company list (pulled into v1 if ING-00 shows the job-count target can't be reached otherwise)
+- [x] **ING-13**: System ingests public Greenhouse/Lever job boards for a curated company list (pulled into v1 if ING-00 shows the job-count target can't be reached otherwise)
 
 ### Normalisation (NORM)
 
-- [ ] **NORM-01** [MVP]: Descriptions are stripped to clean text (`description_clean`), keeping the raw version; job HTML is never rendered raw in the UI
+- [x] **NORM-01** [MVP]: Descriptions are stripped to clean text (`description_clean`), keeping the raw version; job HTML is never rendered raw in the UI
 - [x] **NORM-02** [MVP]: Location is normalised to city, country and remote type, with Indian aliases (Bangalore → Bengaluru, Gurgaon → Gurugram, NCR → Delhi/Gurugram/Noida)
 - [x] **NORM-03** [MVP]: Each job has `remote_eligibility` (regions it is open to, e.g. worldwide / India / APAC / US-only / unknown); US- or EU-only remote jobs do not count as remote matches for an India-based user by default
 - [x] **NORM-04** [MVP]: Salary is parsed (₹12–18 LPA, lakh, $120k–150k, monthly) into min/max/currency/period and INR annual; Adzuna predicted salaries are flagged and treated as estimates
 - [x] **NORM-05** [MVP]: Seniority and employment type are inferred by rules, with LLM fallback only when rules return unknown
-- [ ] **NORM-06** [MVP]: Skills are extracted against a curated taxonomy (≥ 400 canonical skills with aliases), handling C++, C#, Go, .NET and Node.js correctly
-- [ ] **NORM-07** [MVP]: Company names are normalised into a `companies` table
+- [x] **NORM-06** [MVP]: Skills are extracted against a curated taxonomy (≥ 400 canonical skills with aliases), handling C++, C#, Go, .NET and Node.js correctly
+- [x] **NORM-07** [MVP]: Company names are normalised into a `companies` table
 
 ### Search (SRCH)
 
-- [ ] **SRCH-01** [MVP]: Jobs are embedded locally with `BAAI/bge-small-en-v1.5` (384d, fastembed) and stored in pgvector with the embedding model name per row; backfill CLI exists
+- [x] **SRCH-01** [MVP]: Jobs are embedded locally with `BAAI/bge-small-en-v1.5` (384d, fastembed) and stored in pgvector with the embedding model name per row; backfill CLI exists
 - [ ] **SRCH-02** [MVP]: Lexical search uses Postgres full-text with OR-style matching for natural-language queries (not all-terms-must-match) and a `simple`-config skills vector so tech terms survive tokenisation
 - [ ] **SRCH-03** [MVP]: Vector search reliably returns the requested top-K: exact search or HNSW with `ef_search` ≥ K and iterative scans, chosen by a recorded benchmark; legs query `jobs` directly so planned indexes are used (verified with `EXPLAIN ANALYZE`) and a test asserts full row counts
 - [ ] **SRCH-04** [MVP]: Lexical and vector candidates merge with Reciprocal Rank Fusion (k = 60)
@@ -147,7 +147,7 @@
 ### Operations (OPS)
 
 - [x] **OPS-01** [MVP]: Production runs on a public HTTPS custom domain (default plan: one small VPS running Postgres, api, worker and Caddy via Docker Compose, web on Vercel or the same host; fallback Neon + Railway)
-- [ ] **OPS-02** [MVP]: Scheduled ingestion runs in exactly one worker process (never inside multi-worker API processes or on a host that sleeps)
+- [x] **OPS-02** [MVP]: Scheduled ingestion runs in exactly one worker process (never inside multi-worker API processes or on a host that sleeps)
 - [ ] **OPS-03** [MVP]: Alembic migrations run automatically on deploy; deploy runs a `/readyz` + one-search smoke test
 - [x] **OPS-04** [MVP]: `/healthz` and `/readyz` (DB reachable, model loaded) exist; JSON logs carry request IDs
 - [ ] **OPS-05** [MVP]: Errors go to Sentry (or equivalent); an uptime monitor pings `/healthz`
@@ -207,31 +207,31 @@ Deferred. Tracked but not in the current roadmap.
 | FND-03 | Phase 1 | Complete |
 | FND-04 | Phase 1 | Complete |
 | FND-05 | Phase 1 | Complete |
-| FND-06 | Phase 2 | Pending |
-| FND-07 | Phase 2 | Pending |
+| FND-06 | Phase 2 | Complete |
+| FND-07 | Phase 2 | Complete |
 | FND-08 | Phase 4 | Pending |
-| ING-00 | Phase 2 | Pending |
-| ING-01 | Phase 2 | Pending |
-| ING-02 | Phase 2 | Pending |
+| ING-00 | Phase 2 | Complete |
+| ING-01 | Phase 2 | Complete |
+| ING-02 | Phase 2 | Complete |
 | ING-03 | Phase 6 | Pending |
 | ING-04 | Phase 2 | Complete |
-| ING-05 | Phase 2 | Pending |
+| ING-05 | Phase 2 | Complete |
 | ING-06 | Phase 2 | Complete |
-| ING-07 | Phase 2 | Pending |
+| ING-07 | Phase 2 | Complete |
 | ING-08 | Phase 2 | Complete |
-| ING-09 | Phase 2 | Pending |
+| ING-09 | Phase 2 | Complete |
 | ING-10 | Phase 6 | Pending |
-| ING-11 | Phase 2 | Pending |
+| ING-11 | Phase 2 | Complete |
 | ING-12 | Phase 2 | Complete |
-| ING-13 | Phase 2 | Pending |
-| NORM-01 | Phase 2 | Pending |
+| ING-13 | Phase 2 | Complete |
+| NORM-01 | Phase 2 | Complete |
 | NORM-02 | Phase 2 | Complete |
 | NORM-03 | Phase 2 | Complete |
 | NORM-04 | Phase 2 | Complete |
 | NORM-05 | Phase 2 | Complete |
-| NORM-06 | Phase 2 | Pending |
-| NORM-07 | Phase 2 | Pending |
-| SRCH-01 | Phase 2 | Pending |
+| NORM-06 | Phase 2 | Complete |
+| NORM-07 | Phase 2 | Complete |
+| SRCH-01 | Phase 2 | Complete |
 | SRCH-02 | Phase 3 | Pending |
 | SRCH-03 | Phase 3 | Pending |
 | SRCH-04 | Phase 3 | Pending |
@@ -305,7 +305,7 @@ Deferred. Tracked but not in the current roadmap.
 | SEC-07 | Phase 1 | Complete |
 | SEC-08 | Phase 6 | Pending |
 | OPS-01 | Phase 1 | Complete |
-| OPS-02 | Phase 2 | Pending |
+| OPS-02 | Phase 2 | Complete |
 | OPS-03 | Phase 3 | Pending |
 | OPS-04 | Phase 1 | Complete |
 | OPS-05 | Phase 5 | Pending |

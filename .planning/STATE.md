@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Phase 3 UI-SPEC approved
-last_updated: "2026-11-22T16:50:46.259Z"
+status: ready_to_plan
+stopped_at: Phase 2 complete (18/21) — ready to discuss Phase 03
+last_updated: 2026-12-11T11:22:37.731Z
 last_activity: 2026-11-22 -- Phase 3 planning complete
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 39
-  completed_plans: 24
+  completed_plans: 37
   percent: 17
 ---
 
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-21)
 
 **Core value:** A user describes what they want (by resume or conversation) and gets a short list of real, currently open jobs ranked well for them, with honest reasons. Hybrid search and ranking over a fresh index must still work when the LLM is unavailable.
-**Current focus:** Phase 02 — live jobs index
+**Current focus:** Phase 03 — hybrid search eval baseline
 
 ## Current Position
 
-Phase: 02
-Plan: 3-16 complete (15 of 17 Phase 2 plans have summaries; 02-15 and 02-17 remain)
-Status: Ready to execute
-Last activity: 2026-11-22 -- Phase 3 planning complete
+Phase: 03
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-11
 
 Progress: [██████████] 96%
 
@@ -36,7 +36,7 @@ Progress: [██████████] 96%
 
 **Velocity:**
 
-- Total plans completed: 7
+- Total plans completed: 25
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -45,6 +45,7 @@ Progress: [██████████] 96%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 7 | - | - |
+| 2 | 18 | - | - |
 
 **Recent Trend:**
 
