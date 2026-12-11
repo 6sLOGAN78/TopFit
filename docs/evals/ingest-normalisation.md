@@ -48,8 +48,8 @@ smoke test, not as precision estimates, and grow the set before quoting them ext
 - Labels were written by Claude from reading each posting's text and source fields, before the
   first scoring run. They were not copied from normaliser output and the normaliser was not run on
   the set before labelling. Every record has `labelled_by: "claude"` and `reviewed: false`.
-- Owner-reviewed labels: **0 of 78**. Plan 02-15 asks the owner to review at least 20 and set
-  `reviewed: true`; update this count then.
+- Owner-reviewed labels: **20 of 78** (owner reply "labels-ok", 2026-11-23; no corrections, so
+  the numbers below are unchanged by the review). Re-run 2026-12-11, same results.
 - `in_scope` follows ADR 0002: engineering and data roles in; product, design, support, sales,
   recruiting and marketing out; remote anywhere in; on-site or hybrid in India in; on-site or
   hybrid elsewhere out. A tech role abroad whose work mode the text does not state is ambiguous
@@ -119,4 +119,4 @@ Not fixed in this plan on purpose; fixing them against this set would overfit it
 - Capture a second, in-scope-biased sample (filter to tech titles before spreading) and the
   Internshala listings once the challenge page clears, to reach at least 100 records with 40 or
   more in-scope.
-- Owner review of 20 or more labels (plan 02-15), then record the count here.
+- ~~Owner review of 20 or more labels (plan 02-15)~~ done: 20 reviewed, no corrections.

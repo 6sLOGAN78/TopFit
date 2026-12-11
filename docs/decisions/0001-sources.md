@@ -147,5 +147,90 @@ Spot checks: Bengaluru and Gurugram canonical names are present; `visa_sponsorsh
 
 78 labelled real postings, 0 of 78 owner-reviewed so far. in_scope accuracy 0.91 (n 70); remote_type 0.89, seniority 0.89, employment_type 1.00, salary 1.00, city 1.00, remote_eligibility 0.67, industry 0.44 (n 9 each). Small-sample smoke test, not precision estimates.
 
-ING-12 status: pending-backfill
+Status at this measurement: pending-backfill (superseded by the recheck below).
 Count is above target (1838 vs 1500) but the first full morning read and one intraday scheduled run have not completed yet, so the verdict stays pending until the Task 3 recheck after 24 h.
+
+## Production recheck (2026-12-11)
+
+The host is now an Azure VM (52.140.122.107, 4 GB) behind topfit.duckdns.org. The site moved there from GCP after the first measurement. Two weeks of scheduled runs have completed, at alembic head 0007.
+
+Checks:
+- readyz ok: pgvector 0.8.7, 384-d embedding, model loaded.
+- Exactly one scheduler leader. The worker log shows two `scheduler_lock_acquired` events: at start (2026-11-28) and after one worker restart (2026-12-04 22:25). Only one worker runs.
+
+### Counts
+
+| Measure | 2026-11-22 | 2026-12-11 |
+|---|---|---|
+| Active canonical jobs with an embedding | 1838 | **2927** |
+| Active-job target | 1500 | 1500 |
+| Active jobs, all rows | 2063 | 3303 (376 duplicates grouped) |
+| Canonical without an embedding | 0 | 0 |
+| Ghost-flagged (active) | 841 | 962 |
+| Multi-source groups (active) | 13 | 35 |
+| Adzuna calls | 0 | 0 |
+
+Active canonical jobs per source: arbeitnow 1263, greenhouse 665, ashby 418, jobicy 373, remoteok 131, lever 72, remotive 5, internshala 0.
+
+Without Arbeitnow, which is mostly German postings, the count is 1664. That is still above target.
+
+Cities: Bengaluru 205, Gurugram 34.
+
+### Scheduled runs, last 24 h
+
+Every enabled source has 2 scheduled runs in the last 24 h, Remotive included. All have D-20 counters populated.
+
+The morning read finished by 23:31 UTC for every source, inside the 01:00 UTC limit:
+
+| Source | Morning read finished (UTC) |
+|---|---|
+| greenhouse | 22:00 |
+| lever | 22:15 |
+| ashby | 22:25 |
+| internshala | 22:35 |
+| arbeitnow | 23:08 |
+| remoteok | 23:15 |
+| jobicy | 23:20 |
+| remotive | 23:30 |
+
+| source | status (24 h) | fetched | in_scope | inserted | updated | unchanged | expired |
+|---|---|---|---|---|---|---|---|
+| greenhouse | succeeded ×2 | 4317 | 806 | 7 | 25 | 774 | 15 |
+| lever | succeeded ×2 | 359 | 72 | 1 | 1 | 70 | 0 |
+| ashby | succeeded ×2 | 1372 | 459 | 1 | 0 | 458 | 3 |
+| arbeitnow | partial ×2 | 3395 | 472 | 53 | 201 | 218 | 0 |
+| remoteok | succeeded ×2 | 100 | 36 | 6 | 0 | 30 | 11 |
+| jobicy | succeeded ×2 | 50 | 10 | 10 | 0 | 0 | 15 |
+| remotive | succeeded ×2 | 14 | 6 | 0 | 0 | 6 | 0 |
+| internshala | failed ×2 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Each row shows the latest run's counters.
+
+### Known issues (follow-ups, not blockers for ING-12)
+
+- **Arbeitnow 429s.** Most runs get HTTP 429 partway through pagination: 25 partial runs in 14 days, at `min_interval_seconds: 1.0`, 40 pages max.
+  - Partial runs correctly expire nothing.
+  - So stale Arbeitnow jobs are only removed by the occasional complete run: 1238 expired on 2026-12-05, 269 on 2026-12-06.
+  - Fix: slow the paging (for example 3 s) or honour `retry-after`.
+- **Internshala** still serves a bot-challenge page from the server. 28 failed runs in 14 days, nothing written or expired.
+  - Plan 02-21 covers retrying it with Scrapling, under the owner's relaxed scraping policy of 2026-11-28 (no challenge bypass).
+- **Worker memory** is at its limit: 995 MiB of 1 GiB at rest, cgroup peak 1026 MiB. The worker restarted once (2026-12-04 22:25) during the Ashby window. The current container shows `OOMKilled=false`; the cause of the earlier exit was not recorded.
+  - Fix: raise the worker `mem_limit` (the host has 4 GB), or find what holds memory after runs.
+- **Enrichment** works: 6531 `enrich_job` tasks done, plus 19 backlog sweeps. LLM spend this month is 2315 calls, $0.50.
+
+### Ingestion eval
+
+20 of 78 records owner-reviewed ("labels-ok", no corrections). Headline unchanged:
+
+| Field | Accuracy | n |
+|---|---|---|
+| in_scope | 0.91 | 70 |
+| remote_type | 0.89 | 9 |
+| seniority | 0.89 | 9 |
+| employment_type | 1.00 | 9 |
+| salary | 1.00 | 9 |
+| city | 1.00 | 9 |
+| remote_eligibility | 0.67 | 9 |
+| industry | 0.44 | 9 |
+
+ING-12 status: met
