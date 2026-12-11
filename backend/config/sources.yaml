@@ -244,7 +244,9 @@ arbeitnow:
   max_runs_per_day: 4
   url: https://www.arbeitnow.com/api/job-board-api
   max_pages: 40
-  min_interval_seconds: 1.0
+  # 1.0 s hit HTTP 429 partway through most runs (25 partial in 14 days, ADR 0001 recheck
+  # 2026-12-11), so stale jobs only expired on rare complete runs; 3 s keeps 40 pages ~2 min
+  min_interval_seconds: 3.0
   schedule:
     - {hour: 23, minute: 5, batch: morning}   # 04:35 IST
     - {hour: 11, minute: 5}                   # 16:35 IST

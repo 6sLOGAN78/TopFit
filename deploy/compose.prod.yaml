@@ -43,7 +43,8 @@ services:
     init: true
     restart: unless-stopped
     stop_grace_period: 10s
-    mem_limit: 1g
+    # 1g sat at ~995 MiB at rest with one restart on 2026-12-04 (ADR 0001 recheck); host has 4 GB
+    mem_limit: 1536m
     depends_on:
       db:
         condition: service_healthy
