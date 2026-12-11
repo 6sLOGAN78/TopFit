@@ -36,4 +36,19 @@ Two live calls on 2026-11-22 with a strict `json_schema` query-parse prompt both
 
 ## Measurement
 
-Plan 03-14 records the D-17 comparison here: parse accuracy against the labelled query set, latency p50/p95, cost per call, and the distribution of routed models for Jev versus Haiku.
+Measured 2026-12-11 (plan 03-14) on the 53-query gold set. Full tables are in `docs/evals/query-parse.md`.
+
+With the production 1.2 s fallback timeout, 52 of 53 Haiku calls and 53 of 53 Jev calls were cancelled. Both variants therefore equal rules alone: 79.2% exact.
+
+With an 8 s timeout, which measures the models themselves:
+
+| Variant | Exact (4 filters) | Role family | p50 | p95 | $/1k queries | Failures |
+|---|---|---|---|---|---|---|
+| Haiku | 94.3% | 90.6% | 1.6 s | 2.8 s | $0.15 | 0 |
+| Jev | 88.7% | 47.2% | 2.4 s | 4.1 s | $0.99 | 13 of 53 invalid |
+
+Jev routing: z-ai/glm-5.4 23, openai/gpt-6-luna 8, openai/gpt-6.2-sol 3, deepseek-v4.1-flash 2, claude-opus-5.5 2, kimi-k3.1-pro 1, amazon/ergo-1.0 1, failed 13.
+
+**Outcome:** Jev stays off in production (`JEV_ENABLED=false`). It is less accurate, slower, about 7× the cost per query and less reliable than Haiku. Revisit only if its routing becomes pinnable or its structured-output failures drop.
+
+The production fallback timeout itself is a separate open decision; see `docs/evals/query-parse.md`.
