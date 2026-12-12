@@ -199,7 +199,7 @@ Plans:
   5. Every production deploy runs Alembic migrations automatically, then a `/readyz` + one-search smoke test.
   6. The API contract is typed end to end: `docs/openapi.json` is regenerated from the Pydantic models and a stale copy fails CI; the web app uses Zod schemas and a typed query client generated from it, so a breaking API change fails the web build; `/api/docs` shows a Scalar API reference; Schemathesis runs against every endpoint and finds no 5xx or schema-mismatched responses.
 
-**Plans**: 14 plans (7 waves)
+**Plans**: 20 plans (7 waves + 4 gap-closure waves)
 
 Plans:
 **Wave 1**
@@ -236,6 +236,26 @@ Plans:
 **Wave 7** *(blocked on Wave 6 completion)*
 
 - [x] 03-14-PLAN.md — Owner blind review, weight tuning (ADR 0005), baseline + armed CI gate, live D-17 run
+
+**Gap closure (from 03-VERIFICATION.md)**
+
+*Gap Wave 1*
+
+- [ ] 03-15-PLAN.md — SRCH-05 backend: employment-type and posted-within filters (contract, SQL, API, rules parser, chips, openapi.json)
+- [ ] 03-16-PLAN.md — SRCH-06: local CPU-pinned 46k-row synthetic bench (bench_synth, recall, k6) and pre-fix baseline
+
+*Gap Wave 2* *(blocked on Gap Wave 1)*
+
+- [ ] 03-17-PLAN.md — SRCH-05 web: regenerated client, Job type / Posted within chips, set-aside and relax wording
+- [ ] 03-18-PLAN.md — SRCH-06: HNSW-orderable vector leg, constant-tsquery GIN lexical leg, parse-fallback outcome logging and share tool
+
+*Gap Wave 3* *(blocked on 03-18)*
+
+- [ ] 03-19-PLAN.md — SRCH-06: post-fix re-measure (S1, recall, k6 20 rps), vector_mode by rule, ADR 0004 + query-parse.md honest update
+
+*Gap Wave 4* *(blocked on 03-19)*
+
+- [ ] 03-20-PLAN.md — UI-06: measure always-on set-aside cost, owner decision, apply config or record override
 
 **UI hint**: yes
 **Research**: Yes. Run `/gsd:plan-phase --research-phase 3`. This research is empirical: exact vs HNSW benchmark at ~50k rows, tsvector tokenisation check, k6 at 20 rps with 1 uvicorn worker. Plan explicit spike tasks.
