@@ -40,7 +40,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundations & Walking-Skeleton Deploy** - Pinned monorepo, CI, and a live API + pgvector on the production custom domain from day 1 (completed 2026-11-21)
 - [x] **Phase 2: Live Jobs Index** - Source spike, then scheduled, idempotent, normalised, embedded ingestion from the free source mix (Greenhouse/Lever/Ashby boards, Internshala, Remotive, Arbeitnow, RemoteOK, Jobicy; Adzuna adapter ready but disabled), plus the LLM gateway and tasks queue (completed 2026-12-11)
-- [ ] **Phase 3: Hybrid Search & Eval Baseline** - Correct lexical + vector + RRF retrieval with hard filters, guest search UI with chips, and a frozen-snapshot eval with a CI gate
+- [x] **Phase 3: Hybrid Search & Eval Baseline** - Correct lexical + vector + RRF retrieval with hard filters, guest search UI with chips, and a frozen-snapshot eval with a CI gate (completed 2026-12-12)
 - [ ] **Phase 4: Profiles, Ranking & Personalised Feed** - Resume → editable profile, services/ + pure rank(), cached LLM rerank with degraded mode, fit labels, save/skip, ablation, guest-session security
 - [ ] **Phase 5: Grounded Agent, Memory & MVP Launch** - Streaming tool-calling chat with grounding and cross-session memory, profile page, accessibility polish, Sentry, README: MVP is live
 - [ ] **Phase 6: v1 Completion** - HN + dedupe (+ Greenhouse/Lever if needed), Rocchio/MMR, accounts, full evals + /evals page, admin dashboard, production ops, real-user launch proof
@@ -235,7 +235,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 03-14-PLAN.md — Owner blind review, weight tuning (ADR 0005), baseline + armed CI gate, live D-17 run
+- [x] 03-14-PLAN.md — Owner blind review, weight tuning (ADR 0005), baseline + armed CI gate, live D-17 run
 
 **UI hint**: yes
 **Research**: Yes. Run `/gsd:plan-phase --research-phase 3`. This research is empirical: exact vs HNSW benchmark at ~50k rows, tsvector tokenisation check, k6 at 20 rps with 1 uvicorn worker. Plan explicit spike tasks.

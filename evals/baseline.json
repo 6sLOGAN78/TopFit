@@ -15,5 +15,13 @@
     },
     "pairs": 243,
     "human_reviewed": 0
+  },
+  "second_grader": {
+    "model": "anthropic/claude-opus-5-5",
+    "n": 49,
+    "exact_pct": 75.5,
+    "within1_pct": 100.0,
+    "kappa_quadratic": 0.78,
+    "kappa_linear": 0.683
   }
 }

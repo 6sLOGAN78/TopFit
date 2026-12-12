@@ -27,22 +27,27 @@ uv run ranker eval ranking --mode no-llm --baseline ../evals/baseline.json --max
 | Pool | 243 persona–job pairs: union of the top 20 from lex, vec, hybrid and hybrid_signals |
 | Grades | 0 irrelevant: 63 · 1 weak: 131 · 2 relevant: 42 · 3 ideal: 7 |
 | Graded by | `anthropic/claude-haiku-5.5` via OpenRouter, rubric v1, $0.048 for 243 calls |
-| Human review | **0 of 243 so far.** The owner's blind review (20%, seed 7) is pending, so the agreement section below is not filled in yet |
+| Human review | **0 of 243.** An owner pass was discarded (all 29 grades were 3, including clear mismatches). The seeded 20% sample (49 pairs) was instead re-graded blind by a second model; see below |
 
 **Coverage caveats:**
 - **Thin pools.** Pune, Chennai and Mumbai personas have tiny pools (p03 1, p05 3, p12 2, p13 0). p13 has no judgments and is skipped, so the metrics cover 12 personas.
 - **Small sample.** With 12 personas the 95% bootstrap intervals are wide. Treat differences under about 0.1 nDCG as noise.
 - **Few ideal matches.** Only 7 pairs are grade 3, so MRR (first grade-3 hit) is near zero for every variant. nDCG@10 is the headline metric.
 
-## Agreement (LLM judge vs owner)
+## Agreement (second-model check, not human)
 
-**Not measured yet.** This needs the owner's blind review:
+The seeded 20% sample (`select_review_indices(243, 0.2, seed=7)`, 49 pairs) was re-graded by
+`anthropic/claude-opus-5-5` with rubric v1. It saw the same persona and posting text as the
+review CLI and did not see Haiku's grades. Grades are in `evals/data/second_grader.jsonl`.
 
-```bash
-ranker eval review --blind --fraction 0.2 --seed 7
-```
+| n | Exact | Within 1 | Weighted kappa (quadratic) | Weighted kappa (linear) |
+|---|---|---|---|---|
+| 49 | 75.5% | 100% | 0.78 | 0.68 |
 
-followed by `ranker eval agreement`. Exact agreement, within-one agreement and weighted kappa will go here.
+- **Direction.** Haiku is slightly more generous: its mean grade is 0.16 higher. Most disagreements are Haiku 1 / Opus 0 (5 pairs) and Haiku 2 / Opus 1 (4 pairs). These are postings in the right broad area but with a hard mismatch, such as remote limited to Germany or Switzerland, EMEA-only, or a manager role for an IC request.
+- **What this shows.** Two models from the same vendor agree under the same rubric. It is **not** a human check (EVAL-02, D-14): shared blind spots would not show up here, and no human grade overrides any Haiku grade. The judgments file is unchanged.
+- **Discarded owner pass.** A first owner pass recorded 3 for all 29 pairs it covered. That included an SAP functional role for a fresher Python request and a manufacturing test role for a data-engineer request. This looked like a stuck key, not real judgments, so with the owner's agreement the pass was reset and not used.
+- **Still open.** A real owner blind review (`ranker eval review --blind --fraction 0.2 --seed 7`, then `ranker eval agreement`).
 
 ## Retrieval variants (current production weights v2)
 
@@ -88,7 +93,7 @@ followed by `ranker eval agreement`. Exact agreement, within-one agreement and w
 
 ## Limits
 
-- **Single judge:** one LLM judge and no human agreement yet.
+- **No human agreement yet:** one LLM judge, cross-checked only by a second model (quadratic kappa 0.78 on 49 pairs).
 - **Small sample:** 12 personas.
 - **Stale snapshot:** the 2026-11-22 snapshot predates the board expansion of 2026-11-28.
 - **Next step:** re-snapshot and re-pool after the source-expansion plans (02-19, 02-20, 02-21) to cover more cities.
