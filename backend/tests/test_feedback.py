@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -6,7 +7,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ranker.search.config import ranking_config
+from ranker.search.rank import ProfileCandidate, RankUser, rank
 from ranker.services.interactions import Interaction, load_feedback, record
+from ranker.services.preferences import FeedbackState
 from ranker.services.rerank_cache import PostgresRerankCache
 from tests.fixtures.search.jobs_seed import add_job
 
@@ -61,6 +65,24 @@ async def test_skip(engine: AsyncEngine, client: TestClient) -> None:
         assert len(state.skipped_ids) == 5
         assert await c.scalar(text("SELECT count(*) FROM jobs WHERE status='active'")) == 5
         assert await c.scalar(text("SELECT feedback_version FROM user_profiles")) == 5
+
+    def order(feedback: FeedbackState) -> list[int]:
+        now = datetime.now(UTC)
+        candidates = [
+            ProfileCandidate(10, "a", now, seniority="lead", cities=["Delhi"]),
+            ProfileCandidate(11, "b", now, seniority="mid", cities=["Pune"]),
+            ProfileCandidate(12, "c", now, seniority="mid", cities=["Delhi"], skills=["java"]),
+            ProfileCandidate(13, "d", now, seniority="mid", cities=["Delhi"]),
+        ]
+        user = RankUser(
+            now,
+            avoided_cities=feedback.avoided_cities,
+            avoided_seniority=feedback.avoided_seniority,
+            avoided_skills=feedback.avoided_skills,
+        )
+        return [r.candidate.id for r in rank(candidates, user, ranking_config())]
+
+    assert order(state) == [13, 10, 11, 12]
     prefs = {"cities": ["Pune"], "seniority": ["lead"], "must_have_skills": ["java"]}
     assert client.put("/api/profile", json={"preferences": prefs}, headers=h).status_code == 200
     async with engine.connect() as c:
@@ -68,6 +90,7 @@ async def test_skip(engine: AsyncEngine, client: TestClient) -> None:
         assert not changed.avoided_cities and not changed.avoided_seniority
         assert changed.avoided_skills == {"python"}
         assert changed.preference_hash != state.preference_hash
+        assert order(changed) == [10, 11, 12, 13]
 
 
 async def test_ownership(engine: AsyncEngine, client: TestClient) -> None:
