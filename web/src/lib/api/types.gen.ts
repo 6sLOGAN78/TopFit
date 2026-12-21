@@ -5,6 +5,52 @@ export type ClientOptions = {
 };
 
 /**
+ * CandidateProfile
+ */
+export type CandidateProfile = {
+    /**
+     * Education
+     */
+    education?: Array<Education>;
+    /**
+     * Experience
+     */
+    experience?: Array<Experience>;
+    /**
+     * Full Name
+     */
+    full_name: string | null;
+    /**
+     * Headline
+     */
+    headline: string | null;
+    /**
+     * Location
+     */
+    location: string | null;
+    /**
+     * Primary Roles
+     */
+    primary_roles: Array<string>;
+    /**
+     * Projects
+     */
+    projects?: Array<string>;
+    /**
+     * Seniority
+     */
+    seniority: 'intern' | 'junior' | 'mid' | 'senior' | 'lead';
+    /**
+     * Skills
+     */
+    skills: Array<string>;
+    /**
+     * Years Experience
+     */
+    years_experience: number;
+};
+
+/**
  * Chip
  */
 export type Chip = {
@@ -24,6 +70,28 @@ export type Chip = {
      * Value
      */
     value: string;
+};
+
+/**
+ * Education
+ */
+export type Education = {
+    /**
+     * Degree
+     */
+    degree?: string | null;
+    /**
+     * Field
+     */
+    field?: string | null;
+    /**
+     * Graduation Year
+     */
+    graduation_year?: number | null;
+    /**
+     * Institution
+     */
+    institution: string;
 };
 
 /**
@@ -51,6 +119,36 @@ export type ErrorBody = {
  */
 export type ErrorResponse = {
     error: ErrorBody;
+};
+
+/**
+ * Experience
+ */
+export type Experience = {
+    /**
+     * Company
+     */
+    company: string;
+    /**
+     * End
+     */
+    end?: string | null;
+    /**
+     * Highlights
+     */
+    highlights?: Array<string>;
+    /**
+     * Skills Used
+     */
+    skills_used?: Array<string>;
+    /**
+     * Start
+     */
+    start?: string | null;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 /**
@@ -232,6 +330,130 @@ export type ParsedSummary = {
 };
 
 /**
+ * Preferences
+ */
+export type Preferences = {
+    /**
+     * Avoid Company Stages
+     */
+    avoid_company_stages?: Array<'early' | 'growth' | 'late' | 'public'>;
+    /**
+     * Cities
+     */
+    cities?: Array<string>;
+    /**
+     * Disliked Companies
+     */
+    disliked_companies?: Array<string>;
+    /**
+     * Employment Types
+     */
+    employment_types?: Array<'full_time' | 'internship' | 'contract' | 'part_time'>;
+    /**
+     * Exclude Industries
+     */
+    exclude_industries?: Array<string>;
+    /**
+     * Include Industries
+     */
+    include_industries?: Array<string>;
+    /**
+     * Min Salary Inr Annual
+     */
+    min_salary_inr_annual?: number | null;
+    /**
+     * Must Have Skills
+     */
+    must_have_skills?: Array<string>;
+    /**
+     * Remote Types
+     */
+    remote_types?: Array<'onsite' | 'hybrid' | 'remote'>;
+    /**
+     * Seniority
+     */
+    seniority?: Array<'intern' | 'junior' | 'mid' | 'senior' | 'lead'>;
+    /**
+     * Target Roles
+     */
+    target_roles?: Array<string>;
+};
+
+/**
+ * ProfilePatch
+ */
+export type ProfilePatch = {
+    /**
+     * Education
+     */
+    education?: Array<Education>;
+    /**
+     * Experience
+     */
+    experience?: Array<Experience>;
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Headline
+     */
+    headline?: string | null;
+    /**
+     * Location
+     */
+    location?: string | null;
+    /**
+     * Primary Roles
+     */
+    primary_roles?: Array<string>;
+    /**
+     * Projects
+     */
+    projects?: Array<string>;
+    /**
+     * Seniority
+     */
+    seniority?: 'intern' | 'junior' | 'mid' | 'senior' | 'lead' | null;
+    /**
+     * Skills
+     */
+    skills?: Array<string>;
+    /**
+     * Years Experience
+     */
+    years_experience?: number;
+};
+
+/**
+ * ProfileUpdate
+ */
+export type ProfileUpdate = {
+    preferences?: Preferences | null;
+    profile?: ProfilePatch | null;
+};
+
+/**
+ * ProfileView
+ */
+export type ProfileView = {
+    /**
+     * Has Resume
+     */
+    has_resume?: boolean;
+    preferences?: Preferences;
+    profile?: CandidateProfile | null;
+    /**
+     * Profile Hash
+     */
+    profile_hash?: string | null;
+    /**
+     * Skills Unmapped
+     */
+    skills_unmapped?: Array<string>;
+};
+
+/**
  * ReadyzResponse
  */
 export type ReadyzResponse = {
@@ -261,6 +483,17 @@ export type RelaxOption = {
      * Filter
      */
     filter: 'geo' | 'city' | 'work_mode' | 'seniority' | 'employment_type' | 'posted_within' | 'min_salary' | 'estimates';
+};
+
+/**
+ * ResumeDraft
+ */
+export type ResumeDraft = {
+    profile: CandidateProfile;
+    /**
+     * Skills Unmapped
+     */
+    skills_unmapped: Array<string>;
 };
 
 /**
@@ -579,6 +812,156 @@ export type MetaApiMetaGetResponses = {
 };
 
 export type MetaApiMetaGetResponse = MetaApiMetaGetResponses[keyof MetaApiMetaGetResponses];
+
+export type GetProfileApiProfileGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/profile';
+};
+
+export type GetProfileApiProfileGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetProfileApiProfileGetError = GetProfileApiProfileGetErrors[keyof GetProfileApiProfileGetErrors];
+
+export type GetProfileApiProfileGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileView;
+};
+
+export type GetProfileApiProfileGetResponse = GetProfileApiProfileGetResponses[keyof GetProfileApiProfileGetResponses];
+
+export type UpdateProfileApiProfilePutData = {
+    body: ProfileUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/profile';
+};
+
+export type UpdateProfileApiProfilePutErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Origin or CSRF verification failed
+     */
+    403: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpdateProfileApiProfilePutError = UpdateProfileApiProfilePutErrors[keyof UpdateProfileApiProfilePutErrors];
+
+export type UpdateProfileApiProfilePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileView;
+};
+
+export type UpdateProfileApiProfilePutResponse = UpdateProfileApiProfilePutResponses[keyof UpdateProfileApiProfilePutResponses];
+
+export type DeleteResumeApiProfileResumeDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/profile/resume';
+};
+
+export type DeleteResumeApiProfileResumeDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Origin or CSRF verification failed
+     */
+    403: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteResumeApiProfileResumeDeleteError = DeleteResumeApiProfileResumeDeleteErrors[keyof DeleteResumeApiProfileResumeDeleteErrors];
+
+export type DeleteResumeApiProfileResumeDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteResumeApiProfileResumeDeleteResponse = DeleteResumeApiProfileResumeDeleteResponses[keyof DeleteResumeApiProfileResumeDeleteResponses];
+
+export type UploadResumeApiProfileResumePostData = {
+    body: {
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/profile/resume';
+};
+
+export type UploadResumeApiProfileResumePostErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Origin or CSRF verification failed
+     */
+    403: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UploadResumeApiProfileResumePostError = UploadResumeApiProfileResumePostErrors[keyof UploadResumeApiProfileResumePostErrors];
+
+export type UploadResumeApiProfileResumePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ResumeDraft;
+};
+
+export type UploadResumeApiProfileResumePostResponse = UploadResumeApiProfileResumePostResponses[keyof UploadResumeApiProfileResumePostResponses];
 
 export type ReadyzApiReadyzGetData = {
     body?: never;

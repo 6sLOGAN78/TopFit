@@ -1,7 +1,7 @@
 """Typed LLM output schemas. No free-form dict fields (Claude returns {} for them)."""
 
 from functools import cache
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -120,8 +120,12 @@ _with_city_enum()
 
 __all__ = [
     "SALARY_BUCKETS_LPA",
+    "CandidateProfile",
+    "Education",
     "EmploymentType",
+    "Experience",
     "JobEnrichment",
+    "ProfileSeniority",
     "QueryParseFallback",
     "RemoteEligibility",
     "Seniority",
@@ -171,3 +175,60 @@ def lint_schema(model: type[BaseModel]) -> list[str]:
     out: list[str] = []
     _walk(schema, model.__name__, defs, out, ())
     return out
+
+
+class ProfileFields(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        allow_inf_nan=False,
+    )
+
+    @field_validator("*")
+    @classmethod
+    def check_strings(cls, value: Any) -> Any:
+        # Keep provider JSON Schema within the structured-output subset.
+        values: list[Any] = cast(list[Any], value) if isinstance(value, list) else [value]
+        for item in values:
+            if isinstance(item, str) and (not item or len(item) > 4000 or "\x00" in item):
+                raise ValueError("Expected 1 to 4000 characters without NUL")
+        return cast(Any, value)
+
+
+class Experience(ProfileFields):
+    title: str
+    company: str
+    start: str | None = None
+    end: str | None = None
+    highlights: list[str] = Field(default_factory=list[str])
+    skills_used: list[str] = Field(default_factory=list[str])
+
+
+class Education(ProfileFields):
+    institution: str
+    degree: str | None = None
+    field: str | None = None
+    graduation_year: int | None = None
+
+
+ProfileSeniority = Literal["intern", "junior", "mid", "senior", "lead"]
+
+
+class CandidateProfile(ProfileFields):
+    full_name: str | None
+    headline: str | None
+    years_experience: float
+    seniority: ProfileSeniority
+    skills: list[str]
+    primary_roles: list[str]
+    experience: list[Experience] = Field(default_factory=list[Experience])
+    education: list[Education] = Field(default_factory=list[Education])
+    projects: list[str] = Field(default_factory=list[str])
+    location: str | None
+
+    @field_validator("years_experience")
+    @classmethod
+    def validate_years(cls, value: float) -> float:
+        if not 0 <= value <= 50:
+            raise ValueError("Experience must be between 0 and 50 years")
+        return value

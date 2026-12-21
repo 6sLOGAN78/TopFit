@@ -25,6 +25,16 @@ export const zChip = z.object({
 });
 
 /**
+ * Education
+ */
+export const zEducation = z.object({
+    degree: z.string().nullish(),
+    field: z.string().nullish(),
+    graduation_year: z.int().nullish(),
+    institution: z.string()
+});
+
+/**
  * ErrorBody
  */
 export const zErrorBody = z.object({
@@ -38,6 +48,40 @@ export const zErrorBody = z.object({
  */
 export const zErrorResponse = z.object({
     error: zErrorBody
+});
+
+/**
+ * Experience
+ */
+export const zExperience = z.object({
+    company: z.string(),
+    end: z.string().nullish(),
+    highlights: z.array(z.string()).optional(),
+    skills_used: z.array(z.string()).optional(),
+    start: z.string().nullish(),
+    title: z.string()
+});
+
+/**
+ * CandidateProfile
+ */
+export const zCandidateProfile = z.object({
+    education: z.array(zEducation).optional(),
+    experience: z.array(zExperience).optional(),
+    full_name: z.string().nullable(),
+    headline: z.string().nullable(),
+    location: z.string().nullable(),
+    primary_roles: z.array(z.string()),
+    projects: z.array(z.string()).optional(),
+    seniority: z.enum([
+        'intern',
+        'junior',
+        'mid',
+        'senior',
+        'lead'
+    ]),
+    skills: z.array(z.string()),
+    years_experience: z.number()
 });
 
 /**
@@ -133,6 +177,95 @@ export const zMetaResponse = z.object({
 });
 
 /**
+ * Preferences
+ */
+export const zPreferences = z.object({
+    avoid_company_stages: z.array(z.enum([
+        'early',
+        'growth',
+        'late',
+        'public'
+    ])).optional(),
+    cities: z.array(z.string()).optional(),
+    disliked_companies: z.array(z.string()).optional(),
+    employment_types: z.array(z.enum([
+        'full_time',
+        'internship',
+        'contract',
+        'part_time'
+    ])).optional(),
+    exclude_industries: z.array(z.string()).optional(),
+    include_industries: z.array(z.string()).optional(),
+    min_salary_inr_annual: z.int().gte(0).lte(2147483647).nullish(),
+    must_have_skills: z.array(z.string()).optional(),
+    remote_types: z.array(z.enum([
+        'onsite',
+        'hybrid',
+        'remote'
+    ])).optional(),
+    seniority: z.array(z.enum([
+        'intern',
+        'junior',
+        'mid',
+        'senior',
+        'lead'
+    ])).optional(),
+    target_roles: z.array(z.string()).optional()
+});
+
+/**
+ * ProfilePatch
+ */
+export const zProfilePatch = z.object({
+    education: z.array(zEducation).optional(),
+    experience: z.array(zExperience).optional(),
+    full_name: z.string().nullish(),
+    headline: z.string().nullish(),
+    location: z.string().nullish(),
+    primary_roles: z.array(z.string()).optional(),
+    projects: z.array(z.string()).optional(),
+    seniority: z.enum([
+        'intern',
+        'junior',
+        'mid',
+        'senior',
+        'lead'
+    ]).nullish(),
+    skills: z.array(z.string()).optional(),
+    years_experience: z.number().gte(0).lte(50).optional().default(0)
+});
+
+/**
+ * ProfileUpdate
+ */
+export const zProfileUpdate = z.object({
+    preferences: zPreferences.nullish(),
+    profile: zProfilePatch.nullish()
+});
+
+/**
+ * ProfileView
+ */
+export const zProfileView = z.object({
+    has_resume: z.boolean().optional().default(false),
+    preferences: zPreferences.optional().default({
+        avoid_company_stages: [],
+        cities: [],
+        disliked_companies: [],
+        employment_types: [],
+        exclude_industries: [],
+        include_industries: [],
+        must_have_skills: [],
+        remote_types: [],
+        seniority: [],
+        target_roles: []
+    }),
+    profile: zCandidateProfile.nullish(),
+    profile_hash: z.string().nullish(),
+    skills_unmapped: z.array(z.string()).optional()
+});
+
+/**
  * ReadyzResponse
  */
 export const zReadyzResponse = z.object({
@@ -155,6 +288,14 @@ export const zRelaxOption = z.object({
         'min_salary',
         'estimates'
     ])
+});
+
+/**
+ * ResumeDraft
+ */
+export const zResumeDraft = z.object({
+    profile: zCandidateProfile,
+    skills_unmapped: z.array(z.string())
 });
 
 /**
@@ -306,6 +447,32 @@ export const zSearchJobsApiJobsSearchGetResponse = zSearchResponse;
  * Successful Response
  */
 export const zMetaApiMetaGetResponse = zMetaResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetProfileApiProfileGetResponse = zProfileView;
+
+export const zUpdateProfileApiProfilePutBody = zProfileUpdate;
+
+/**
+ * Successful Response
+ */
+export const zUpdateProfileApiProfilePutResponse = zProfileView;
+
+/**
+ * Successful Response
+ */
+export const zDeleteResumeApiProfileResumeDeleteResponse = z.void();
+
+export const zUploadResumeApiProfileResumePostBody = z.object({
+    file: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zUploadResumeApiProfileResumePostResponse = zResumeDraft;
 
 /**
  * Successful Response

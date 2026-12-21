@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { bootstrapGuestApiAuthGuestPost, getMeApiAuthMeGet, healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost } from '../sdk.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse } from '../types.gen';
+import { bootstrapGuestApiAuthGuestPost, deleteResumeApiProfileResumeDelete, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
 
 /**
  * Trigger Ingest
@@ -207,6 +207,75 @@ export const metaApiMetaGetOptions = (options?: Options<MetaApiMetaGetData>) => 
     },
     queryKey: metaApiMetaGetQueryKey(options)
 });
+
+export const getProfileApiProfileGetQueryKey = (options?: Options<GetProfileApiProfileGetData>) => createQueryKey('getProfileApiProfileGet', options);
+
+/**
+ * Get Profile
+ */
+export const getProfileApiProfileGetOptions = (options?: Options<GetProfileApiProfileGetData>) => queryOptions<GetProfileApiProfileGetResponse, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, ReturnType<typeof getProfileApiProfileGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getProfileApiProfileGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getProfileApiProfileGetQueryKey(options)
+});
+
+/**
+ * Update Profile
+ */
+export const updateProfileApiProfilePutMutation = (options?: Partial<Options<UpdateProfileApiProfilePutData>>): UseMutationOptions<UpdateProfileApiProfilePutResponse, UpdateProfileApiProfilePutError, Options<UpdateProfileApiProfilePutData>> => {
+    const mutationOptions: UseMutationOptions<UpdateProfileApiProfilePutResponse, UpdateProfileApiProfilePutError, Options<UpdateProfileApiProfilePutData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateProfileApiProfilePut({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Resume
+ */
+export const deleteResumeApiProfileResumeDeleteMutation = (options?: Partial<Options<DeleteResumeApiProfileResumeDeleteData>>): UseMutationOptions<DeleteResumeApiProfileResumeDeleteResponse, DeleteResumeApiProfileResumeDeleteError, Options<DeleteResumeApiProfileResumeDeleteData>> => {
+    const mutationOptions: UseMutationOptions<DeleteResumeApiProfileResumeDeleteResponse, DeleteResumeApiProfileResumeDeleteError, Options<DeleteResumeApiProfileResumeDeleteData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteResumeApiProfileResumeDelete({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Upload Resume
+ */
+export const uploadResumeApiProfileResumePostMutation = (options?: Partial<Options<UploadResumeApiProfileResumePostData>>): UseMutationOptions<UploadResumeApiProfileResumePostResponse, UploadResumeApiProfileResumePostError, Options<UploadResumeApiProfileResumePostData>> => {
+    const mutationOptions: UseMutationOptions<UploadResumeApiProfileResumePostResponse, UploadResumeApiProfileResumePostError, Options<UploadResumeApiProfileResumePostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadResumeApiProfileResumePost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const readyzApiReadyzGetQueryKey = (options?: Options<ReadyzApiReadyzGetData>) => createQueryKey('readyzApiReadyzGet', options);
 
