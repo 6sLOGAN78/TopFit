@@ -187,6 +187,29 @@ export type HealthResponse = {
 };
 
 /**
+ * Interaction
+ */
+export type Interaction = {
+    /**
+     * Action
+     */
+    action: 'save' | 'skip' | 'unsave' | 'click' | 'apply_click' | 'impression' | 'thumbs_up' | 'thumbs_down';
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Position
+     */
+    position?: number | null;
+    reason?: SkipReason | null;
+    /**
+     * Search Log Id
+     */
+    search_log_id?: string | null;
+};
+
+/**
  * JobResult
  */
 export type JobResult = {
@@ -497,6 +520,130 @@ export type ResumeDraft = {
 };
 
 /**
+ * SavedJob
+ */
+export type SavedJob = {
+    /**
+     * Cities
+     */
+    cities: Array<string>;
+    /**
+     * City
+     */
+    city: string | null;
+    /**
+     * Closed
+     */
+    closed: boolean;
+    /**
+     * Company
+     */
+    company: string | null;
+    /**
+     * Country Code
+     */
+    country_code: string | null;
+    /**
+     * Employment Type
+     */
+    employment_type: 'full_time' | 'part_time' | 'contract' | 'internship' | 'unknown';
+    /**
+     * First Seen At
+     */
+    first_seen_at: string;
+    /**
+     * Ghost Reasons
+     */
+    ghost_reasons: Array<'stale_60d' | 'reposted_3x' | 'no_apply_url'>;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Last Seen At
+     */
+    last_seen_at: string;
+    /**
+     * Matched Skills
+     */
+    matched_skills: Array<string>;
+    /**
+     * Onsite Days Per Week
+     */
+    onsite_days_per_week: number | null;
+    /**
+     * Posted At
+     */
+    posted_at: string | null;
+    /**
+     * Remote Eligibility
+     */
+    remote_eligibility: 'worldwide' | 'india' | 'apac' | 'us_only' | 'eu_only' | 'other_region' | 'unknown';
+    /**
+     * Remote Type
+     */
+    remote_type: 'onsite' | 'hybrid' | 'remote' | 'unknown';
+    /**
+     * Salary Is Estimate
+     */
+    salary_is_estimate: boolean;
+    /**
+     * Salary Max Lpa
+     */
+    salary_max_lpa: number | null;
+    /**
+     * Salary Min Lpa
+     */
+    salary_min_lpa: number | null;
+    /**
+     * Saved At
+     */
+    saved_at: string;
+    /**
+     * Seniority
+     */
+    seniority: 'intern' | 'junior' | 'mid' | 'senior' | 'lead' | 'unknown';
+    /**
+     * Skills
+     */
+    skills: Array<string>;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Source Display Name
+     */
+    source_display_name: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Why Matched
+     */
+    why_matched: string;
+};
+
+/**
+ * SavedPage
+ */
+export type SavedPage = {
+    /**
+     * Items
+     */
+    items: Array<SavedJob>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: number | null;
+};
+
+/**
  * SearchFilters
  */
 export type SearchFilters = {
@@ -586,6 +733,8 @@ export type SetAsideCount = {
      */
     filter: 'geo' | 'city' | 'work_mode' | 'seniority' | 'employment_type' | 'posted_within' | 'min_salary' | 'estimates';
 };
+
+export type SkipReason = 'too_senior' | 'wrong_location' | 'wrong_stack' | 'job_closed' | 'not_interested';
 
 export type TriggerIngestApiAdminIngestSourcePostData = {
     body?: never;
@@ -709,6 +858,43 @@ export type HealthzApiHealthzGetResponses = {
 };
 
 export type HealthzApiHealthzGetResponse = HealthzApiHealthzGetResponses[keyof HealthzApiHealthzGetResponses];
+
+export type CreateInteractionApiInteractionsPostData = {
+    body: Interaction;
+    path?: never;
+    query?: never;
+    url: '/api/interactions';
+};
+
+export type CreateInteractionApiInteractionsPostErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Origin or CSRF verification failed
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type CreateInteractionApiInteractionsPostError = CreateInteractionApiInteractionsPostErrors[keyof CreateInteractionApiInteractionsPostErrors];
+
+export type CreateInteractionApiInteractionsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: Interaction;
+};
+
+export type CreateInteractionApiInteractionsPostResponse = CreateInteractionApiInteractionsPostResponses[keyof CreateInteractionApiInteractionsPostResponses];
 
 export type SearchJobsApiJobsSearchGetData = {
     body?: never;
@@ -987,6 +1173,48 @@ export type ReadyzApiReadyzGetResponses = {
 };
 
 export type ReadyzApiReadyzGetResponse = ReadyzApiReadyzGetResponses[keyof ReadyzApiReadyzGetResponses];
+
+export type SavedJobsApiSavedGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: number | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/saved';
+};
+
+export type SavedJobsApiSavedGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type SavedJobsApiSavedGetError = SavedJobsApiSavedGetErrors[keyof SavedJobsApiSavedGetErrors];
+
+export type SavedJobsApiSavedGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SavedPage;
+};
+
+export type SavedJobsApiSavedGetResponse = SavedJobsApiSavedGetResponses[keyof SavedJobsApiSavedGetResponses];
 
 export type SessionPingApiSessionPingGetData = {
     body?: never;

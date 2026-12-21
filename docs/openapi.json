@@ -338,6 +338,72 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "Interaction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "save",
+              "skip",
+              "unsave",
+              "click",
+              "apply_click",
+              "impression",
+              "thumbs_up",
+              "thumbs_down"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "job_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9.223372036854776e+18,
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 32767.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkipReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "search_log_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Log Id"
+          }
+        },
+        "required": [
+          "job_id",
+          "action"
+        ],
+        "title": "Interaction",
+        "type": "object"
+      },
       "JobResult": {
         "additionalProperties": false,
         "properties": {
@@ -1012,6 +1078,273 @@
         "title": "ResumeDraft",
         "type": "object"
       },
+      "SavedJob": {
+        "additionalProperties": false,
+        "properties": {
+          "cities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cities",
+            "type": "array"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Code"
+          },
+          "employment_type": {
+            "enum": [
+              "full_time",
+              "part_time",
+              "contract",
+              "internship",
+              "unknown"
+            ],
+            "title": "Employment Type",
+            "type": "string"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "ghost_reasons": {
+            "items": {
+              "enum": [
+                "stale_60d",
+                "reposted_3x",
+                "no_apply_url"
+              ],
+              "type": "string"
+            },
+            "title": "Ghost Reasons",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Skills",
+            "type": "array"
+          },
+          "onsite_days_per_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onsite Days Per Week"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "remote_eligibility": {
+            "enum": [
+              "worldwide",
+              "india",
+              "apac",
+              "us_only",
+              "eu_only",
+              "other_region",
+              "unknown"
+            ],
+            "title": "Remote Eligibility",
+            "type": "string"
+          },
+          "remote_type": {
+            "enum": [
+              "onsite",
+              "hybrid",
+              "remote",
+              "unknown"
+            ],
+            "title": "Remote Type",
+            "type": "string"
+          },
+          "salary_is_estimate": {
+            "title": "Salary Is Estimate",
+            "type": "boolean"
+          },
+          "salary_max_lpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Max Lpa"
+          },
+          "salary_min_lpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Min Lpa"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "seniority": {
+            "enum": [
+              "intern",
+              "junior",
+              "mid",
+              "senior",
+              "lead",
+              "unknown"
+            ],
+            "title": "Seniority",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_display_name": {
+            "title": "Source Display Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "why_matched": {
+            "title": "Why Matched",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company",
+          "source",
+          "source_display_name",
+          "url",
+          "city",
+          "cities",
+          "country_code",
+          "remote_type",
+          "remote_eligibility",
+          "onsite_days_per_week",
+          "seniority",
+          "employment_type",
+          "salary_min_lpa",
+          "salary_max_lpa",
+          "salary_is_estimate",
+          "skills",
+          "matched_skills",
+          "ghost_reasons",
+          "posted_at",
+          "first_seen_at",
+          "last_seen_at",
+          "why_matched",
+          "saved_at",
+          "closed"
+        ],
+        "title": "SavedJob",
+        "type": "object"
+      },
+      "SavedPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedJob"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SavedPage",
+        "type": "object"
+      },
       "SearchFilters": {
         "additionalProperties": false,
         "properties": {
@@ -1209,6 +1542,16 @@
         ],
         "title": "SetAsideCount",
         "type": "object"
+      },
+      "SkipReason": {
+        "enum": [
+          "too_senior",
+          "wrong_location",
+          "wrong_stack",
+          "job_closed",
+          "not_interested"
+        ],
+        "type": "string"
       }
     }
   },
@@ -1404,6 +1747,77 @@
           }
         },
         "summary": "Healthz"
+      }
+    },
+    "/api/interactions": {
+      "post": {
+        "operationId": "create_interaction_api_interactions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Interaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Interaction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Origin or CSRF verification failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Interaction",
+        "tags": [
+          "feedback"
+        ]
       }
     },
     "/api/jobs/search": {
@@ -1972,6 +2386,89 @@
           }
         },
         "summary": "Readyz"
+      }
+    },
+    "/api/saved": {
+      "get": {
+        "operationId": "saved_jobs_api_saved_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9223372036854775807,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Saved Jobs",
+        "tags": [
+          "feedback"
+        ]
       }
     },
     "/api/session/ping": {

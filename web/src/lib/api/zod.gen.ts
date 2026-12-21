@@ -299,6 +299,76 @@ export const zResumeDraft = z.object({
 });
 
 /**
+ * SavedJob
+ */
+export const zSavedJob = z.object({
+    cities: z.array(z.string()),
+    city: z.string().nullable(),
+    closed: z.boolean(),
+    company: z.string().nullable(),
+    country_code: z.string().nullable(),
+    employment_type: z.enum([
+        'full_time',
+        'part_time',
+        'contract',
+        'internship',
+        'unknown'
+    ]),
+    first_seen_at: z.iso.datetime({ offset: true }),
+    ghost_reasons: z.array(z.enum([
+        'stale_60d',
+        'reposted_3x',
+        'no_apply_url'
+    ])),
+    id: z.int(),
+    last_seen_at: z.iso.datetime({ offset: true }),
+    matched_skills: z.array(z.string()),
+    onsite_days_per_week: z.int().nullable(),
+    posted_at: z.iso.datetime({ offset: true }).nullable(),
+    remote_eligibility: z.enum([
+        'worldwide',
+        'india',
+        'apac',
+        'us_only',
+        'eu_only',
+        'other_region',
+        'unknown'
+    ]),
+    remote_type: z.enum([
+        'onsite',
+        'hybrid',
+        'remote',
+        'unknown'
+    ]),
+    salary_is_estimate: z.boolean(),
+    salary_max_lpa: z.number().nullable(),
+    salary_min_lpa: z.number().nullable(),
+    saved_at: z.iso.datetime({ offset: true }),
+    seniority: z.enum([
+        'intern',
+        'junior',
+        'mid',
+        'senior',
+        'lead',
+        'unknown'
+    ]),
+    skills: z.array(z.string()),
+    source: z.string(),
+    source_display_name: z.string(),
+    title: z.string(),
+    url: z.string(),
+    why_matched: z.string()
+});
+
+/**
+ * SavedPage
+ */
+export const zSavedPage = z.object({
+    items: z.array(zSavedJob),
+    next_cursor: z.int().nullable()
+});
+
+/**
  * SearchFilters
  */
 export const zSearchFilters = z.object({
@@ -374,6 +444,34 @@ export const zSearchResponse = z.object({
     set_aside_universe: z.int()
 });
 
+export const zSkipReason = z.enum([
+    'too_senior',
+    'wrong_location',
+    'wrong_stack',
+    'job_closed',
+    'not_interested'
+]);
+
+/**
+ * Interaction
+ */
+export const zInteraction = z.object({
+    action: z.enum([
+        'save',
+        'skip',
+        'unsave',
+        'click',
+        'apply_click',
+        'impression',
+        'thumbs_up',
+        'thumbs_down'
+    ]),
+    job_id: z.int().gt(0).lte(9223372036854776000),
+    position: z.int().gt(0).lte(32767).nullish(),
+    reason: zSkipReason.nullish(),
+    search_log_id: z.uuid().nullish()
+});
+
 export const zTriggerIngestApiAdminIngestSourcePostHeaders = z.object({
     'x-admin-token': z.string().nullish()
 });
@@ -407,6 +505,13 @@ export const zGetMeApiAuthMeGetResponse = zGuestSession;
  * Successful Response
  */
 export const zHealthzApiHealthzGetResponse = zHealthResponse;
+
+export const zCreateInteractionApiInteractionsPostBody = zInteraction;
+
+/**
+ * Successful Response
+ */
+export const zCreateInteractionApiInteractionsPostResponse = zInteraction;
 
 export const zSearchJobsApiJobsSearchGetQuery = z.object({
     q: z.string().min(1).max(500),
@@ -478,6 +583,16 @@ export const zUploadResumeApiProfileResumePostResponse = zResumeDraft;
  * Successful Response
  */
 export const zReadyzApiReadyzGetResponse = zReadyzResponse;
+
+export const zSavedJobsApiSavedGetQuery = z.object({
+    cursor: z.int().gt(0).lte(9223372036854776000).nullish(),
+    limit: z.int().gte(1).lte(50).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zSavedJobsApiSavedGetResponse = zSavedPage;
 
 /**
  * Response Session Ping Api Session Ping Get

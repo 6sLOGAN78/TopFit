@@ -2,8 +2,8 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostErrors, BootstrapGuestApiAuthGuestPostResponses, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteErrors, DeleteResumeApiProfileResumeDeleteResponses, GetMeApiAuthMeGetData, GetMeApiAuthMeGetErrors, GetMeApiAuthMeGetResponses, GetProfileApiProfileGetData, GetProfileApiProfileGetErrors, GetProfileApiProfileGetResponses, HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutErrors, UpdateProfileApiProfilePutResponses, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostErrors, UploadResumeApiProfileResumePostResponses } from './types.gen';
-import { zBootstrapGuestApiAuthGuestPostResponse, zDeleteResumeApiProfileResumeDeleteResponse, zGetMeApiAuthMeGetResponse, zGetProfileApiProfileGetResponse, zHealthzApiHealthzGetResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse, zUpdateProfileApiProfilePutResponse, zUploadResumeApiProfileResumePostResponse } from './zod.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostErrors, BootstrapGuestApiAuthGuestPostResponses, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostErrors, CreateInteractionApiInteractionsPostResponses, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteErrors, DeleteResumeApiProfileResumeDeleteResponses, GetMeApiAuthMeGetData, GetMeApiAuthMeGetErrors, GetMeApiAuthMeGetResponses, GetProfileApiProfileGetData, GetProfileApiProfileGetErrors, GetProfileApiProfileGetResponses, HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, SavedJobsApiSavedGetData, SavedJobsApiSavedGetErrors, SavedJobsApiSavedGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutErrors, UpdateProfileApiProfilePutResponses, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostErrors, UploadResumeApiProfileResumePostResponses } from './types.gen';
+import { zBootstrapGuestApiAuthGuestPostResponse, zCreateInteractionApiInteractionsPostResponse, zDeleteResumeApiProfileResumeDeleteResponse, zGetMeApiAuthMeGetResponse, zGetProfileApiProfileGetResponse, zHealthzApiHealthzGetResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zSavedJobsApiSavedGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse, zUpdateProfileApiProfilePutResponse, zUploadResumeApiProfileResumePostResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -57,6 +57,19 @@ export const healthzApiHealthzGet = <ThrowOnError extends boolean = false>(optio
     responseValidator: async (data) => await zHealthzApiHealthzGetResponse.parseAsync(data),
     url: '/api/healthz',
     ...options
+});
+
+/**
+ * Create Interaction
+ */
+export const createInteractionApiInteractionsPost = <ThrowOnError extends boolean = false>(options: Options<CreateInteractionApiInteractionsPostData, ThrowOnError>): RequestResult<CreateInteractionApiInteractionsPostResponses, CreateInteractionApiInteractionsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateInteractionApiInteractionsPostResponses, CreateInteractionApiInteractionsPostErrors, ThrowOnError>({
+    responseValidator: async (data) => await zCreateInteractionApiInteractionsPostResponse.parseAsync(data),
+    url: '/api/interactions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -128,6 +141,15 @@ export const uploadResumeApiProfileResumePost = <ThrowOnError extends boolean = 
 export const readyzApiReadyzGet = <ThrowOnError extends boolean = false>(options?: Options<ReadyzApiReadyzGetData, ThrowOnError>): RequestResult<ReadyzApiReadyzGetResponses, ReadyzApiReadyzGetErrors, ThrowOnError> => (options?.client ?? client).get<ReadyzApiReadyzGetResponses, ReadyzApiReadyzGetErrors, ThrowOnError>({
     responseValidator: async (data) => await zReadyzApiReadyzGetResponse.parseAsync(data),
     url: '/api/readyz',
+    ...options
+});
+
+/**
+ * Saved Jobs
+ */
+export const savedJobsApiSavedGet = <ThrowOnError extends boolean = false>(options?: Options<SavedJobsApiSavedGetData, ThrowOnError>): RequestResult<SavedJobsApiSavedGetResponses, SavedJobsApiSavedGetErrors, ThrowOnError> => (options?.client ?? client).get<SavedJobsApiSavedGetResponses, SavedJobsApiSavedGetErrors, ThrowOnError>({
+    responseValidator: async (data) => await zSavedJobsApiSavedGetResponse.parseAsync(data),
+    url: '/api/saved',
     ...options
 });
 

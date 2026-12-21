@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { bootstrapGuestApiAuthGuestPost, deleteResumeApiProfileResumeDelete, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
+import { bootstrapGuestApiAuthGuestPost, createInteractionApiInteractionsPost, deleteResumeApiProfileResumeDelete, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
 
 /**
  * Trigger Ingest
@@ -112,6 +112,23 @@ export const healthzApiHealthzGetOptions = (options?: Options<HealthzApiHealthzG
     },
     queryKey: healthzApiHealthzGetQueryKey(options)
 });
+
+/**
+ * Create Interaction
+ */
+export const createInteractionApiInteractionsPostMutation = (options?: Partial<Options<CreateInteractionApiInteractionsPostData>>): UseMutationOptions<CreateInteractionApiInteractionsPostResponse, CreateInteractionApiInteractionsPostError, Options<CreateInteractionApiInteractionsPostData>> => {
+    const mutationOptions: UseMutationOptions<CreateInteractionApiInteractionsPostResponse, CreateInteractionApiInteractionsPostError, Options<CreateInteractionApiInteractionsPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createInteractionApiInteractionsPost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const searchJobsApiJobsSearchGetQueryKey = (options: Options<SearchJobsApiJobsSearchGetData>) => createQueryKey('searchJobsApiJobsSearchGet', options);
 
@@ -294,6 +311,54 @@ export const readyzApiReadyzGetOptions = (options?: Options<ReadyzApiReadyzGetDa
     },
     queryKey: readyzApiReadyzGetQueryKey(options)
 });
+
+export const savedJobsApiSavedGetQueryKey = (options?: Options<SavedJobsApiSavedGetData>) => createQueryKey('savedJobsApiSavedGet', options);
+
+/**
+ * Saved Jobs
+ */
+export const savedJobsApiSavedGetOptions = (options?: Options<SavedJobsApiSavedGetData>) => queryOptions<SavedJobsApiSavedGetResponse, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, ReturnType<typeof savedJobsApiSavedGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await savedJobsApiSavedGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: savedJobsApiSavedGetQueryKey(options)
+});
+
+export const savedJobsApiSavedGetInfiniteQueryKey = (options?: Options<SavedJobsApiSavedGetData>): QueryKey<Options<SavedJobsApiSavedGetData>> => createQueryKey('savedJobsApiSavedGet', options, true);
+
+/**
+ * Saved Jobs
+ */
+export const savedJobsApiSavedGetInfiniteOptions = (options?: Options<SavedJobsApiSavedGetData>) => {
+    const opts = infiniteQueryOptions<SavedJobsApiSavedGetResponse, SavedJobsApiSavedGetError, InfiniteData<SavedJobsApiSavedGetResponse>, QueryKey<Options<SavedJobsApiSavedGetData>>, number | null | Pick<QueryKey<Options<SavedJobsApiSavedGetData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<SavedJobsApiSavedGetData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await savedJobsApiSavedGet({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: savedJobsApiSavedGetInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 export const sessionPingApiSessionPingGetQueryKey = (options?: Options<SessionPingApiSessionPingGetData>) => createQueryKey('sessionPingApiSessionPingGet', options);
 
