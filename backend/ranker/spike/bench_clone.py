@@ -112,7 +112,7 @@ def clone_rows(
             yield out
 
 
-def _create_database(target_dsn: str) -> None:
+def create_database(target_dsn: str) -> None:
     name = assert_bench_database(target_dsn)
     admin = pg_dsn(retarget(target_dsn, "postgres"))
     with psycopg.connect(admin, autocommit=True) as conn:
@@ -210,7 +210,7 @@ def clone(
         raise ValueError("factor must be >= 1")
     started = time.perf_counter()
 
-    _create_database(target_dsn)
+    create_database(target_dsn)
     migrate(target_dsn)
 
     with psycopg.connect(pg_dsn(target_dsn)) as tgt:

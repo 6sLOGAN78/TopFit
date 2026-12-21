@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Manual runs are evaluation-only, including on main.
   workflow_dispatch:
 
 permissions:
@@ -11,11 +12,12 @@ permissions:
 
 # Never cancel runs on main: a cancelled run could kill a deploy between migrate and up.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -46,6 +48,7 @@ jobs:
         run: uv run pytest -q
 
   web:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -75,6 +78,7 @@ jobs:
 
   # Fuzzes every endpoint against a live uvicorn + Postgres (fake embedder and LLM).
   schemathesis:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -128,6 +132,8 @@ jobs:
 
   # Ranking-quality gate (EVAL-08). Needs the private snapshot; skips cleanly without the token.
   eval-gate:
+    outputs:
+      evaluated: ${{ steps.control.outputs.evaluated }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -144,6 +150,12 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql+psycopg://postgres:ci@127.0.0.1:5432/postgres
+      # Only trusted same-repository PRs or main may use private job data.
+      TRUSTED_EVAL: >-
+        ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'pull_request' &&
+             github.event.pull_request.head.repo.full_name == github.repository &&
+             contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)) }}
       SESSION_SECRET: ci-eval-gate-secret-00000000000000000000000000000000
       EMBEDDER: fastembed
       LLM_PROVIDER: fake
@@ -152,50 +164,95 @@ jobs:
       FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Notice for untrusted revisions
+        if: env.TRUSTED_EVAL != 'true'
+        run: echo "::notice::Ranking eval skipped on untrusted pull requests and non-main dispatches"
       - name: Fetch private snapshot
+        if: env.TRUSTED_EVAL == 'true'
         id: snapshot
         env:
           GH_TOKEN: ${{ secrets.EVAL_DATA_TOKEN }}
           EVAL_DATA_REPO: ${{ vars.EVAL_DATA_REPO }}
         run: |
           if [ -z "$GH_TOKEN" ] || [ -z "$EVAL_DATA_REPO" ]; then
-            echo "::notice::Ranking eval skipped: EVAL_DATA_TOKEN not available (fork or no access)"
+            echo "::notice::Ranking eval skipped: private snapshot access not configured"
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          test -s evals/baseline.json
+          jq -e --arg sha "$(cut -d ' ' -f1 evals/data/snapshot.sha256)" '
+            .snapshot_sha256 == $sha and .vector_mode == "exact" and
+            .variant == "hybrid_signals" and (.ndcg_at_10 | type == "number")
+          ' evals/baseline.json
           mkdir -p evals/data
+          jq -e --arg labels "$(sha256sum evals/data/judgments.jsonl | cut -d ' ' -f1)" '
+            .judgments_sha256 == $labels
+          ' evals/baseline.json
           gh release download snapshot-v1 -R "$EVAL_DATA_REPO" -p 'job_pool_snapshot.jsonl.gz' -D evals/data
           (cd evals/data && sha256sum -c snapshot.sha256)
           echo "skip=false" >> "$GITHUB_OUTPUT"
-      - if: steps.snapshot.outputs.skip != 'true'
+      - if: steps.snapshot.outputs.skip == 'false'
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.9.18"
           enable-cache: true
           working-directory: backend
-      - if: steps.snapshot.outputs.skip != 'true'
+      - if: steps.snapshot.outputs.skip == 'false'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: .fastembed-cache
           key: fastembed-${{ runner.os }}-bge-small-en-v1.5
       - name: Sync dependencies
-        if: steps.snapshot.outputs.skip != 'true'
+        if: steps.snapshot.outputs.skip == 'false'
         working-directory: backend
         run: uv sync --frozen
       - name: Migrate
-        if: steps.snapshot.outputs.skip != 'true'
+        if: steps.snapshot.outputs.skip == 'false'
         working-directory: backend
         run: uv run alembic upgrade head
       - name: Load snapshot
-        if: steps.snapshot.outputs.skip != 'true'
+        if: steps.snapshot.outputs.skip == 'false'
         working-directory: backend
-        run: uv run ranker eval snapshot load --gz ../evals/data/job_pool_snapshot.jsonl.gz
+        run: |
+          uv run ranker eval snapshot load --gz ../evals/data/job_pool_snapshot.jsonl.gz > "$RUNNER_TEMP/load.log" 2>&1
+          tail -1 "$RUNNER_TEMP/load.log" | jq -e --slurpfile meta ../evals/data/snapshot.meta.json '
+            .loaded > 0 and .loaded == $meta[0].rows
+          '
       - name: Ranking eval gate
-        if: steps.snapshot.outputs.skip != 'true'
+        if: steps.snapshot.outputs.skip == 'false'
         working-directory: backend
-        run: uv run ranker eval ranking --mode no-llm --baseline ../evals/baseline.json --max-drop 0.02
+        shell: bash
+        run: |
+          uv run ranker eval ranking --mode no-llm --baseline ../evals/baseline.json --max-drop 0.02 \
+            --out "$RUNNER_TEMP/real" > "$RUNNER_TEMP/real.log" 2>&1
+          jq -e --slurpfile base ../evals/baseline.json '
+            .gate == "passed" and .report.vector_mode == "exact" and
+            .report.variant == $base[0].variant and .report.as_of == $base[0].as_of and
+            .baseline == $base[0].ndcg_at_10 and (.current | type == "number") and
+            .current == .report.aggregate.ndcg_at_10.mean and
+            (.drop | type == "number") and .drop <= 0.02
+          ' "$RUNNER_TEMP"/real/*.json
+          jq '{gate, baseline, current, drop}' "$RUNNER_TEMP"/real/*.json
+      - name: Reject synthetic 0.03 regression
+        id: control
+        if: steps.snapshot.outputs.skip == 'false'
+        working-directory: backend
+        shell: bash
+        run: |
+          jq '{ndcg_at_10: (.current + 0.03)}' "$RUNNER_TEMP"/real/*.json > "$RUNNER_TEMP/control.json"
+          status=0
+          uv run ranker eval ranking --mode no-llm --baseline "$RUNNER_TEMP/control.json" --max-drop 0.02 \
+            --out "$RUNNER_TEMP/control" > "$RUNNER_TEMP/control.log" 2>&1 || status=$?
+          test "$status" -eq 1
+          jq -e --slurpfile real "$RUNNER_TEMP"/real/*.json '
+            .gate == "failed" and .report.vector_mode == "exact" and
+            .current == $real[0].current and .drop == 0.03
+          ' "$RUNNER_TEMP"/control/*.json
+          jq '{gate, baseline, current, drop}' "$RUNNER_TEMP"/control/*.json
+          echo "evaluated=true" >> "$GITHUB_OUTPUT"
 
   deploy-config:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -213,7 +270,11 @@ jobs:
 
   # On pull requests images are built but never pushed.
   images:
-    needs: [backend, web, deploy-config]
+    needs: [backend, web, deploy-config, eval-gate]
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && needs.eval-gate.outputs.evaluated == 'true' &&
+       !contains(github.event.head_commit.message, '[verify-only]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -232,7 +293,7 @@ jobs:
         run: |
           echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
           echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          if [ "$REF" = "refs/heads/main" ] && { [ "$EVENT" = "push" ] || [ "$EVENT" = "workflow_dispatch" ]; }; then
+          if [ "$REF" = "refs/heads/main" ] && [ "$EVENT" = "push" ]; then
             echo "push=true" >> "$GITHUB_OUTPUT"
           else
             echo "push=false" >> "$GITHUB_OUTPUT"
@@ -286,7 +347,9 @@ jobs:
 
   # Secrets cannot be used in job-level `if:`, so expose a boolean output instead.
   gate:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      !contains(github.event.head_commit.message, '[verify-only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:

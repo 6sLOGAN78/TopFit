@@ -157,3 +157,41 @@ describe("wording", () => {
     ]);
   });
 });
+
+it("edits, explains and relaxes job type and posting date", () => {
+  const f = {
+    employment_types: ["contract" as const, "internship" as const],
+    posted_within_days: 1,
+  };
+  const s = stateFromFilters("backend", f);
+  expect(s.employment_type).toEqual(f.employment_types);
+  expect(s.posted_within_days).toBe(1);
+  const edited = applyChipEdit(
+    { ...s, auto: true },
+    { field: "employment_type", types: ["full_time"] },
+  );
+  expect(edited).toMatchObject({ auto: false, employment_type: ["full_time"] });
+  expect(
+    applyChipEdit(s, { field: "posted_within", days: 7 }).posted_within_days,
+  ).toBe(7);
+  for (const clear of [removeChip, applyRelax]) {
+    expect(clear(s, "employment_type").employment_type).toEqual([]);
+    expect(clear(s, "posted_within").posted_within_days).toBeNull();
+  }
+  expect(
+    setAsideText(
+      100,
+      [
+        { filter: "employment_type", count: 5 },
+        { filter: "posted_within", count: 2 },
+      ],
+      f,
+    ),
+  ).toContain("5 not contract or internship · 2 posted more than 24 hours ago");
+  expect(relaxLabel({ filter: "employment_type", count: 1 }, f)).toBe(
+    "Any job type (+1 job)",
+  );
+  expect(relaxLabel({ filter: "posted_within", count: 2 }, f)).toBe(
+    "Any posting date (+2 jobs)",
+  );
+});

@@ -152,3 +152,128 @@ async def test_explicit_overrides_parsed_per_field() -> None:
     assert p.filters.min_salary_lpa == 10
     by_field = {c.field: c.source for c in p.chips}
     assert by_field == {"city": "user", "min_salary": "rules"}
+
+
+@pytest.mark.parametrize(
+    ("terms", "kind"),
+    [
+        ("part-time|part time", "part_time"),
+        ("full-time|full time|fulltime|permanent", "full_time"),
+        ("contract|contractor|contractual|freelance", "contract"),
+        ("internship|internships", "internship"),
+    ],
+)
+def test_employment_rules(terms: str, kind: str):
+    for term in terms.split("|"):
+        p = parse_rules(term + " python developer pune")
+        assert p.filters.employment_types == [kind]
+        assert term not in p.lex_text and term in p.embed_text
+        if kind == "internship":
+            assert p.filters.seniority == ["intern"]
+        assert any(c.field == "employment_type" and c.source == "rules" for c in p.chips)
+
+
+@pytest.mark.parametrize(
+    ("phrase", "days"),
+    [
+        ("posted in the last 7 days|past week|this week|last 7 days", 7),
+        ("today|last 24 hours|past day", 1),
+        ("last 2 weeks", 14),
+        ("past month|last 30 days|this month", 30),
+        ("last 200 days", 90),
+    ],
+)
+def test_recency_rules(phrase: str, days: int):
+    for term in phrase.split("|"):
+        p = parse_rules("python " + term)
+        assert p.filters.posted_within_days == days
+        assert p.lex_text == p.embed_text == "python"
+        assert p.chips[-1].label == ("Last 24 hours" if days == 1 else f"Last {days} days")
+
+
+def test_employment_negative():
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "evals/data/personas.jsonl"
+    queries = [
+        "intern",
+        "interns",
+        "full-stack developer in Hyderabad",
+        "3 years experience",
+        "5 days onsite",
+    ]
+    if path.exists():
+        queries.extend(json.loads(line)["query"] for line in path.read_text().splitlines())
+    for q in queries:
+        f = parse_rules(q).filters
+        assert not f.employment_types and f.posted_within_days is None
+        if q in ("intern", "interns"):
+            assert f.seniority == ["intern"]
+
+
+@pytest.mark.parametrize("auto", [True, False])
+async def test_employment_explicit(auto: bool):
+    f = SearchFilters(employment_types=["contract"], posted_within_days=7)
+    p = await parse_query(
+        "python full time today",
+        f,
+        auto,
+        engine=None,
+        gateway=None,
+        parse_model="haiku",
+        settings=SETTINGS,
+    )
+    assert p.filters == f
+    assert [c.source for c in p.chips] == ["user", "user"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "python no contract",
+        "python not part time",
+        "exclude full-time",
+        "without a contract",
+        "no internships",
+        "smart contract developer",
+        "contract testing engineer",
+        "no temporary roles",
+    ],
+)
+def test_non_employment_signals(query: str):
+    from ranker.llm.schemas import QueryParseFallback
+    from ranker.search.parse import _apply_answer
+
+    p = parse_rules(query)
+    assert not p.filters.employment_types
+    assert not p.filters.seniority
+    answer = QueryParseFallback.model_construct(
+        city="none",
+        work_mode="unspecified",
+        seniority="unspecified",
+        employment_type="contract",
+        min_salary_lpa="none",
+    )
+    refined, _ = _apply_answer(p, answer, "haiku", fragment=" ".join(p.residue), query=query)
+    assert not refined.filters.employment_types
+
+
+def test_contract_domain_terms_stay_searchable():
+    p = parse_rules("full time smart contract developer")
+    assert p.filters.employment_types == ["full_time"]
+    assert "contract" in p.lex_text
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "not posted in the last 7 days",
+        "posted before today",
+        "exclude last week",
+        "not from the past month",
+        "older than the last 3 days",
+    ],
+)
+def test_upper_bound_is_not_a_recency_filter(phrase: str):
+    assert parse_rules("python " + phrase).filters.posted_within_days is None

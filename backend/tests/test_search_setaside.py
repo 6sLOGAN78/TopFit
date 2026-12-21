@@ -181,3 +181,12 @@ def test_demo_query_through_api(client: TestClient, database_url: str) -> None:
         "₹10 LPA+",
     ]
     assert body["parsed"]["parse_source"] == "rules"
+
+
+def test_employment_recency_counts():
+    from ranker.search.sql import build_set_aside_sql, compile_filters
+
+    compiled = compile_filters(SearchFilters(employment_types=["contract"], posted_within_days=7))
+    stmt = build_set_aside_sql(compiled.clauses)
+    for key in ("employment_type", "posted_within"):
+        assert f"sa_{key}" in stmt.text and f"rx_{key}" in stmt.text

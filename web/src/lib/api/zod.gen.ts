@@ -10,7 +10,9 @@ export const zChip = z.object({
         'city',
         'min_salary',
         'work_mode',
-        'seniority'
+        'seniority',
+        'employment_type',
+        'posted_within'
     ]),
     label: z.string(),
     source: z.enum([
@@ -132,6 +134,8 @@ export const zRelaxOption = z.object({
         'city',
         'work_mode',
         'seniority',
+        'employment_type',
+        'posted_within',
         'min_salary',
         'estimates'
     ])
@@ -142,8 +146,15 @@ export const zRelaxOption = z.object({
  */
 export const zSearchFilters = z.object({
     cities: z.array(z.string()).max(10).optional().default([]),
+    employment_types: z.array(z.enum([
+        'full_time',
+        'part_time',
+        'contract',
+        'internship'
+    ])).optional().default([]),
     exclude_estimates: z.boolean().optional().default(false),
     min_salary_lpa: z.int().nullish(),
+    posted_within_days: z.int().gte(1).lte(90).nullish(),
     remote_ok: z.boolean().optional().default(false),
     seniority: z.array(z.enum([
         'intern',
@@ -184,6 +195,8 @@ export const zSetAsideCount = z.object({
         'city',
         'work_mode',
         'seniority',
+        'employment_type',
+        'posted_within',
         'min_salary',
         'estimates'
     ])
@@ -239,6 +252,13 @@ export const zSearchJobsApiJobsSearchGetQuery = z.object({
         'hybrid',
         'onsite'
     ])).nullish(),
+    employment_type: z.array(z.enum([
+        'full_time',
+        'part_time',
+        'contract',
+        'internship'
+    ])).nullish(),
+    posted_within_days: z.int().gte(1).lte(90).nullish(),
     seniority: z.array(z.enum([
         'intern',
         'junior',

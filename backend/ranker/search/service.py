@@ -27,6 +27,7 @@ from ranker.embeddings.embedder import Embedder
 from ranker.embeddings.service import vector_literal
 from ranker.ingest.skills import default_matcher
 from ranker.llm.client import LLMGateway
+from ranker.search import retrieval
 from ranker.search.config import RankingConfig, pipeline_version, ranking_config
 from ranker.search.models import (
     JobResult,
@@ -46,6 +47,7 @@ from ranker.search.sql import (
     build_hybrid_sql,
     build_set_aside_sql,
     compile_filters,
+    resolve_tsqueries,
     skill_tokens,
 )
 from ranker.settings import Settings
@@ -342,6 +344,7 @@ async def search(
     if not q:
         return _empty_response(filters, cfg, pv)
 
+    parse_started = time.perf_counter()
     parse = await parse_query(
         q,
         req.filters,
@@ -351,10 +354,11 @@ async def search(
         parse_model=req.parse_model,
         settings=settings,
     )
+    parse_ms = int((time.perf_counter() - parse_started) * 1000)
     filters = parse.filters
     skills = parse.skills
     tokens = skill_tokens(skills, default_matcher())
-    compiled = compile_filters(filters)
+    compiled = compile_filters(filters, now=now)
 
     degraded = parse.degraded
     qvec: list[float] | None = None
@@ -367,8 +371,6 @@ async def search(
         degraded = True
 
     params: dict[str, Any] = {
-        "lex_text": parse.lex_text,
-        "skill_tokens": tokens,
         "w_skill": ret.skill_rank_weight,
         "lex_k": ret.lexical_k,
         "vec_k": ret.vector_k,
@@ -383,23 +385,64 @@ async def search(
     else:
         params["qvec"] = vector_literal(qvec)
         legs = options.legs
-    stmt = build_hybrid_sql(compiled.sql, legs=legs)
-
     async with engine.begin() as conn:
+        projection = (
+            await retrieval.checked(conn)
+            if settings.search_projection and ret.vector_mode == "exact"
+            else None
+        )
+        tq = sq = None
+        if legs != "vec":
+            tq, sq = await resolve_tsqueries(conn, parse.lex_text, tokens)
+            params.update(tq=tq, sq=sq)
+            if tq is None and sq is None and legs == "both":
+                legs = "vec"
+        has_query = legs != "lex" or params.get("tq") is not None or params.get("sq") is not None
+        since = compiled.params.get("f_since")
+
+        def candidates(unfiltered: bool) -> dict[str, list[int]]:
+            if projection is None or not has_query:
+                return {}
+            try:
+                return projection.shortlist(
+                    filters,
+                    since if isinstance(since, datetime) else None,
+                    tq,
+                    sq,
+                    qvec if legs != "lex" else None,
+                    ret,
+                    unfiltered=unfiltered,
+                )
+            except Exception as exc:
+                log.warning("projection_prune_failed", error_type=type(exc).__name__)
+                return {}
+
+        narrowed = candidates(False)
+        params.update(narrowed)
         if legs != "lex":
             await apply_vector_mode(conn, ret.vector_mode)
-        fused = (await conn.execute(stmt, params)).all()
+        stmt = build_hybrid_sql(compiled.sql, legs, ret.vector_mode, pruned=bool(narrowed))
+        fused = (await conn.execute(stmt, params)).all() if has_query else ()
         set_aside: list[SetAsideCount] = []
         relax: list[RelaxOption] = []
         below = ret.set_aside_when_results_below
-        if compiled.clauses and (below <= 0 or len(fused) < below):
+        if has_query and compiled.clauses and (below <= 0 or len(fused) < below):
             sa_params = {
                 **params,
                 "lex_k": ret.set_aside_universe_k,
                 "vec_k": ret.set_aside_universe_k,
             }
+            universe = candidates(True)
+            sa_params.update(universe)
             counts = (
-                (await conn.execute(build_set_aside_sql(compiled.clauses, legs), sa_params))
+                (
+                    await conn.execute(
+                        build_set_aside_sql(
+                            compiled.clauses, legs, ret.vector_mode, pruned=bool(universe)
+                        ),
+                        sa_params,
+                    )
+                )
                 .mappings()
                 .one()
             )
@@ -494,6 +537,8 @@ async def search(
                                 "source": parsed.parse_source,
                                 "provider": None,
                                 "cached": parse.cached,
+                                "fallback": parse.fallback,
+                                "parse_ms": parse_ms,
                                 "skills": skills,
                                 "residue_count": len(parse.residue),
                                 "prompt_version": parse.prompt_version,
@@ -513,6 +558,8 @@ async def search(
 
     log.info(
         "search_done",
+        fallback=parse.fallback,
+        parse_ms=parse_ms,
         results=len(items),
         lex_hits=lex_hits,
         vec_hits=vec_hits,

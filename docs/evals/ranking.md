@@ -2,7 +2,7 @@
 
 **Purpose.** Measure how well guest search orders real jobs for realistic seekers, compare retrieval variants and ranking weights, and gate regressions in CI (EVAL-08).
 
-**Measured:** 2026-12-11. Plan 03-14, on the dataset built in plan 03-13.
+Updated 2026-12-21 under plan 03-22 using the frozen Phase 3 dataset.
 
 ## Run it
 
@@ -25,14 +25,14 @@ uv run ranker eval ranking --mode no-llm --baseline ../evals/baseline.json --max
 | Snapshot | 1692 active jobs as of 2026-11-22T19:32Z, `BAAI/bge-small-en-v1.5`, sha256 `b8426bcf…` |
 | Personas | 13 (`evals/data/personas.jsonl`): fresher to lead, 7 Indian metros plus remote-India, 8 role families, 5 with explicit filters |
 | Pool | 243 persona–job pairs: union of the top 20 from lex, vec, hybrid and hybrid_signals |
-| Grades | 0 irrelevant: 63 · 1 weak: 131 · 2 relevant: 42 · 3 ideal: 7 |
+| Grades | 74 irrelevant · 126 weak · 38 relevant · 5 ideal |
 | Graded by | `anthropic/claude-haiku-5.5` via OpenRouter, rubric v1, $0.048 for 243 calls |
 | Human review | **0 of 243.** An owner pass was discarded (all 29 grades were 3, including clear mismatches). The seeded 20% sample (49 pairs) was instead re-graded blind by a second model; see below |
 
 **Coverage caveats:**
 - **Thin pools.** Pune, Chennai and Mumbai personas have tiny pools (p03 1, p05 3, p12 2, p13 0). p13 has no judgments and is skipped, so the metrics cover 12 personas.
 - **Small sample.** With 12 personas the 95% bootstrap intervals are wide. Treat differences under about 0.1 nDCG as noise.
-- **Few ideal matches.** Only 7 pairs are grade 3, so MRR (first grade-3 hit) is near zero for every variant. nDCG@10 is the headline metric.
+- **Few ideal matches.** Only 5 pairs are grade 3, so MRR (first grade-3 hit) is near zero for every variant. nDCG@10 is the headline metric.
 
 ## Agreement (second-model check, not human)
 
@@ -45,11 +45,30 @@ review CLI and did not see Haiku's grades. Grades are in `evals/data/second_grad
 | 49 | 75.5% | 100% | 0.78 | 0.68 |
 
 - **Direction.** Haiku is slightly more generous: its mean grade is 0.16 higher. Most disagreements are Haiku 1 / Opus 0 (5 pairs) and Haiku 2 / Opus 1 (4 pairs). These are postings in the right broad area but with a hard mismatch, such as remote limited to Germany or Switzerland, EMEA-only, or a manager role for an IC request.
-- **What this shows.** Two models from the same vendor agree under the same rubric. It is **not** a human check (EVAL-02, D-14): shared blind spots would not show up here, and no human grade overrides any Haiku grade. The judgments file is unchanged.
+- **What this shows.** Two models from the same vendor agree under the same rubric. It is **not** a human check (EVAL-02, D-14): shared blind spots would not show up here, and no human grade overrides any Haiku grade. Opus grades are for comparison only.
 - **Discarded owner pass.** A first owner pass recorded 3 for all 29 pairs it covered. That included an SAP functional role for a fresher Python request and a manufacturing test role for a data-engineer request. This looked like a stuck key, not real judgments, so with the owner's agreement the pass was reset and not used.
-- **Still open.** A real owner blind review (`ranker eval review --blind --fraction 0.2 --seed 7`, then `ranker eval agreement`).
+- On 2026-12-21 the owner accepted the blind Codex review in place of the planned human subset for Phase 3.
 
-## Retrieval variants (current production weights v2)
+## Independent Codex review
+
+At the owner's request, Codex scored the same 49 seeded pairs across eight personas using grade-v1. The review used the seeker request, posting metadata and selected description excerpts, with prior grades hidden until scores were saved. The [AI ratings](../../evals/data/codex_grader.jsonl) contain 20 irrelevant, 23 weak, six relevant and zero ideal matches.
+
+Against Haiku, 27/49 ratings matched exactly (55.1%) and 48/49 were within one point (98.0%). Quadratic weighted Cohen's kappa was 0.5524 and linear weighted kappa was 0.4059. This comparison uses the same sample as the Opus check. The original 243 grades are preserved. Each of the 49 reviewed pairs also carries an accepted `ai_review` with grader and score. A future human grade takes precedence. Run `uv run ranker eval agreement --ai` for the AI comparison. The default command reports zero human reviews.
+
+## Accepted label results
+
+Each entry shows the mean and 95% bootstrap interval. The pre-optimization code at `123ef85` used a temporary copy with accepted grades substituted for selected pairs. The optimized pipeline read the structured reviews. All four reports matched exactly, including per-persona metrics.
+
+| Variant | nDCG@10 | Recall@50 | MRR | P@5 |
+|---|---|---|---|---|
+| lex | 0.5925 (0.4030–0.7730) | 0.9669 (0.9193–1.0000) | 0.0214 (0.0000–0.0456) | 0.1500 (0.0167–0.3167) |
+| vec | 0.5908 (0.3942–0.7714) | 0.8955 (0.8003–0.9907) | 0.0573 (0.0000–0.1458) | 0.1833 (0.0667–0.3333) |
+| hybrid | 0.6181 (0.4252–0.7949) | 0.9524 (0.8571–1.0000) | 0.0370 (0.0000–0.0787) | 0.2167 (0.0667–0.4000) |
+| hybrid_signals | 0.5781 (0.4041–0.7320) | 0.9405 (0.8452–1.0000) | 0.0500 (0.0000–0.1139) | 0.1833 (0.0500–0.3500) |
+
+Changing 22 scores moved nDCG@10 from 0.602996 to 0.578058 on both implementations, a label-only change of −0.024938. The reference uses the pre-optimization result on accepted labels. The tolerance remains 0.02.
+
+## Historical retrieval variants with original labels and weights v2
 
 | Variant | nDCG@10 | 95% CI | Recall@50 | MRR | P@5 |
 |---|---|---|---|---|---|
@@ -64,7 +83,7 @@ review CLI and did not see Haiku's grades. Grades are in `evals/data/second_grad
 - **The judge can't see those signals.** It grades relevance from the posting text and doesn't value freshness or ghost risk, so it can't reward them.
 - **The signals stay.** Freshness and ghost filtering matter to real users, so they are kept, but lighter (see below).
 
-## Weight candidates (variant hybrid + signals)
+## Historical weight candidates with original labels
 
 | Config (`evals/configs/`) | Change from v2 | nDCG@10 | 95% CI | Recall@50 | MRR | P@5 |
 |---|---|---|---|---|---|---|
@@ -77,23 +96,11 @@ review CLI and did not see Haiku's grades. Grades are in `evals/data/second_grad
 
 ## Baseline and CI gate
 
-`evals/baseline.json` holds the gate's reference numbers:
-
-| Field | Value |
-|---|---|
-| nDCG@10 | 0.603 |
-| Recall@50 | 0.956 |
-| MRR | 0.052 |
-| P@5 | 0.183 |
-| Pipeline | `6b872593cae6` |
-| Snapshot sha256 | `b8426bcf…` |
-
-- **Determinism.** Two local gate runs produced identical result JSON, ignoring timestamps. Both passed with a drop of 4e-6.
-- **The CI job `eval-gate`** downloads the snapshot with the `EVAL_DATA_TOKEN` secret. Until the owner adds that secret, the job skips with a notice.
+The reference in `evals/baseline.json` uses pipeline `9927e8968b8f` and the hybrid_signals row above. Two local evaluations reproduced 0.5780580004105417 with zero drop. CI checks the snapshot and judgments digests, runs exact search, and rejects a synthetic loss of 0.03. See the [CI evidence](ci-gate.md).
 
 ## Limits
 
-- **No human agreement yet:** one LLM judge, cross-checked only by a second model (quadratic kappa 0.78 on 49 pairs).
+- **No human agreement yet:** agreement between models cannot establish human preference.
 - **Small sample:** 12 personas.
 - **Stale snapshot:** the 2026-11-22 snapshot predates the board expansion of 2026-11-28.
 - **Next step:** re-snapshot and re-pool after the source-expansion plans (02-19, 02-20, 02-21) to cover more cities.

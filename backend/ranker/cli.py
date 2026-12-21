@@ -29,6 +29,7 @@ from ranker.evals.grading import (
     load_job_texts,
     load_pool,
     pool_candidates,
+    select_review_indices,
 )
 from ranker.evals.ingest_eval import (
     EvalSetError,
@@ -436,18 +437,30 @@ async def _eval_grade(personas_path: Path, pool_path: Path, judgments: Path, yes
 
 async def _eval_review(personas_path: Path, judgments: Path, fraction: float, seed: int) -> int:
     personas = load_personas(personas_path)
+    # Match blind_review's ordering, including previously answered pairs on resume.
+    rows = sorted(load_judgments(judgments), key=lambda j: (j.persona_id, j.job_id))
+    selected = [rows[i] for i in select_review_indices(len(rows), fraction, seed)]
+    queries = {p.id: p.query.strip() for p in personas}
     settings = get_settings()
     engine = create_engine_from_settings(settings)
     try:
-        texts = await load_job_texts(engine, (j.job_id for j in load_judgments(judgments)))
+        texts = await load_job_texts(engine, (j.job_id for j in selected))
     finally:
         await engine.dispose()
+    # render_job includes metadata even when the description is empty.
+    if any(
+        not queries.get(j.persona_id)
+        or texts.get(j.job_id, "").split("Description:\n", 1)[-1].strip() in {"", "None"}
+        for j in selected
+    ):
+        typer.echo(json.dumps({"error": "IncompleteReviewData"}), err=True)
+        return EXIT_FAILED
     recorded = await anyio.to_thread.run_sync(
         partial(
             blind_review,
             judgments,
             personas,
-            lambda jid: texts.get(jid, "(posting not in this database)"),
+            texts.__getitem__,
             fraction=fraction,
             seed=seed,
         )
@@ -702,12 +715,13 @@ def eval_review_cmd(
 def eval_agreement_cmd(
     judgments: Annotated[Path, typer.Option(help="Judgments JSONL")] = EVAL_DATA_DIR
     / "judgments.jsonl",
+    ai: Annotated[bool, typer.Option("--ai", help="Compare with accepted AI reviews.")] = False,
 ) -> None:
-    """Claude-versus-owner agreement on reviewed rows: exact %, within-1 %, weighted kappa."""
+    """Report agreement with human reviewers by default, or accepted AI reviews with --ai."""
     if not judgments.is_file():
         typer.echo(json.dumps({"error": "FileNotFound", "path": str(judgments)}), err=True)
         raise typer.Exit(EXIT_USAGE)
-    typer.echo(json.dumps(agreement_report(load_judgments(judgments)).model_dump()))
+    typer.echo(json.dumps(agreement_report(load_judgments(judgments), ai=ai).model_dump()))
 
 
 @snapshot_app.command("export")

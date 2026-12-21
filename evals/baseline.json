@@ -1,9 +1,9 @@
 {
-  "ndcg_at_10": 0.603,
-  "recall_at_50": 0.9556,
-  "mrr": 0.0521,
-  "p_at_5": 0.1833,
-  "pipeline_version": "6b872593cae6",
+  "ndcg_at_10": 0.5780580004105417,
+  "recall_at_50": 0.9404761904761906,
+  "mrr": 0.049999999999999996,
+  "p_at_5": 0.18333333333333335,
+  "pipeline_version": "9927e8968b8f",
   "snapshot_sha256": "b8426bcfdbd79d0cb2b252a61406b37461eb62124b0ada55bd84933e0d6c3ba9",
   "as_of": "2026-11-22T19:32:24.662612+00:00",
   "variant": "hybrid_signals",
@@ -14,7 +14,8 @@
       "anthropic/claude-haiku-5.5": 243
     },
     "pairs": 243,
-    "human_reviewed": 0
+    "human_reviewed": 0,
+    "ai_reviewed": 49
   },
   "second_grader": {
     "model": "anthropic/claude-opus-5-5",
@@ -23,5 +24,17 @@
     "within1_pct": 100.0,
     "kappa_quadratic": 0.78,
     "kappa_linear": 0.683
-  }
+  },
+  "accepted_ai_review": {
+    "model": "openai/codex",
+    "seed": 7,
+    "fraction": 0.2,
+    "original_ndcg_at_10": 0.6029956401440613,
+    "n": 49,
+    "exact_pct": 55.10204081632653,
+    "within1_pct": 97.95918367346938,
+    "kappa_quadratic": 0.5524296675191815,
+    "kappa_linear": 0.40590405904059035
+  },
+  "judgments_sha256": "017d0aefca6e8f1faa85f79f127928e7efeca6d726b1b985ce1f18f7d308a267"
 }

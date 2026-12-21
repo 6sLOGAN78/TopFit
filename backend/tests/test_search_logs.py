@@ -24,6 +24,8 @@ async def test_one_log_row_per_search(engine: AsyncEngine) -> None:
     assert row["pipeline_version"]
     assert row["pipeline_version"] == resp.pipeline_version
     assert row["latency_ms"] >= 0
+    assert row["parse"]["fallback"] == "not_needed"
+    assert isinstance(row["parse"]["parse_ms"], int) and row["parse"]["parse_ms"] >= 0
     assert row["degraded"] is False
     assert len(row["results"]) == len(resp.items) > 0
     for entry in row["results"]:

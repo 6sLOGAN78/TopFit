@@ -18,8 +18,20 @@ WorkMode = Literal["remote", "hybrid", "onsite"]
 SeniorityFilter = Literal["intern", "junior", "mid", "senior", "lead"]
 ParseModel = Literal["haiku", "jev"]
 ChipSource = Literal["rules", "haiku", "jev", "user"]
-ChipField = Literal["city", "min_salary", "work_mode", "seniority"]
-SetAsideKey = Literal["geo", "city", "work_mode", "seniority", "min_salary", "estimates"]
+EmploymentFilter = Literal["full_time", "part_time", "contract", "internship"]
+ChipField = Literal[
+    "city", "min_salary", "work_mode", "seniority", "employment_type", "posted_within"
+]
+SetAsideKey = Literal[
+    "geo",
+    "city",
+    "work_mode",
+    "seniority",
+    "employment_type",
+    "posted_within",
+    "min_salary",
+    "estimates",
+]
 ParseSource = Literal["rules", "rules+haiku", "rules+jev"]
 GhostReason = Literal["stale_60d", "reposted_3x", "no_apply_url"]
 
@@ -44,6 +56,8 @@ class SearchFilters(_Model):
     seniority: list[SeniorityFilter] = []
     min_salary_lpa: int | None = None
     exclude_estimates: bool = False
+    employment_types: list[EmploymentFilter] = []
+    posted_within_days: int | None = Field(default=None, ge=1, le=90)
 
 
 class Chip(_Model):

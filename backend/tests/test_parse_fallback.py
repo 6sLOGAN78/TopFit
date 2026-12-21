@@ -84,6 +84,7 @@ async def test_fallback_fills_city_then_second_call_is_cached(engine: AsyncEngin
     assert sent == "<query>whitefield</query>"
     p2 = await _parse(engine, gw, st)
     assert len(haiku.calls) == 1
+    assert p.fallback == "model" and p2.fallback == "cache_hit"
     assert p2.cached and p2.filters.cities == ["Bengaluru"] and p2.parse_source == "rules+haiku"
     async with engine.connect() as conn:
         rows = (await conn.execute(text("SELECT result::text FROM llm_enrichment_cache"))).all()
@@ -163,6 +164,7 @@ class _Sleepy(FakeProvider):
 async def test_failures_degrade_to_rules_only(engine: AsyncEngine, provider: FakeProvider) -> None:
     gw, st = _gateway(engine, provider, parse_fallback_timeout_seconds=0.05)
     p = await _parse(engine, gw, st)
+    assert p.fallback == "failed"
     assert p.degraded is True
     assert p.parse_source == "rules"
     assert p.filters.cities == [] and p.filters.seniority == ["senior"]
@@ -179,6 +181,7 @@ async def test_no_gateway_or_unavailable_gateway_degrades_only_when_needed(
 ) -> None:
     st = get_settings()
     needed = await _parse(engine, None, st)
+    assert needed.fallback == "unavailable"
     assert needed.degraded is True and needed.filters.seniority == ["senior"]
     done = await _parse(engine, None, st, "backend python bengaluru 10 LPA")
     assert done.degraded is False
@@ -199,3 +202,48 @@ def test_search_api_stays_200_and_degraded_when_fallback_fails(
     assert r.status_code == 200
     assert r.json()["degraded"] is True
     assert r.json()["parsed"]["parse_source"] == "rules"
+
+
+@pytest.mark.usefixtures("clean_db")
+@pytest.mark.parametrize(
+    ("fragment", "answer", "expected"),
+    [
+        ("temporary", "contract", ["contract"]),
+        ("near Koramangala", "contract", []),
+        ("full-stack", "contract", []),
+        ("temporary", "unspecified", []),
+    ],
+)
+async def test_employment_hint(
+    engine: AsyncEngine, fragment: str, answer: str, expected: list[str]
+):
+    gw, settings = _gateway(engine, _fake(employment_type=answer))
+    p = await parse_query(
+        fragment,
+        None,
+        True,
+        engine=engine,
+        gateway=gw,
+        parse_model="haiku",
+        settings=settings,
+        force_fallback=True,
+    )
+    assert p.filters.employment_types == expected
+    if expected:
+        assert p.chips[-1].source == "haiku"
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_no_model_on_hot_path(engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch):
+    gw, settings = _gateway(engine, _fake())
+    calls = 0
+
+    async def slow(**kwargs: Any):
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(gw, "structured", slow)
+    async with asyncio.timeout(2):
+        p = await _parse(engine, gw, settings, "backend python bengaluru 10 LPA remote ok")
+    assert p.fallback == "not_needed" and calls == 0

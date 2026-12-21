@@ -86,3 +86,20 @@ def test_nul_in_city_is_not_500(client: TestClient, seeded: dict[str, int]) -> N
         params=[("q", "backend\x00"), ("city", "Pune\x00"), ("city", ""), ("city", "\x01")],
     )
     assert r.status_code == 200
+
+
+def test_employment_recency(client: TestClient, seeded: dict[str, int]):
+    url = "/api/jobs/search?q=python&"
+    r = client.get(
+        url + "employment_type=contract&employment_type=internship&posted_within_days=14"
+    )
+    assert r.status_code == 200
+    parsed = SearchResponse.model_validate(r.json()).parsed
+    assert parsed.filters.employment_types == ["contract", "internship"]
+    assert parsed.filters.posted_within_days == 14
+    assert {c.field for c in parsed.chips if c.source == "user"} == {
+        "employment_type",
+        "posted_within",
+    }
+    for bad in ("employment_type=foo", "posted_within_days=0", "posted_within_days=91"):
+        assert client.get(url + bad).status_code == 422

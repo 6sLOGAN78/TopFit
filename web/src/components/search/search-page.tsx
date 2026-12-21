@@ -19,6 +19,8 @@ const EMPTY_STATE: SearchUrlState = {
   no_est: false,
   mode: [],
   seniority: [],
+  employment_type: [],
+  posted_within_days: null,
   auto: true,
 };
 

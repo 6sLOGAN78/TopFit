@@ -18,3 +18,4 @@ evals/results/
 
 # Claude Code agent worktrees (local only)
 .claude/worktrees/
+bench/.config-local/

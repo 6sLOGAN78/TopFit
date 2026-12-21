@@ -161,3 +161,31 @@ production `ranker` database is not touched by any step.
 cd backend
 uv run pytest tests/test_bench_clone.py -s     # clones a seeded database, runs the matrix, drops it
 ```
+
+## Local reproducible bench (gap closure)
+
+Use Docker Compose on a host with CPUs 0–7, uv, the backend dependencies and
+at least 2.5 GB free RAM plus room for model loading. Close other heavy containers
+or record them in the environment captures. Run from the repository root.
+
+```bash
+mkdir -p /tmp/ranker-results
+bench/local.sh up
+bench/local.sh load > /tmp/ranker-results/load.json
+bench/local.sh image HEAD ranker-api:bench
+VECTOR_MODE=exact bench/local.sh api
+bench/local.sh s1 /tmp/ranker-results/s1.json
+bench/local.sh k6 /tmp/ranker-results/exact 20 5m cold
+# After all comparisons, delete only the isolated local benchmark stack and data
+bench/local.sh down
+```
+
+Load once into an empty stack. Keep the same database for all comparisons.
+Seed 7 creates 2,000 bases with real embeddings, cloned 23 times. Posting dates
+are relative to UTC midnight. Jitter 0.3 (cosine near 0.96) replaces the VM's
+0.02 to reduce near-duplicate clusters in the HNSW graph. The API and DB share
+CPUs 0–1 to simulate two vCPUs. k6 runs separately on 4–7. Use VECTOR_MODE,
+SET_ASIDE_BELOW and SET_ASIDE_UNIVERSE with the api command to change settings.
+S1 measures SQL including unconditional set-aside. HTTP runs exercise the
+configured policy. Workstation timings are an optimistic lower bound for a
+burstable Azure B2ls_v2. Use the VM procedure above for production hardware.

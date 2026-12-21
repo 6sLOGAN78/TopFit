@@ -33,6 +33,7 @@ from ranker.evals.metrics import (
     recall_at_k,
     unjudged_rate_at_k,
 )
+from ranker.search import retrieval
 from ranker.search.config import pipeline_version, ranking_config
 from ranker.search.models import SearchFilters
 from ranker.search.service import PROMPT_VERSION, SearchOptions, SearchRequest, search
@@ -64,6 +65,13 @@ class Persona(BaseModel):
     notes: str | None = None
 
 
+class AIReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    grade: int = Field(ge=0, le=3, strict=True)
+    graded_by: str = Field(min_length=1)
+
+
 class Judgment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -73,12 +81,15 @@ class Judgment(BaseModel):
     graded_by: str
     reviewed: bool = False
     human_grade: int | None = Field(default=None, ge=0, le=3)
+    ai_review: AIReview | None = None
     rubric_version: str
 
     @property
     def effective_grade(self) -> int:
-        """The human grade wins where the owner reviewed it (D-14)."""
-        return self.human_grade if self.human_grade is not None else self.grade
+        """Human grades take precedence over accepted AI reviews and original labels."""
+        if self.human_grade is not None:
+            return self.human_grade
+        return self.ai_review.grade if self.ai_review is not None else self.grade
 
 
 def _load[M: BaseModel](path: Path, model: type[M]) -> list[M]:
@@ -177,6 +188,8 @@ async def run_ranking_eval(
         judged[j.persona_id][j.job_id] = j.effective_grade
     results: list[PersonaResult] = []
     skipped: list[str] = []
+    if settings.search_projection:
+        await retrieval.warm(engine)
     with exact_config(ranking_config_path):
         mode = ranking_config().retrieval.vector_mode
         pv = pipeline_version(PROMPT_VERSION)

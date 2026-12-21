@@ -9,7 +9,9 @@
               "city",
               "min_salary",
               "work_mode",
-              "seniority"
+              "seniority",
+              "employment_type",
+              "posted_within"
             ],
             "title": "Field",
             "type": "string"
@@ -440,6 +442,8 @@
               "city",
               "work_mode",
               "seniority",
+              "employment_type",
+              "posted_within",
               "min_salary",
               "estimates"
             ],
@@ -466,6 +470,20 @@
             "title": "Cities",
             "type": "array"
           },
+          "employment_types": {
+            "default": [],
+            "items": {
+              "enum": [
+                "full_time",
+                "part_time",
+                "contract",
+                "internship"
+              ],
+              "type": "string"
+            },
+            "title": "Employment Types",
+            "type": "array"
+          },
           "exclude_estimates": {
             "default": false,
             "title": "Exclude Estimates",
@@ -481,6 +499,19 @@
               }
             ],
             "title": "Min Salary Lpa"
+          },
+          "posted_within_days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Within Days"
           },
           "remote_ok": {
             "default": false,
@@ -609,6 +640,8 @@
               "city",
               "work_mode",
               "seniority",
+              "employment_type",
+              "posted_within",
               "min_salary",
               "estimates"
             ],
@@ -852,6 +885,49 @@
                 }
               ],
               "title": "Mode"
+            }
+          },
+          {
+            "in": "query",
+            "name": "employment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "full_time",
+                      "part_time",
+                      "contract",
+                      "internship"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Employment Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "posted_within_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Posted Within Days"
             }
           },
           {

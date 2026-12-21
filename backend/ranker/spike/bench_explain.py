@@ -12,6 +12,8 @@ Safety: only ``*_bench`` databases are accepted and every transaction is READ ON
 import argparse
 import asyncio
 import json
+import os
+import subprocess
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -27,11 +29,15 @@ from ranker.search.config import ranking_config
 from ranker.search.models import SearchFilters
 from ranker.search.parse import parse_rules
 from ranker.search.sql import (
+    OR_TSQUERY,
+    SKILLS_TSQUERY,
     Legs,
+    VectorMode,
     apply_vector_mode,
     build_hybrid_sql,
     build_set_aside_sql,
     compile_filters,
+    resolve_tsqueries,
     skill_tokens,
 )
 from ranker.settings import get_settings
@@ -51,6 +57,7 @@ DEFAULT_QUERIES = [
 ]
 
 FILTER_SETS: dict[str, SearchFilters] = {
+    "employment+posted": SearchFilters(employment_types=["full_time"], posted_within_days=30),
     "none": SearchFilters(),
     "city": SearchFilters(cities=["Bengaluru"], remote_ok=True),
     "city+salary+seniority": SearchFilters(
@@ -157,10 +164,28 @@ def _embed_all(embedder: Embedder, queries: list[str]) -> list[list[float]]:
     return embedder.embed(queries)
 
 
+def _git_sha() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except OSError, subprocess.CalledProcessError:
+        # A deployed image may contain neither Git nor a checkout.
+        return "unknown"
+
+
+def recall_at_k(exact_ids: Sequence[int], hnsw_ids: Sequence[int]) -> float:
+    return len(set(exact_ids).intersection(hnsw_ids)) / len(exact_ids) if exact_ids else 1.0
+
+
 async def run_matrix(
     dsn: str,
     *,
     runs: int = 30,
+    recall: bool = False,
+    set_aside_universe: int | None = None,
     queries: list[str] | None = None,
     embedder: Embedder | None = None,
     modes: Sequence[BenchMode] = ("exact", "hnsw", "hnsw+index"),
@@ -169,6 +194,10 @@ async def run_matrix(
     assert_bench_database(dsn)
     cfg = ranking_config()
     ret = cfg.retrieval
+    if set_aside_universe is not None:
+        if set_aside_universe < 1:
+            raise ValueError("set-aside universe must be positive")
+        ret = ret.model_copy(update={"set_aside_universe_k": set_aside_universe})
     qs = queries or DEFAULT_QUERIES
     emb = embedder or build_embedder(get_settings())
     vectors = _embed_all(emb, qs)
@@ -179,6 +208,13 @@ async def run_matrix(
     out: dict[str, Any] = {"runs": runs, "queries": len(qs), "results": []}
     try:
         async with engine.connect() as conn:
+            await conn.execute(text("SET TRANSACTION READ ONLY"))
+            version = (await conn.execute(text("SHOW server_version"))).scalar_one()
+            pgvector = (
+                await conn.execute(
+                    text("SELECT extversion FROM pg_extension WHERE extname='vector'")
+                )
+            ).scalar_one()
             counts = (
                 await conn.execute(
                     text(
@@ -189,14 +225,33 @@ async def run_matrix(
             ).scalar_one()
         out["active_canonical_rows"] = int(counts)
         out["retrieval"] = ret.model_dump()
+        sha = os.environ.get("BENCH_GIT_SHA") or await asyncio.to_thread(_git_sha)
+        out["env"] = dict(
+            git_sha=sha,
+            server_version=version,
+            pgvector_version=pgvector,
+            active_jobs=int(counts),
+            loadavg=os.getloadavg(),
+            retrieval=out["retrieval"],
+        )
+        out["lex_matches"] = {}
+        out["recall"] = {}
+        async with engine.begin() as conn:
+            await _begin(conn, "exact", "lex")
+            resolved = [
+                await resolve_tsqueries(conn, p.lex_text, skill_tokens(p.skills)) for p in parses
+            ]
         for mode in modes:
+            vector_mode: VectorMode = "exact" if mode == "exact" else "hnsw"
             for fname, filters in fsets.items():
                 compiled = compile_filters(filters)
                 param_sets: list[dict[str, Any]] = []
-                for parse, vec in zip(parses, vectors, strict=True):
+                for parse, vec, (tq, sq) in zip(parses, vectors, resolved, strict=True):
                     param_sets.append(
                         {
                             "lex_text": parse.lex_text,
+                            "tq": tq,
+                            "sq": sq,
                             "skill_tokens": skill_tokens(parse.skills),
                             "w_skill": ret.skill_rank_weight,
                             "lex_k": ret.lexical_k,
@@ -215,10 +270,42 @@ async def run_matrix(
                     }
                     for p in param_sets
                 ]
-                hybrid = build_hybrid_sql(compiled.sql, "both")
+                hybrid = build_hybrid_sql(compiled.sql, "both", vector_mode)
                 lex = build_hybrid_sql(compiled.sql, "lex")
-                vec_leg = build_hybrid_sql(compiled.sql, "vec")
-                set_aside = build_set_aside_sql(compiled.clauses, "both")
+                vec_leg = build_hybrid_sql(compiled.sql, "vec", vector_mode)
+                set_aside = build_set_aside_sql(compiled.clauses, "both", vector_mode)
+                if not out["lex_matches"]:
+                    match_sql = text(
+                        "SELECT count(*) FROM jobs j WHERE status='active' "  # noqa: S608
+                        "AND canonical_job_id IS NULL "
+                        f"AND (j.tsv @@ ({OR_TSQUERY}) OR j.skills_tsv @@ ({SKILLS_TSQUERY}))"
+                    )
+                    async with engine.begin() as conn:
+                        await _begin(conn, mode, "lex")
+                        for q, params in zip(qs, param_sets, strict=True):
+                            out["lex_matches"][q] = (
+                                await conn.execute(match_sql, params)
+                            ).scalar_one()
+                if recall and fname not in out["recall"]:
+                    scores: list[float] = []
+                    for params in param_sets:
+                        ids: list[list[int]] = []
+                        for method in ("exact", "hnsw"):
+                            async with engine.begin() as conn:
+                                await _begin(conn, cast(BenchMode, method), "vec")
+                                leg = build_hybrid_sql(compiled.sql, "vec", method)
+                                ids.append(list((await conn.execute(leg, params)).scalars()))
+                        scores.append(recall_at_k(ids[0], ids[1]))
+                    out["recall"][fname] = {"mean": sum(scores) / len(scores), "min": min(scores)}
+                if mode in ("exact", "hnsw") and fname in ("none", "city"):
+                    async with engine.begin() as conn:
+                        await _begin(conn, mode, "both")
+                        plan_rows = await conn.execute(
+                            text("EXPLAIN (ANALYZE, BUFFERS) " + hybrid.text), param_sets[0]
+                        )
+                        out.setdefault("plans", {})[mode + " " + fname] = "\n".join(
+                            plan_rows.scalars()
+                        )
                 entry: dict[str, Any] = {"mode": mode, "filters": fname, "legs": {}}
                 legs_cfg: list[tuple[str, Legs, TextClause, list[dict[str, Any]]]] = [
                     ("lex", "lex", lex, param_sets),
@@ -259,10 +346,20 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--dsn", required=True, help="bench database DSN (must end _bench)")
     p.add_argument("--runs", type=int, default=30)
     p.add_argument("--queries-file", help="one query per line (default: 5 built-in queries)")
+    p.add_argument("--recall", action="store_true")
+    p.add_argument("--mode", choices=("exact", "hnsw", "hnsw+index"), action="append")
+    p.add_argument("--set-aside-universe", type=int)
     args = p.parse_args(argv)
     assert_bench_database(args.dsn)
     result = asyncio.run(
-        run_matrix(args.dsn, runs=args.runs, queries=load_queries(args.queries_file))
+        run_matrix(
+            args.dsn,
+            modes=args.mode or ("exact", "hnsw", "hnsw+index"),
+            set_aside_universe=args.set_aside_universe,
+            recall=args.recall,
+            runs=args.runs,
+            queries=load_queries(args.queries_file),
+        )
     )
     print(json.dumps(result, indent=2, default=str))
 

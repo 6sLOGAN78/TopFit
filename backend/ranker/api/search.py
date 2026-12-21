@@ -12,6 +12,7 @@ from pydantic import StringConstraints
 from ranker.search.config import pipeline_version, ranking_config
 from ranker.search.models import (
     MAX_QUERY_CHARS,
+    EmploymentFilter,
     ErrorResponse,
     ParsedSummary,
     ParseModel,
@@ -44,6 +45,8 @@ async def search_jobs(
     min_lpa: Annotated[int | None, Query(ge=0, le=200)] = None,
     no_est: bool = False,
     mode: Annotated[list[WorkMode] | None, Query()] = None,
+    employment_type: Annotated[list[EmploymentFilter] | None, Query()] = None,
+    posted_within_days: Annotated[int | None, Query(ge=1, le=90)] = None,
     seniority: Annotated[list[SeniorityFilter] | None, Query()] = None,
     auto: bool = True,
     parse_model: ParseModel = "haiku",
@@ -54,13 +57,24 @@ async def search_jobs(
     # city values go into SQL params too; NUL makes Postgres raise (500), so clean them like q
     city = [c for c in (clean_query(x) for x in city or []) if c] or None
     state = request.app.state
-    explicit = bool(city or remote_ok or min_lpa is not None or no_est or mode or seniority)
+    explicit = bool(
+        city
+        or remote_ok
+        or min_lpa is not None
+        or no_est
+        or mode
+        or seniority
+        or employment_type
+        or posted_within_days is not None
+    )
     filters = (
         SearchFilters(
             cities=city or [],
             remote_ok=remote_ok,
             work_modes=mode or [],
             seniority=seniority or [],
+            employment_types=employment_type or [],
+            posted_within_days=posted_within_days,
             min_salary_lpa=min_lpa,
             exclude_estimates=no_est,
         )

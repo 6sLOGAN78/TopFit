@@ -6,6 +6,9 @@ import type { Chip, MetaResponse, SearchFilters } from "@/lib/api";
 import {
   applyChipEdit,
   FIELD_LABEL,
+  EMPLOYMENT_LABEL,
+  POSTED_WITHIN_OPTIONS,
+  postedWithinLabel,
   FILTER_FIELDS,
   removeChip,
   SALARY_BUCKETS,
@@ -17,6 +20,7 @@ import {
 import type {
   SearchUrlState,
   SeniorityValue,
+  EmploymentTypeValue,
   WorkMode,
 } from "@/lib/search-params";
 import { Button } from "@/components/ui/button";
@@ -96,6 +100,20 @@ function FieldEditor({
     filters.seniority ?? [],
   );
 
+  const [types, setTypes] = useState<EmploymentTypeValue[]>(
+    filters.employment_types ?? [],
+  );
+  const [days, setDays] = useState<number | null>(
+    filters.posted_within_days ?? null,
+  );
+  const windows = new Set<number>(POSTED_WITHIN_OPTIONS);
+  if (filters.posted_within_days) windows.add(filters.posted_within_days);
+  const dateItems = [
+    { value: "any", label: "Any time" },
+    ...[...windows]
+      .sort((a, b) => a - b)
+      .map((n) => ({ value: String(n), label: postedWithinLabel(n) })),
+  ];
   const cityItems = useMemo(
     () => Array.from(new Set([...cities, ...selCities])).sort(),
     [cities, selCities],
@@ -114,6 +132,10 @@ function FieldEditor({
 
   function apply() {
     switch (field) {
+      case "employment_type":
+        return onApply({ field, types });
+      case "posted_within":
+        return onApply({ field, days });
       case "city":
         return onApply({ field, cities: selCities, remote_ok: remoteOk });
       case "min_salary":
@@ -171,7 +193,6 @@ function FieldEditor({
           </div>
         </>
       ) : null}
-
       {field === "min_salary" ? (
         <>
           <div className="flex flex-col gap-2">
@@ -208,7 +229,6 @@ function FieldEditor({
           </div>
         </>
       ) : null}
-
       {field === "work_mode" ? (
         <div className="flex flex-col gap-2">
           <Label id="chip-mode-label">Work mode</Label>
@@ -228,7 +248,6 @@ function FieldEditor({
           </ToggleGroup>
         </div>
       ) : null}
-
       {field === "seniority" ? (
         <div className="flex flex-col gap-2">
           <Label id="chip-seniority-label">Seniority</Label>
@@ -248,7 +267,50 @@ function FieldEditor({
           </ToggleGroup>
         </div>
       ) : null}
-
+      {field === "employment_type" ? (
+        <div className="flex flex-col gap-2">
+          <Label id="chip-employment-label">Job type</Label>
+          <ToggleGroup
+            multiple
+            variant="outline"
+            aria-labelledby="chip-employment-label"
+            value={types}
+            onValueChange={(v) => setTypes(v as EmploymentTypeValue[])}
+            className="flex-wrap"
+          >
+            {(Object.keys(EMPLOYMENT_LABEL) as EmploymentTypeValue[]).map(
+              (s) => (
+                <ToggleGroupItem key={s} value={s} className={pressed}>
+                  {EMPLOYMENT_LABEL[s]}
+                </ToggleGroupItem>
+              ),
+            )}
+          </ToggleGroup>
+        </div>
+      ) : null}
+      {field === "posted_within" ? (
+        <div className="flex flex-col gap-2">
+          <Label>Posted within</Label>
+          <Select
+            items={dateItems}
+            value={days === null ? "any" : String(days)}
+            onValueChange={(v) =>
+              setDays(v === null || v === "any" ? null : Number(v))
+            }
+          >
+            <SelectTrigger aria-label="Posted within" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {dateItems.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}{" "}
       <Button
         type="button"
         onClick={apply}

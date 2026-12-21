@@ -66,3 +66,28 @@ Raise `parse_fallback_timeout_seconds` from 1.2 to **3.0 s**. Only queries with 
   - (b) parse asynchronously and refine the results after the first page renders.
   - (c) turn the model fallback off until Phase 4 adds caching.
   - The current setting gets the cost but not the benefit.
+
+## Fallback share and the latency SLO
+
+The offline rules check found the following model triggers before cache lookup.
+
+| File | Triggers | Queries | Share |
+| --- | --- | --- | --- |
+| parse_queries.jsonl | 11 | 53 | 20.75% |
+| personas.jsonl | 4 | 13 | 30.77% |
+| queries.txt | 1 | 260 | 0.38% |
+| All | 16 | 326 | 4.91% |
+
+A fully parsed query skips the model, verified with a blocking gateway test.
+A cache hit needs one indexed lookup in `llm_enrichment_cache`. The model call
+on a miss has a 3 s timeout. The offline share describes original queries.
+Cold k6 appends a random token and uses a fake provider, so these runs do
+not measure real provider latency. The parser removes recognized posting windows
+before evaluating numeric salary hints. Rechecking all 326 inputs after review
+produced the same triggers and fragments.
+
+**Confirmed by owner on 2026-12-20 (plan 03-20 checkpoint)**
+
+SRCH-06 measures p95 for searches that require no model call. Report fallback cache misses separately using `search_logs.parse.fallback` and `parse_ms`.
+
+See [ADR 0004](../decisions/0004-vector-search-mode.md) for the benchmark.

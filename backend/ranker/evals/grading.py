@@ -367,21 +367,26 @@ class AgreementReport(BaseModel):
     kappa_linear: float | None
 
 
-def agreement_report(judgments: Iterable[Judgment]) -> AgreementReport:
-    pairs = [
-        (j.grade, j.human_grade) for j in judgments if j.reviewed and j.human_grade is not None
-    ]
+def agreement_report(judgments: Iterable[Judgment], *, ai: bool = False) -> AgreementReport:
+    """Compare original grades with exactly one review source."""
+    pairs = (
+        [(j.grade, j.ai_review.grade) for j in judgments if j.ai_review is not None]
+        if ai
+        else [
+            (j.grade, j.human_grade) for j in judgments if j.reviewed and j.human_grade is not None
+        ]
+    )
     if not pairs:
         return AgreementReport(
             n=0, exact_pct=None, within1_pct=None, kappa_quadratic=None, kappa_linear=None
         )
     claude = [c for c, _ in pairs]
-    human = [h for _, h in pairs]
+    review = [h for _, h in pairs]
     n = len(pairs)
     return AgreementReport(
         n=n,
         exact_pct=100.0 * sum(c == h for c, h in pairs) / n,
         within1_pct=100.0 * sum(abs(c - h) <= 1 for c, h in pairs) / n,
-        kappa_quadratic=weighted_kappa(claude, human, 4, "quadratic"),
-        kappa_linear=weighted_kappa(claude, human, 4, "linear"),
+        kappa_quadratic=weighted_kappa(claude, review, 4, "quadratic"),
+        kappa_linear=weighted_kappa(claude, review, 4, "linear"),
     )

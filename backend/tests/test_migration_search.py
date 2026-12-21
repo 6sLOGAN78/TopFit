@@ -42,3 +42,22 @@ async def test_skills_tsv_is_simple_config(engine: AsyncEngine) -> None:
             )
         ).scalar_one()
     assert hit == 1
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_search_generation_transaction(engine: AsyncEngine) -> None:
+    from tests.fixtures.search.jobs_seed import add_job
+
+    jid = await add_job(engine, title="generation")
+    generation = text("SELECT revision FROM search_generation")
+    async with engine.connect() as conn:
+        before = (await conn.execute(generation)).scalar_one()
+        await conn.execute(text("UPDATE jobs SET title='edit' WHERE id=:i"), {"i": jid})
+        assert (await conn.execute(generation)).scalar_one() != before
+        await conn.rollback()
+        assert (await conn.execute(generation)).scalar_one() == before
+        await conn.execute(text("DELETE FROM jobs"))
+        after = (await conn.execute(generation)).scalar_one()
+        assert after != before
+        await conn.execute(text("TRUNCATE jobs CASCADE"))
+        assert (await conn.execute(generation)).scalar_one() != after

@@ -1,16 +1,29 @@
 import type { SearchFilters } from "@/lib/api";
-import type { SearchUrlState, SeniorityValue, WorkMode } from "./search-params";
+import type {
+  EmploymentTypeValue,
+  SearchUrlState,
+  SeniorityValue,
+  WorkMode,
+} from "./search-params";
 
 export const SALARY_BUCKETS = [
   3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 25, 30, 40, 50,
 ] as const;
 
-export type FilterField = "city" | "min_salary" | "work_mode" | "seniority";
+export type FilterField =
+  | "city"
+  | "min_salary"
+  | "work_mode"
+  | "seniority"
+  | "employment_type"
+  | "posted_within";
 export const FILTER_FIELDS: readonly FilterField[] = [
   "city",
   "min_salary",
   "work_mode",
   "seniority",
+  "employment_type",
+  "posted_within",
 ];
 
 export const FIELD_LABEL: Record<FilterField, string> = {
@@ -18,6 +31,8 @@ export const FIELD_LABEL: Record<FilterField, string> = {
   min_salary: "Min salary",
   work_mode: "Work mode",
   seniority: "Seniority",
+  employment_type: "Job type",
+  posted_within: "Posted within",
 };
 
 export const WORK_MODE_LABEL: Record<WorkMode, string> = {
@@ -34,14 +49,25 @@ export const SENIORITY_LABEL: Record<SeniorityValue, string> = {
   lead: "Lead",
 };
 
+export const EMPLOYMENT_LABEL: Record<EmploymentTypeValue, string> = {
+  full_time: "Full-time",
+  part_time: "Part-time",
+  contract: "Contract",
+  internship: "Internship",
+};
+export const POSTED_WITHIN_OPTIONS = [1, 3, 7, 14, 30] as const;
+export function postedWithinLabel(n: number) {
+  return n === 1 ? "Last 24 hours" : `Last ${n} days`;
+}
 export type ChipEdit =
+  | { field: "employment_type"; types: EmploymentTypeValue[] }
+  | { field: "posted_within"; days: number | null }
   | { field: "city"; cities: string[]; remote_ok: boolean }
   | { field: "min_salary"; min_lpa: number | null; exclude_estimates: boolean }
   | { field: "work_mode"; modes: WorkMode[] }
   | { field: "seniority"; seniority: SeniorityValue[] };
 
-export type RelaxFilter =
-  "geo" | "city" | "work_mode" | "seniority" | "min_salary" | "estimates";
+export type RelaxFilter = "geo" | FilterField | "estimates";
 
 /** The filters the API actually applied, as explicit URL state (auto off). */
 export function stateFromFilters(q: string, f: SearchFilters): SearchUrlState {
@@ -53,6 +79,8 @@ export function stateFromFilters(q: string, f: SearchFilters): SearchUrlState {
     no_est: f.exclude_estimates ?? false,
     mode: [...(f.work_modes ?? [])],
     seniority: [...(f.seniority ?? [])],
+    employment_type: [...(f.employment_types ?? [])],
+    posted_within_days: f.posted_within_days ?? null,
     auto: false,
   };
 }
@@ -63,6 +91,12 @@ export function applyChipEdit(
 ): SearchUrlState {
   const next = { ...base, auto: false };
   switch (edit.field) {
+    case "employment_type":
+      next.employment_type = [...edit.types];
+      break;
+    case "posted_within":
+      next.posted_within_days = edit.days;
+      break;
     case "city":
       next.city = [...edit.cities];
       next.remote_ok = edit.cities.length > 0 && edit.remote_ok;
@@ -86,6 +120,10 @@ export function removeChip(
   field: FilterField,
 ): SearchUrlState {
   switch (field) {
+    case "employment_type":
+      return applyChipEdit(base, { field, types: [] });
+    case "posted_within":
+      return applyChipEdit(base, { field, days: null });
     case "city":
       return applyChipEdit(base, { field, cities: [], remote_ok: false });
     case "min_salary":
@@ -106,14 +144,13 @@ export function applyRelax(
   filter: RelaxFilter,
 ): SearchUrlState {
   switch (filter) {
+    case "employment_type":
+    case "posted_within":
     case "min_salary":
-      return removeChip(base, "min_salary");
     case "city":
-      return removeChip(base, "city");
     case "work_mode":
-      return removeChip(base, "work_mode");
     case "seniority":
-      return removeChip(base, "seniority");
+      return removeChip(base, filter);
     case "estimates":
       return { ...base, no_est: false, auto: false };
     case "geo":
@@ -136,6 +173,16 @@ export function setAsideText(
   for (const { filter, count } of setAside) {
     if (count <= 0) continue;
     switch (filter) {
+      case "employment_type":
+        parts.push(
+          `${count} not ${(filters.employment_types ?? []).map((t) => EMPLOYMENT_LABEL[t].toLowerCase()).join(" or ")}`,
+        );
+        break;
+      case "posted_within":
+        parts.push(
+          `${count} posted more than ${filters.posted_within_days === 1 ? "24 hours" : filters.posted_within_days + " days"} ago`,
+        );
+        break;
       case "min_salary":
         parts.push(`${count} below ${lpa(filters.min_salary_lpa)}`);
         break;
@@ -171,6 +218,10 @@ export function relaxLabel(
 ): string | null {
   const gain = `(+${option.count} ${option.count === 1 ? "job" : "jobs"})`;
   switch (option.filter) {
+    case "employment_type":
+      return `Any job type ${gain}`;
+    case "posted_within":
+      return `Any posting date ${gain}`;
     case "min_salary":
       return `Remove ${lpa(filters.min_salary_lpa)} minimum ${gain}`;
     case "city":

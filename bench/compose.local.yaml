@@ -1,0 +1,59 @@
+name: ranker-bench-local
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    cpuset: "0,1"
+    mem_limit: 1536m
+    shm_size: 256mb
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: bench
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["bench-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bench"]
+      interval: 2s
+      retries: 30
+  bench-api:
+    image: ${BENCH_IMAGE:-ranker-api:bench}
+    cpuset: "0,1"
+    command:
+      - uvicorn
+      - ranker.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+      - --no-access-log
+      - --proxy-headers
+    init: true
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:8100:8000"
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://bench:bench@db:5432/ranker_bench
+      SESSION_SECRET: local-only-benchmark-session-secret-00000000
+      COOKIE_SECURE: "false"
+      EMBEDDER: fastembed
+      EMBED_THREADS: "2"
+      LOG_LEVEL: WARNING
+      RATE_LIMIT_ENABLED: "false"
+      LLM_PROVIDER: fake
+      ANTHROPIC_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+      JEV_ENABLED: "false"
+      CONFIG_DIR: /bench-config
+    volumes:
+      - ./.config-local:/bench-config:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+volumes:
+  bench-data:

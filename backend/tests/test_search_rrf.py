@@ -17,8 +17,8 @@ def test_rrf_both_legs_rank_one() -> None:
 def _params(q: str, **over: object) -> dict[str, object]:
     base: dict[str, object] = {
         "qvec": vector_literal(FakeEmbedder().embed([q])[0]),
-        "lex_text": q,
-        "skill_tokens": [],
+        "tq": q,
+        "sq": None,
         "w_skill": 0.5,
         "lex_k": 100,
         "vec_k": 100,
@@ -52,7 +52,7 @@ async def test_both_legs_outrank_single_leg(engine: AsyncEngine) -> None:
         rows = (
             await conn.execute(
                 build_hybrid_sql(),
-                _params("C++ developer", lex_text="", skill_tokens=["cplusplus"]),
+                _params("C++ developer", tq=None, sq="cplusplus"),
             )
         ).all()
     top = rows[0]

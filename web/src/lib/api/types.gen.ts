@@ -11,7 +11,7 @@ export type Chip = {
     /**
      * Field
      */
-    field: 'city' | 'min_salary' | 'work_mode' | 'seniority';
+    field: 'city' | 'min_salary' | 'work_mode' | 'seniority' | 'employment_type' | 'posted_within';
     /**
      * Label
      */
@@ -235,7 +235,7 @@ export type RelaxOption = {
     /**
      * Filter
      */
-    filter: 'geo' | 'city' | 'work_mode' | 'seniority' | 'min_salary' | 'estimates';
+    filter: 'geo' | 'city' | 'work_mode' | 'seniority' | 'employment_type' | 'posted_within' | 'min_salary' | 'estimates';
 };
 
 /**
@@ -247,6 +247,10 @@ export type SearchFilters = {
      */
     cities?: Array<string>;
     /**
+     * Employment Types
+     */
+    employment_types?: Array<'full_time' | 'part_time' | 'contract' | 'internship'>;
+    /**
      * Exclude Estimates
      */
     exclude_estimates?: boolean;
@@ -254,6 +258,10 @@ export type SearchFilters = {
      * Min Salary Lpa
      */
     min_salary_lpa?: number | null;
+    /**
+     * Posted Within Days
+     */
+    posted_within_days?: number | null;
     /**
      * Remote Ok
      */
@@ -318,7 +326,7 @@ export type SetAsideCount = {
     /**
      * Filter
      */
-    filter: 'geo' | 'city' | 'work_mode' | 'seniority' | 'min_salary' | 'estimates';
+    filter: 'geo' | 'city' | 'work_mode' | 'seniority' | 'employment_type' | 'posted_within' | 'min_salary' | 'estimates';
 };
 
 export type TriggerIngestApiAdminIngestSourcePostData = {
@@ -422,6 +430,14 @@ export type SearchJobsApiJobsSearchGetData = {
          * Mode
          */
         mode?: Array<'remote' | 'hybrid' | 'onsite'> | null;
+        /**
+         * Employment Type
+         */
+        employment_type?: Array<'full_time' | 'part_time' | 'contract' | 'internship'> | null;
+        /**
+         * Posted Within Days
+         */
+        posted_within_days?: number | null;
         /**
          * Seniority
          */

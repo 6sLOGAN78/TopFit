@@ -3,6 +3,15 @@ import type { SearchJobsApiJobsSearchGetData } from "@/lib/api";
 type SearchQuery = SearchJobsApiJobsSearchGetData["query"];
 export type WorkMode = NonNullable<SearchQuery["mode"]>[number];
 export type SeniorityValue = NonNullable<SearchQuery["seniority"]>[number];
+export type EmploymentTypeValue = NonNullable<
+  SearchQuery["employment_type"]
+>[number];
+const EMPLOYMENT_TYPES: readonly EmploymentTypeValue[] = [
+  "full_time",
+  "part_time",
+  "contract",
+  "internship",
+];
 export type ParseModel = NonNullable<SearchQuery["parse_model"]>;
 
 const MODES: readonly WorkMode[] = ["remote", "hybrid", "onsite"];
@@ -22,6 +31,8 @@ export type SearchUrlState = {
   no_est: boolean;
   mode: WorkMode[];
   seniority: SeniorityValue[];
+  employment_type: EmploymentTypeValue[];
+  posted_within_days: number | null;
   auto: boolean;
 };
 
@@ -30,6 +41,7 @@ function flag(v: string | null): boolean {
 }
 
 export function readSearchParams(sp: URLSearchParams): SearchUrlState {
+  const days = Number(sp.get("posted_within_days"));
   const minRaw = sp.get("min_lpa");
   const min = minRaw === null || minRaw === "" ? NaN : Number(minRaw);
   return {
@@ -46,6 +58,13 @@ export function readSearchParams(sp: URLSearchParams): SearchUrlState {
       .filter((s): s is SeniorityValue =>
         (SENIORITIES as readonly string[]).includes(s),
       ),
+    employment_type: sp
+      .getAll("employment_type")
+      .filter((t): t is EmploymentTypeValue =>
+        (EMPLOYMENT_TYPES as readonly string[]).includes(t),
+      ),
+    posted_within_days:
+      Number.isInteger(days) && days >= 1 && days <= 90 ? days : null,
     auto: sp.get("auto") !== "0" && sp.get("auto") !== "false",
   };
 }
@@ -60,6 +79,9 @@ export function writeSearchParams(state: SearchUrlState): URLSearchParams {
   if (state.no_est) sp.set("no_est", "1");
   for (const m of state.mode) sp.append("mode", m);
   for (const s of state.seniority) sp.append("seniority", s);
+  for (const t of state.employment_type) sp.append("employment_type", t);
+  if (state.posted_within_days !== null)
+    sp.set("posted_within_days", String(state.posted_within_days));
   if (!state.auto) sp.set("auto", "0");
   return sp;
 }
@@ -80,6 +102,10 @@ export function toSearchQuery(
   if (state.no_est) query.no_est = true;
   if (state.mode.length > 0) query.mode = state.mode;
   if (state.seniority.length > 0) query.seniority = state.seniority;
+  if (state.employment_type.length)
+    query.employment_type = state.employment_type;
+  if (state.posted_within_days !== null)
+    query.posted_within_days = state.posted_within_days;
   if (cursor) query.cursor = cursor;
   return query;
 }

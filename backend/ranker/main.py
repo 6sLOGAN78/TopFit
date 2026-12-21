@@ -1,7 +1,8 @@
 """FastAPI application factory."""
 
+import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from functools import partial
 
 import anyio.to_thread
@@ -18,6 +19,7 @@ from ranker.db import create_engine_from_settings
 from ranker.embeddings import Embedder, build_embedder
 from ranker.llm.client import LLMGateway, build_gateway
 from ranker.observability import RequestLogMiddleware, configure_logging
+from ranker.search import retrieval
 from ranker.settings import get_settings
 
 log = structlog.get_logger("ranker.main")
@@ -48,9 +50,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.gateway = gateway
     # One inference at startup; readyz reports this cached result (CR-01).
     app.state.embedding_check = await embedding_selfcheck(embedder)
+    refresh = None
+    if settings.search_projection:
+        await retrieval.warm(app.state.engine)
+        refresh = asyncio.create_task(retrieval.refresh(app.state.engine))
     try:
         yield
     finally:
+        if refresh is not None:
+            refresh.cancel()
+            with suppress(asyncio.CancelledError):
+                await refresh
         await app.state.engine.dispose()
 
 

@@ -220,14 +220,23 @@ def test_cli_gate_exit_codes_and_result_file(seeded_url: str, tmp_path: Path) ->
     data = json.loads(files[0].read_text())
     ndcg = data["report"]["aggregate"]["ndcg_at_10"]["mean"]
 
-    code, out = _invoke(tmp_path, "--baseline", str(_baseline(tmp_path, ndcg + 0.03)))
-    assert code == 1
-    assert '"gate": "failed"' in out
-    assert '"drop"' in out
-
-    code, out = _invoke(tmp_path, "--baseline", str(_baseline(tmp_path, ndcg + 0.01)))
-    assert code == 0
-    assert '"gate": "passed"' in out
+    for drop, expected_code, status in (
+        (0.02, 0, "passed"),
+        (0.020001, 1, "failed"),
+        (0.03, 1, "failed"),
+        (0.01, 0, "passed"),
+    ):
+        baseline = _baseline(tmp_path, ndcg + drop)
+        code, out = _invoke(
+            tmp_path, "--mode", "no-llm", "--baseline", str(baseline), "--max-drop", "0.02"
+        )
+        assert code == expected_code, out
+        assert json.loads(out.splitlines()[-1]) == {
+            "gate": status,
+            "baseline": ndcg + drop,
+            "current": ndcg,
+            "drop": drop,
+        }
 
 
 def test_cli_usage_errors(tmp_path: Path) -> None:

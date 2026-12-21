@@ -33,6 +33,7 @@ from ranker.llm.schemas import SALARY_BUCKETS_LPA, QueryParseFallback
 from ranker.search.models import (
     Chip,
     ChipSource,
+    EmploymentFilter,
     ParseModel,
     ParseSource,
     SearchFilters,
@@ -106,6 +107,7 @@ class QueryParse:
     chips: list[Chip]
     residue: list[str]
     parse_source: ParseSource = "rules"
+    fallback: Literal["not_needed", "cache_hit", "model", "failed", "unavailable"] = "not_needed"
     cached: bool = False
     degraded: bool = False
     prompt_version: str = PROMPT_VERSION
@@ -278,6 +280,126 @@ def lex_text_for(q: str, matcher: SkillMatcher | None = None) -> str:
     return " ".join(kept)
 
 
+_EMPLOYMENT_WORDS: dict[str, EmploymentFilter] = {
+    "full time": "full_time",
+    "full-time": "full_time",
+    "fulltime": "full_time",
+    "permanent": "full_time",
+    "part time": "part_time",
+    "part-time": "part_time",
+    "parttime": "part_time",
+    "contract": "contract",
+    "contractual": "contract",
+    "contractor": "contract",
+    "freelance": "contract",
+    "freelancer": "contract",
+    "internship": "internship",
+    "internships": "internship",
+}
+_EMPLOYMENT_HINT_WORDS = set(_EMPLOYMENT_WORDS) | {"temp", "temporary"}
+_EMPLOYMENT_LABELS = {
+    "full_time": "Full-time",
+    "part_time": "Part-time",
+    "contract": "Contract",
+    "internship": "Internship",
+}
+
+
+_NEGATIONS = {"no", "not", "exclude", "excluding", "without", "except", "avoid"}
+
+
+def _negated_employment(tokens: list[str]) -> set[int]:
+    """Avoid turning a negative preference into a positive hard filter."""
+    excluded: set[int] = set()
+    for i, token in enumerate(tokens):
+        if token not in _NEGATIONS:
+            continue
+        j = i + 1
+        if j < len(tokens) and tokens[j] in {"a", "an", "any", "the"}:
+            j += 1
+        while j < len(tokens):
+            if " ".join(tokens[j : j + 2]) in {"part time", "full time"}:
+                excluded.update((j, j + 1))
+                j += 2
+            elif tokens[j] in _EMPLOYMENT_HINT_WORDS:
+                excluded.add(j)
+                j += 1
+            else:
+                break
+            if j >= len(tokens) or tokens[j] not in {"or", "and"}:
+                break
+            j += 1
+    return excluded
+
+
+def _domain_contract(tokens: list[str], i: int) -> bool:
+    return tokens[i] == "contract" and (
+        (i > 0 and tokens[i - 1] == "smart") or (i + 1 < len(tokens) and tokens[i + 1] == "testing")
+    )
+
+
+def _has_employment_hint(q: str) -> bool:
+    tokens = [_bare(w.lower()) for w in q.split()]
+    excluded = _negated_employment(tokens)
+    return any(
+        token in _EMPLOYMENT_HINT_WORDS and i not in excluded and not _domain_contract(tokens, i)
+        for i, token in enumerate(tokens)
+    )
+
+
+def _find_employment(
+    tokens: list[str], idx: set[int], excluded: set[int]
+) -> list[EmploymentFilter]:
+    found: list[EmploymentFilter] = []
+    for i, token in enumerate(tokens):
+        if i in excluded or _domain_contract(tokens, i):
+            continue
+        kind = _EMPLOYMENT_WORDS.get(token)
+        if not kind and i + 1 < len(tokens):
+            kind = _EMPLOYMENT_WORDS.get(token + " " + tokens[i + 1])
+            if kind:
+                idx.add(i + 1)
+        if kind:
+            idx.add(i)
+            if kind not in found:
+                found.append(kind)
+    return found
+
+
+_RECENCY = re.compile(
+    r"(?:(?:posted(?: in)?|in) )?(?:the )?"
+    r"(?:today|(?:last|past|this) (?:(\d+) )?(days?|weeks?|months?|hours))\b"
+)
+
+
+def _find_posted_within(words: list[str], idx: set[int]) -> int | None:
+    tokens = [_bare(w.lower()) for w in words]
+    for i, token in enumerate(tokens):
+        if token not in {"posted", "in", "the", "today", "last", "past", "this"}:
+            continue
+        match = _RECENCY.match(" ".join(tokens[i : i + 6]))
+        if not match:
+            continue
+        # Do not invert exclusions or upper bounds into a lower bound.
+        preceding = i - 1
+        while preceding >= 0 and tokens[preceding] in {"from", "within", "posted", "in", "the"}:
+            preceding -= 1
+        if preceding >= 0 and (
+            tokens[preceding] in _NEGATIONS
+            or tokens[preceding] == "before"
+            or tokens[max(0, preceding - 1) : preceding + 1] == ["older", "than"]
+        ):
+            return None
+        number, unit = match.groups()
+        if unit == "hours" and number != "24":
+            continue
+        count = int(number or 1)
+        days = count * {"weeks": 7, "week": 7, "month": 30, "months": 30}.get(unit, 1)
+        idx.update(range(i, i + len(match.group().split())))
+        return 1 if unit == "hours" else max(1, min(days, 90))
+    return None
+
+
 def _chips(filters: SearchFilters, sources: dict[str, ChipSource]) -> list[Chip]:
     chips: list[Chip] = []
     if filters.cities:
@@ -324,6 +446,24 @@ def _chips(filters: SearchFilters, sources: dict[str, ChipSource]) -> list[Chip]
                 source=sources.get("seniority", "rules"),
             )
         )
+    if filters.employment_types:
+        chips.append(
+            Chip(
+                field="employment_type",
+                value=",".join(filters.employment_types),
+                label=_join_or([_EMPLOYMENT_LABELS[t] for t in filters.employment_types]),
+                source=sources.get("employment_type", "rules"),
+            )
+        )
+    if (days := filters.posted_within_days) is not None:
+        chips.append(
+            Chip(
+                field="posted_within",
+                value=str(days),
+                label="Last 24 hours" if days == 1 else f"Last {days} days",
+                source=sources.get("posted_within", "rules"),
+            )
+        )
     return chips
 
 
@@ -338,6 +478,8 @@ def _has_filters(f: SearchFilters) -> bool:
         f.cities
         or f.work_modes
         or f.seniority
+        or f.employment_types
+        or f.posted_within_days is not None
         or f.min_salary_lpa is not None
         or f.exclude_estimates
     )
@@ -353,6 +495,7 @@ def parse_rules(q: str, *, detect_filters: bool = True) -> QueryParse:
 
     filter_idx: set[int] = set()  # city, salary, work-mode and region words
     filters = SearchFilters()
+    employment_idx: set[int] = set()
     seniority_idx: set[int] = set()
     if detect_filters:
         min_lpa = _find_salary(words, filter_idx)
@@ -361,11 +504,19 @@ def parse_rules(q: str, *, detect_filters: bool = True) -> QueryParse:
         remote_ok = remote and bool(cities)
         if remote and not cities:
             modes.insert(0, "remote")
-        level, _ = infer_seniority(q, None)
+        tokens = [_bare(w.lower()) for w in words]
+        excluded = _negated_employment(tokens)
+        filter_idx.update(excluded)
+        level_text = (
+            " ".join(w for i, w in enumerate(words) if i not in excluded) if excluded else q
+        )
+        level, _ = infer_seniority(level_text, None)
         seniority = [level] if level in _SENIORITY_LABELS else []
         if seniority:
             seniority_idx = {i for i, w in enumerate(words) if _bare(w.lower()) in _SENIORITY_WORDS}
         filters = SearchFilters(
+            employment_types=_find_employment(tokens, employment_idx, excluded),
+            posted_within_days=_find_posted_within(words, filter_idx),
             cities=cities,
             remote_ok=remote_ok,
             work_modes=modes,
@@ -385,7 +536,7 @@ def parse_rules(q: str, *, detect_filters: bool = True) -> QueryParse:
         if i in filter_idx or not low or low in vocab.stopwords:
             continue
         embed.append(word)
-        if i in seniority_idx:
+        if i in seniority_idx or i in employment_idx:
             continue
         word_skills = matcher.extract_query(_bare(word))
         ambiguous_skill = matcher.query_ok_canonical(low) in skills
@@ -432,7 +583,13 @@ def _merge(
         if explicit.min_salary_lpa is not None:
             min_lpa = explicit.min_salary_lpa
         sources["min_salary"] = "user"
+    if explicit.employment_types:
+        sources["employment_type"] = "user"
+    if explicit.posted_within_days is not None:
+        sources["posted_within"] = "user"
     merged = SearchFilters(
+        employment_types=explicit.employment_types or parsed.employment_types,
+        posted_within_days=explicit.posted_within_days or parsed.posted_within_days,
         cities=cities,
         remote_ok=remote_ok,
         work_modes=modes,
@@ -489,12 +646,32 @@ def _fallback_input(parse: QueryParse, q: str) -> str | None:
     return " ".join([*parse.residue, *numbers])
 
 
+def _rules_fragment(parse: QueryParse, q: str) -> str | None:
+    # Use original token positions here because synonym expansion can change word counts.
+    if parse.filters.posted_within_days is not None:
+        tokens = q.split()
+        consumed: set[int] = set()
+        _find_posted_within(tokens, consumed)
+        q = " ".join(w for i, w in enumerate(tokens) if i not in consumed)
+    return _fallback_input(parse, q)
+
+
+def fallback_fragment(q: str) -> str | None:
+    """Return the rules-only model input for offline trigger measurement."""
+    return _rules_fragment(parse_rules(q), q)
+
+
 def _normalise(text_in: str) -> str:
     return " ".join(text_in.lower().split())
 
 
 def _apply_answer(
-    parse: QueryParse, answer: QueryParseFallback, source: ChipSource
+    parse: QueryParse,
+    answer: QueryParseFallback,
+    source: ChipSource,
+    *,
+    fragment: str,
+    query: str | None = None,
 ) -> tuple[QueryParse, bool]:
     """Fill only still-unset filter groups from the answer; rules and user values win."""
     f = parse.filters
@@ -507,6 +684,14 @@ def _apply_answer(
         update["work_modes"] = [answer.work_mode]
     elif not f.work_modes and answer.work_mode == "remote_or_city" and not update.get("cities"):
         update["work_modes"] = ["remote"]
+    if (
+        not f.employment_types
+        and answer.employment_type in _EMPLOYMENT_LABELS
+        and _has_employment_hint(fragment)
+        # The residue can lose the negation or a domain qualifier as a stopword.
+        and _has_employment_hint(query or fragment)
+    ):
+        update["employment_types"] = [answer.employment_type]
     if not f.seniority and answer.seniority in _SENIORITY_LABELS:
         update["seniority"] = [answer.seniority]
     if f.min_salary_lpa is None and answer.min_salary_lpa != "none":
@@ -519,6 +704,7 @@ def _apply_answer(
         ("city", "cities"),
         ("work_mode", "work_modes"),
         ("seniority", "seniority"),
+        ("employment_type", "employment_types"),
         ("min_salary", "min_salary_lpa"),
     ):
         if key in update:
@@ -544,11 +730,11 @@ async def _model_fallback(
     ``force_fallback`` (D-17 measurement only) sends the whole query to the model, skipping
     the residue gate and the cache so every query measures the model itself.
     """
-    fragment = q if force_fallback else _fallback_input(parse, q)
+    fragment = q if force_fallback else _rules_fragment(parse, q)
     if fragment is None:
         return None
     if gateway is None or not gateway.available():
-        return replace(parse, degraded=True)
+        return replace(parse, degraded=True, fallback="unavailable")
     provider: Literal["haiku", "jev"] = (
         "jev" if parse_model == "jev" and "jev" in gateway.providers() else "haiku"
     )
@@ -583,8 +769,9 @@ async def _model_fallback(
                     )
     except Exception as exc:  # LLM or cache trouble must never break search
         log.warning("parse_fallback_failed", error_type=type(exc).__name__, provider=provider)
-        return replace(parse, degraded=True)
-    refined, used = _apply_answer(parse, answer, provider)
+        return replace(parse, degraded=True, fallback="failed")
+    parse = replace(parse, fallback="cache_hit" if cached else "model")
+    refined, used = _apply_answer(parse, answer, provider, fragment=fragment, query=q)
     if not used:
         return replace(parse, cached=cached, role_family=answer.role_family)
     return replace(
@@ -615,7 +802,8 @@ async def parse_query(
         base = parse_rules(q, detect_filters=False)
         filters = explicit or SearchFilters()
         _all_user: dict[str, ChipSource] = dict.fromkeys(
-            ("city", "min_salary", "work_mode", "seniority"), "user"
+            ("city", "min_salary", "work_mode", "seniority", "employment_type", "posted_within"),
+            "user",
         )
         return replace(base, filters=filters, chips=_chips(filters, _all_user))
     base = parse_rules(q)

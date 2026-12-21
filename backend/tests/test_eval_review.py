@@ -1,7 +1,12 @@
 import json
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import AsyncMock, Mock
 
+import pytest
+from typer.testing import CliRunner
+
+from ranker import cli
 from ranker.evals.grading import (
     agreement_report,
     blind_review,
@@ -116,3 +121,67 @@ def test_agreement_perfect_and_empty() -> None:
     assert perfect.exact_pct == 100.0 and perfect.kappa_quadratic == 1.0
     empty = agreement_report([_j(2, None)])
     assert empty.n == 0 and empty.exact_pct is None
+
+
+@pytest.fixture
+def review_args(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    path = tmp_path / "judgments.jsonl"
+    _write(path, [3] * 10)
+    path.write_bytes(b"".join(reversed(path.read_bytes().splitlines(keepends=True))))
+    personas = tmp_path / "personas.jsonl"
+    personas.write_text(PERSONAS[0].model_dump_json() + "\n")
+    monkeypatch.setattr(cli, "get_settings", Mock(return_value=Mock(log_level="INFO")))
+    monkeypatch.setattr(cli, "create_engine_from_settings", Mock(return_value=AsyncMock()))
+    # Seed 7 selects job IDs 3 and 6.
+    monkeypatch.setattr(cli, "load_job_texts", AsyncMock(return_value={3: "First", 6: "Second"}))
+    return ["eval", "review", "--blind", "--personas", str(personas), "--judgments", str(path)]
+
+
+@pytest.mark.parametrize("missing", ["posting", "blank", "description", "persona", "query"])
+def test_preflight_before_any_prompt(
+    review_args: list[str], monkeypatch: pytest.MonkeyPatch, missing: str
+) -> None:
+    path = Path(review_args[-1])
+    original = path.read_bytes()
+    if missing in {"posting", "blank", "description"}:
+        texts = {3: "First"} if missing == "posting" else {3: "First", 6: "  "}
+        if missing == "description":
+            texts[6] = "Title: Second\nDescription:\n "
+        monkeypatch.setattr(cli, "load_job_texts", AsyncMock(return_value=texts))
+    else:
+        persona = (
+            Persona(id="other", query="python")
+            if missing == "persona"
+            else Persona(id="p1", query=" ")
+        )
+        Path(review_args[-3]).write_text(persona.model_dump_json() + "\n")
+    result = CliRunner().invoke(cli.app, review_args, input="1\nq\n")
+    assert result.exit_code == cli.EXIT_FAILED
+    assert "IncompleteReviewData" in result.output and "Rating" not in result.output
+    assert path.read_bytes() == original
+
+
+def test_cli_blind_quit_resume(review_args: list[str]) -> None:
+    runner = CliRunner()
+    first = runner.invoke(cli.app, review_args, input="1\nq\n")
+    assert first.exit_code == 0 and "First" in first.output
+    resumed = runner.invoke(cli.app, review_args, input="2\n")
+    assert resumed.exit_code == 0 and "Second" in resumed.output and "First" not in resumed.output
+    for result in (first, resumed):
+        assert "claude" not in result.output.lower() and "grade" not in result.output.lower()
+    rows = load_judgments(Path(review_args[-1]))
+    assert [(r.job_id, r.human_grade) for r in rows if r.reviewed] == [(6, 2), (3, 1)]
+
+
+def test_ai_and_human_grades_are_separate() -> None:
+    raw = _j(3, None).model_dump()
+    raw["ai_review"] = {"grade": 0, "graded_by": "independent"}
+    row = Judgment.model_validate(raw)
+    assert row.effective_grade == 0 and row.grade == 3
+    assert not row.reviewed and row.human_grade is None
+    assert agreement_report([row]).n == 0
+    assert agreement_report([row], ai=True).exact_pct == 0
+    human = row.model_copy(update={"human_grade": 3, "reviewed": True})
+    assert human.effective_grade == 3
+    assert agreement_report([human]).exact_pct == 100
+    assert agreement_report([human], ai=True).exact_pct == 0

@@ -22,6 +22,8 @@ describe("readSearchParams", () => {
       auto: false,
       remote_ok: false,
       seniority: [],
+      employment_type: [],
+      posted_within_days: null,
     });
   });
   it("applies defaults", () => {
@@ -34,6 +36,8 @@ describe("readSearchParams", () => {
       auto: true,
       remote_ok: false,
       seniority: [],
+      employment_type: [],
+      posted_within_days: null,
     });
   });
   it("drops unknown enum values and bad numbers", () => {
@@ -86,4 +90,24 @@ describe("toSearchQuery", () => {
     expect(q.cursor).toBeUndefined();
     expect(q.parse_model).toBe("jev");
   });
+});
+
+it("round trips valid job types and posting windows", () => {
+  const state = readSearchParams(
+    new URLSearchParams(
+      "employment_type=contract&employment_type=bogus&employment_type=internship&posted_within_days=7",
+    ),
+  );
+  expect(state.employment_type).toEqual(["contract", "internship"]);
+  expect(state.posted_within_days).toBe(7);
+  expect(readSearchParams(writeSearchParams(state))).toEqual(state);
+  expect(toSearchQuery(state, "haiku")).toMatchObject({
+    employment_type: ["contract", "internship"],
+    posted_within_days: 7,
+  });
+  for (const bad of ["0", "91", "abc", "2.5"])
+    expect(
+      readSearchParams(new URLSearchParams("posted_within_days=" + bad))
+        .posted_within_days,
+    ).toBeNull();
 });

@@ -1,9 +1,13 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ranker.embeddings.embedder import FakeEmbedder
+from ranker.embeddings.service import vector_literal
 from ranker.search.models import SearchFilters, SetAsideKey
-from ranker.search.sql import build_hybrid_sql, compile_filters
+from ranker.search.sql import Legs, build_hybrid_sql, compile_filters
 from tests.fixtures.search.jobs_seed import add_job
 
 pytestmark = pytest.mark.usefixtures("clean_db")
@@ -11,15 +15,17 @@ pytestmark = pytest.mark.usefixtures("clean_db")
 LPA = 100_000
 
 
-async def _ids(engine: AsyncEngine, f: SearchFilters) -> set[int]:
+async def _ids(engine: AsyncEngine, f: SearchFilters, legs: Legs = "lex") -> set[int]:
     """Lexical-leg retrieval over the 'widget' corpus with the compiled filters."""
     compiled = compile_filters(f)
-    stmt = build_hybrid_sql(compiled.sql, legs="lex")
+    stmt = build_hybrid_sql(compiled.sql, legs=legs)
     params: dict[str, object] = {
-        "lex_text": "widget",
-        "skill_tokens": [],
+        "tq": "widget",
+        "sq": None,
         "w_skill": 1.0,
         "lex_k": 100,
+        "vec_k": 100,
+        "qvec": vector_literal(FakeEmbedder().embed(["widget"])[0]),
         "rrf_k": 60,
         "fused_k": 100,
         **compiled.params,
@@ -121,3 +127,18 @@ def test_compiled_sql_binds_values_and_has_no_null_or_branches() -> None:
     assert compiled.params["f_min_inr"] == 777 * LPA
     # the statement still parses and plans
     assert text(compiled.sql) is not None
+
+
+@pytest.mark.parametrize("legs", ["lex", "vec", "both"])
+async def test_employment_recency(engine: AsyncEngine, legs: Legs):
+    f = SearchFilters(employment_types=["contract"], posted_within_days=7)
+    now = datetime.now(UTC)
+    compiled = compile_filters(f, now=now)
+    assert compiled.params == {"f_emp": ["contract"], "f_since": now - timedelta(days=7)}
+    kept = await _job(engine, "contract", employment_type="contract", posted_days_ago=3)
+    missing = await _job(engine, "missing", employment_type="unknown", posted_days_ago=2)
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET posted_at=NULL WHERE id=:id"), {"id": missing})
+    await _job(engine, "old", employment_type="contract", posted_days_ago=20)
+    await _job(engine, "full", employment_type="full_time")
+    assert await _ids(engine, f, legs) == {kept, missing}
