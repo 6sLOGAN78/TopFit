@@ -93,11 +93,14 @@ class OpenRouterProvider:
         timeout_s: float,
         base_url: str = DEFAULT_BASE_URL,
         client: httpx.AsyncClient | None = None,
+        *,
+        retries: int = _MAX_RETRIES,
     ) -> None:
         self._api_key = api_key
         self._timeout_s = timeout_s
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._client = client
+        self._retries = retries
 
     def available(self) -> bool:
         return self._api_key is not None and self._api_key.get_secret_value() != ""
@@ -113,21 +116,21 @@ class OpenRouterProvider:
         owns = self._client is None
         client = self._client or httpx.AsyncClient(timeout=timeout)
         try:
-            for attempt in range(_MAX_RETRIES + 1):
+            for attempt in range(self._retries + 1):
                 resp: httpx.Response | None = None
                 try:
                     resp = await client.post(
                         self._url, json=payload, headers=headers, timeout=timeout
                     )
                 except httpx.TransportError as exc:
-                    if attempt == _MAX_RETRIES:
+                    if attempt == self._retries:
                         raise LLMUnavailable(type(exc).__name__) from exc
                 else:
                     code = resp.status_code
                     if code in (401, 403):
                         raise LLMAuthError(f"openrouter auth failed ({code})")
                     if code == 429 or code >= 500:
-                        if attempt == _MAX_RETRIES:
+                        if attempt == self._retries:
                             raise LLMUnavailable(f"openrouter status {code}")
                     elif code >= 400:
                         raise LLMOutputInvalid(f"openrouter bad request ({code})")
