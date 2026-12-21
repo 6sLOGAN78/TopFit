@@ -7,7 +7,7 @@ defers extra jobs of one company to just after the top ten without dropping any 
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 
@@ -88,11 +88,13 @@ def score_candidates(
     return out
 
 
-def apply_company_cap(items: list[Scored], max_per_company: int, top_n: int = 10) -> list[Scored]:
+def apply_company_cap[T: (Scored, Ranked)](
+    items: list[T], max_per_company: int, top_n: int = 10
+) -> list[T]:
     """At most ``max_per_company`` per company in the first ``top_n``; extras follow position
     ``top_n`` in their original relative order, then the untouched tail. Nothing is dropped."""
-    selected: list[Scored] = []
-    deferred: list[Scored] = []
+    selected: list[T] = []
+    deferred: list[T] = []
     counts: dict[str, int] = {}
     pos = 0
     while pos < len(items) and len(selected) < top_n:
@@ -271,6 +273,9 @@ def rank(
     weights = config.weights.normalized()
     sem = _scaled([_cos(user.query_vector, c.embedding) for c in pool])
     feedback = _scaled([_cos(user.feedback_vector, c.embedding) for c in pool])
+    for c in pool:
+        if c.lex_rank is not None and (type(c.lex_rank) is not int or c.lex_rank <= 0):
+            raise ValueError("invalid lexical rank")
     lex = [1.0 / (config.retrieval.rrf_k + c.lex_rank) if c.lex_rank else 0.0 for c in pool]
     best = max(lex, default=0.0) or 1.0
     out: list[Ranked] = []
@@ -280,4 +285,59 @@ def rank(
         score = math.fsum(contributions.values())
         out.append(Ranked(c, score, f, contributions, score, None, "Stretch", [], [], []))
     out.sort(key=lambda r: (-r.score, r.candidate.id))
-    return out[:50]
+    shortlist = [_explain(row, user, config, i) for i, row in enumerate(out[:50])]
+    shortlist.sort(key=lambda r: (-r.score, r.candidate.id))
+    if diversify:
+        return apply_company_cap(shortlist, config.diversity.max_per_company_top10)
+    return shortlist
+
+
+def fit_label(score: float, relevance: int | None) -> Literal["Strong fit", "Good fit", "Stretch"]:
+    if relevance is not None:
+        if type(relevance) is not int or not 0 <= relevance <= 3:
+            raise ValueError("invalid relevance")
+        return "Strong fit" if relevance == 3 else "Good fit" if relevance == 2 else "Stretch"
+    return "Strong fit" if score >= 0.8 else "Good fit" if score >= 0.55 else "Stretch"
+
+
+def _explain(row: Ranked, user: RankUser, config: RankingConfig, index: int) -> Ranked:
+    c = row.candidate
+    relevance = None
+    if index < config.rerank.top_n and user.relevance is not None:
+        relevance = user.relevance.get(c.id)
+    score = row.feature_score
+    label = fit_label(score, relevance)
+    if relevance is not None:
+        alpha = config.rerank.alpha
+        score = alpha * (relevance / 3) + (1 - alpha) * score
+
+    matched = sorted(set(c.skills).intersection(user.skills))
+    days = max(0, (user.now - c.posted_or_first_seen).days)
+    reasons = {"recency": "Listed today" if days == 0 else f"Listed {days}d ago"}
+    if matched:
+        reasons["skill"] = "Matches " + ", ".join(matched[:MAX_WHY_TERMS])
+    if row.features["location"] >= 0.7:
+        reasons["location"] = "Matches your location preferences"
+    if row.features["seniority"] == 1:
+        reasons["seniority"] = "Matches your seniority"
+    if row.features["salary"] == 1:
+        reasons["salary"] = "Salary range reaches your minimum"
+    priority = sorted(reasons, key=row.feature_contributions.__getitem__, reverse=True)
+    concerns: list[str] = []
+    if row.features["pref"] < 1:
+        concerns.append("Conflicts with a company, industry or stage preference")
+    if (
+        user.min_salary_inr_annual
+        and c.salary_max_inr_annual is not None
+        and c.salary_max_inr_annual < user.min_salary_inr_annual
+    ):
+        concerns.append("Salary range falls below your minimum")
+    return replace(
+        row,
+        score=score,
+        relevance=relevance,
+        fit_label=label,
+        reasons=[reasons[k] for k in priority[:3]],
+        missing_skills=sorted(set(c.skills).difference(user.skills)),
+        concerns=concerns,
+    )

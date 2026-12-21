@@ -85,3 +85,88 @@ def test_unknown_and_avoidance():
         rank([C], replace(u, disliked_companies=("test",)), ranking_config())[0].features["pref"]
         == 0
     )
+
+
+def test_shortlist_and_blend():
+    pool = [replace(C, id=i, company_key=str(i)) for i in range(102, 0, -1)]
+    user = replace(U, saved_ids=frozenset({102}), skipped_ids=frozenset({101}), feed=True)
+    rows = rank(pool, user, ranking_config(), diversify=False)
+    assert [r.candidate.id for r in rows] == list(range(1, 51))
+    judged = rank(
+        pool,
+        replace(
+            user, relevance={r.candidate.id: 3 if r.candidate.id == 20 else 0 for r in rows[:20]}
+        ),
+        ranking_config(),
+    )
+    assert judged[0].candidate.id == 20 and judged[0].fit_label == "Strong fit"
+    assert judged[0].score == pytest.approx(0.5 + 0.5 * rows[0].feature_score)
+    assert judged[1].candidate.id == 21 and judged[1].score == rows[20].feature_score
+    assert judged[-1].fit_label == "Stretch"
+    assert rank([pool[0]], replace(user, feed=False), ranking_config())
+    assert not rank([pool[1]], replace(user, feed=False), ranking_config())
+
+
+def test_evidence_and_diversity():
+    pool = [replace(C, id=i, company_key="a" if i <= 3 else str(i)) for i in range(1, 13)]
+    rows = rank(pool, U, ranking_config())
+    assert rows[10].candidate.id == 3
+    assert rows[0].missing_skills == ["go"]
+    assert "python" in " ".join(rows[0].reasons)
+    assert "%" not in str(rows[0].reasons)
+    no_skills = rank([replace(C, skills=())], U, ranking_config())[0]
+    assert not no_skills.missing_skills
+    assert rank([C], replace(U, relevance={1: 2}), ranking_config())[0].fit_label == "Good fit"
+
+
+@pytest.mark.parametrize(
+    ("score", "label"),
+    [(0.8, "Strong fit"), (0.79, "Good fit"), (0.55, "Good fit"), (0.549, "Stretch")],
+)
+def test_fit_boundaries(score: float, label: str):
+    from ranker.search.rank import fit_label
+
+    assert fit_label(score, None) == label
+
+
+def test_tags():
+    from ranker.services.company_tags import CompanyTags, coverage
+
+    entry = {
+        "industry": "fintech",
+        "stage": "early",
+        "source": "https://example.org",
+        "reviewed_on": "2026-01-01",
+    }
+
+    def load(name: str, **overrides: object):
+        return CompanyTags.model_validate({"version": 1, "companies": {name: entry | overrides}})
+
+    tags = load("abc")
+    assert coverage({"abc": 3, None: 1}, tags)["unknown_share"] == 0.25
+    for name, bad in [
+        ("abc", {"source": ""}),
+        ("abc", {"reviewed_on": None}),
+        ("unknown", {}),
+        ("abc", {"stage": "made up"}),
+    ]:
+        with pytest.raises(ValidationError):
+            load(name, **bad)
+
+
+@pytest.mark.parametrize("invalid", [0, -1, float("nan")])
+def test_invalid_lex_rank(invalid):
+    with pytest.raises(ValueError):
+        rank([replace(C, lex_rank=invalid)], U, ranking_config())
+
+
+@pytest.mark.parametrize("invalid", [True, 4, -1, float("inf")])
+def test_invalid_relevance(invalid):
+    with pytest.raises(ValueError):
+        rank([C], replace(U, relevance={1: invalid}), ranking_config())
+
+
+def test_tail_ignores_relevance():
+    candidates = [replace(C, id=i, company_key=str(i)) for i in range(1, 22)]
+    rows = rank(candidates, replace(U, relevance={21: 3}), ranking_config())
+    assert rows[-1].candidate.id == 21 and rows[-1].relevance is None
