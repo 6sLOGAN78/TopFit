@@ -40,7 +40,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundations & Walking-Skeleton Deploy** - Pinned monorepo, CI, and a live API + pgvector on the production custom domain from day 1 (completed 2026-11-21)
 - [x] **Phase 2: Live Jobs Index** - Source spike, then scheduled, idempotent, normalised, embedded ingestion from the free source mix (Greenhouse/Lever/Ashby boards, Internshala, Remotive, Arbeitnow, RemoteOK, Jobicy; Adzuna adapter ready but disabled), plus the LLM gateway and tasks queue (completed 2026-12-11)
-- [x] **Phase 3: Hybrid Search & Eval Baseline** - Correct lexical + vector + RRF retrieval with hard filters, guest search UI with chips, and a frozen-snapshot eval with a CI gate (completed 2026-12-12)
+- [x] **Phase 3: Hybrid Search & Eval Baseline** - Correct lexical + vector + RRF retrieval with hard filters, guest search UI with chips, and a frozen-snapshot eval with a CI gate (completed 2026-12-21)
 - [ ] **Phase 4: Profiles, Ranking & Personalised Feed** - Resume → editable profile, services/ + pure rank(), cached LLM rerank with degraded mode, fit labels, save/skip, ablation, guest-session security
 - [ ] **Phase 5: Grounded Agent, Memory & MVP Launch** - Streaming tool-calling chat with grounding and cross-session memory, profile page, accessibility polish, Sentry, README: MVP is live
 - [ ] **Phase 6: v1 Completion** - HN + dedupe (+ Greenhouse/Lever if needed), Rocchio/MMR, accounts, full evals + /evals page, admin dashboard, production ops, real-user launch proof
@@ -178,7 +178,7 @@ Plans:
 
 ### Phase 3: Hybrid Search & Eval Baseline
 
-**Goal**: Any visitor can type a natural-language query on the landing page and quickly get relevant, filtered, fresh jobs. Retrieval quality is measured on a frozen eval set and protected by a CI gate.
+**Goal**: As a visitor, I want to type a natural-language query on the landing page, so that I quickly get relevant, filtered, fresh jobs with retrieval quality measured on a frozen eval set and protected by a CI gate.
 **Mode:** mvp
 **Depends on**: Phase 2
 **Requirements**: SRCH-02, SRCH-03, SRCH-04, SRCH-05, SRCH-06, SRCH-07, EVAL-01, EVAL-02, EVAL-03, EVAL-08, UI-01, UI-04, UI-05, UI-06, OPS-03, SEC-04, OPS-10
@@ -195,11 +195,11 @@ Plans:
      - A test asserts the vector leg returns the full requested K.
      - The exact-vs-HNSW choice is recorded in an ADR with benchmark numbers.
   3. Search p95 is under 300 ms at production index size (synthetic rows allowed if the real index is smaller). Every search is logged to `search_logs` with filters, per-feature scores, pipeline version and latency. A guest over 60 searches/hour gets a 429 in the standard error shape.
-  4. One command runs the ranking eval on the frozen, deduplicated snapshot over 10–15 personas (human-reviewed grades, agreement reported) and reports nDCG@10, Recall@50, MRR and P@5 with bootstrap CIs. CI fails a PR that drops nDCG@10 by more than 0.02.
+  4. One command runs the ranking eval on the frozen, deduplicated snapshot over 10–15 personas (owner-approved blind AI review, agreement reported) and reports nDCG@10, Recall@50, MRR and P@5 with bootstrap CIs. CI fails a PR that drops nDCG@10 by more than 0.02.
   5. Every production deploy runs Alembic migrations automatically, then a `/readyz` + one-search smoke test.
   6. The API contract is typed end to end: `docs/openapi.json` is regenerated from the Pydantic models and a stale copy fails CI; the web app uses Zod schemas and a typed query client generated from it, so a breaking API change fails the web build; `/api/docs` shows a Scalar API reference; Schemathesis runs against every endpoint and finds no 5xx or schema-mismatched responses.
 
-**Plans**: 20 plans (7 waves + 4 gap-closure waves)
+**Plans**: 23/23 plans complete (7 original waves, 4 completed gap waves, and one follow-up wave)
 
 Plans:
 **Wave 1**
@@ -241,21 +241,27 @@ Plans:
 
 *Gap Wave 1*
 
-- [ ] 03-15-PLAN.md — SRCH-05 backend: employment-type and posted-within filters (contract, SQL, API, rules parser, chips, openapi.json)
-- [ ] 03-16-PLAN.md — SRCH-06: local CPU-pinned 46k-row synthetic bench (bench_synth, recall, k6) and pre-fix baseline
+- [x] 03-15-PLAN.md — SRCH-05 backend: employment-type and posted-within filters (contract, SQL, API, rules parser, chips, openapi.json)
+- [x] 03-16-PLAN.md — SRCH-06: local CPU-pinned 46k-row synthetic bench (bench_synth, recall, k6) and pre-fix baseline
 
-*Gap Wave 2* *(blocked on Gap Wave 1)*
+*Gap Wave 2*
 
-- [ ] 03-17-PLAN.md — SRCH-05 web: regenerated client, Job type / Posted within chips, set-aside and relax wording
-- [ ] 03-18-PLAN.md — SRCH-06: HNSW-orderable vector leg, constant-tsquery GIN lexical leg, parse-fallback outcome logging and share tool
+- [x] 03-17-PLAN.md — SRCH-05 web: regenerated client, Job type / Posted within chips, set-aside and relax wording
+- [x] 03-18-PLAN.md — SRCH-06: HNSW-orderable vector leg, constant-tsquery GIN lexical leg, parse-fallback outcome logging and share tool
 
-*Gap Wave 3* *(blocked on 03-18)*
+*Gap Wave 3*
 
-- [ ] 03-19-PLAN.md — SRCH-06: post-fix re-measure (S1, recall, k6 20 rps), vector_mode by rule, ADR 0004 + query-parse.md honest update
+- [x] 03-19-PLAN.md — SRCH-06: post-fix re-measure (S1, recall, k6 20 rps), vector_mode by rule, ADR 0004 + query-parse.md honest update
 
-*Gap Wave 4* *(blocked on 03-19)*
+*Gap Wave 4*
 
-- [ ] 03-20-PLAN.md — UI-06: measure always-on set-aside cost, owner decision, apply config or record override
+- [x] 03-20-PLAN.md — UI-06: measure always-on set-aside cost, owner decision, apply config or record override
+
+**Follow-up wave 1** (03-21 through 03-23 start together)
+
+- [x] 03-21-PLAN.md — SRCH-06 exact retrieval optimization, freshness, ranking parity and cold HTTP measurements
+- [x] 03-22-PLAN.md — EVAL-02 seeded blind AI review and agreement (owner-approved)
+- [x] 03-23-PLAN.md — EVAL-08 CI regression control and proof on the combined revision after 03-21 and 03-22
 
 **UI hint**: yes
 **Research**: Yes. Run `/gsd:plan-phase --research-phase 3`. This research is empirical: exact vs HNSW benchmark at ~50k rows, tsvector tokenisation check, k6 at 20 rps with 1 uvicorn worker. Plan explicit spike tasks.
@@ -367,7 +373,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Frontend work 
 |-------|----------------|--------|-----------|
 | 1. Foundations & Walking-Skeleton Deploy | 0/7 | Planned | - |
 | 2. Live Jobs Index | 0/TBD | Not started | - |
-| 3. Hybrid Search & Eval Baseline | 0/TBD | Not started | - |
+| 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 0/TBD | Not started | - |
 | 5. Grounded Agent, Memory & MVP Launch | 0/TBD | Not started | - |
 | 6. v1 Completion | 0/TBD | Not started | - |

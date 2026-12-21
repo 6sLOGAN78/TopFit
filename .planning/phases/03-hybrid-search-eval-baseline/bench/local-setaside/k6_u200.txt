@@ -1,0 +1,47 @@
+time="2026-12-20T12:03:10Z" level=warning msg="Insufficient VUs, reached 100 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=search
+time="2026-12-20T12:07:32Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8100/api/jobs/search?q=backend%20roles%20in%20Bengaluru%2C%20Python%2C%20at%20least%2010%20LPA%2C%20remote%20is%20fine%20fzqnluaz\": request timeout"
+
+
+  █ THRESHOLDS
+
+    checks
+    ✗ 'rate>0.99' rate=45.75%
+
+    http_req_duration
+    ✗ 'p(95)<300' p(95)=45.55s
+
+    http_req_failed
+    ✗ 'rate<0.01' rate=54.24%
+
+
+  █ TOTAL RESULTS
+
+    checks_total.......: 1792   5.430277/s
+    checks_succeeded...: 45.75% 820 out of 1792
+    checks_failed......: 54.24% 972 out of 1792
+
+    ✗ status is 200
+      ↳  45% — ✓ 410 / ✗ 486
+    ✗ has items array
+      ↳  45% — ✓ 410 / ✗ 486
+
+    HTTP
+    http_req_duration..............: avg=34.16s min=8.44s med=30.03s p(90)=44s   p(95)=45.55s p(99)=48.49s max=1m0s
+      { expected_response:true }...: avg=38.99s min=8.44s med=39.63s p(90)=45.6s p(95)=47.17s p(99)=50.07s max=52.23s
+    http_req_failed................: 54.24% 486 out of 896
+    http_reqs......................: 896    2.715138/s
+
+    EXECUTION
+    dropped_iterations.............: 5090   15.424168/s
+    iteration_duration.............: avg=34.16s min=8.44s med=30.03s p(90)=44s   p(95)=45.55s p(99)=48.49s max=1m0s
+    iterations.....................: 896    2.715138/s
+    vus............................: 15     min=15         max=100
+    vus_max........................: 100    min=40         max=100
+
+    NETWORK
+    data_received..................: 6.3 MB 19 kB/s
+    data_sent......................: 138 kB 420 B/s
+
+
+
+time="2026-12-20T12:08:33Z" level=error msg="thresholds on metrics 'checks, http_req_duration, http_req_failed' have been crossed"

@@ -303,6 +303,8 @@ Every card tag is `h-5 px-2 rounded-sm text-xs font-semibold` (DESIGN.md tag bad
 
 ## Filter Chips Contract (UI-05, D-05, D-09)
 
+Added by gap-closure plan 03-17 for SRCH-05. Job type allows multiple selections from Full-time, Part-time, Contract and Internship. Posted within offers Any time, Last 24 hours and the last 3, 7, 14 or 30 days, plus any other current valid window. Both editors use Apply filter.
+
 - One chip per hard filter present in `parsed.chips` / effective filters: **City**, **Min salary**, **Work mode**, **Seniority**. Skills and role words never become chips (D-05).
 - Chip anatomy: DESIGN.md `pill-tab-active`. A `bg-foreground text-on-dark h-8 rounded-full` ink pill (white on ink 17.4:1) made of two buttons.
   - The **label button** (14/400, the value in 600, e.g. `City: **Bengaluru**`) opens the editor `Popover`.
@@ -330,6 +332,8 @@ Shareable, bookmarkable, and restored by back/forward. Param names must mirror t
 ---
 
 ## Set-Aside and Relax Contract (UI-06, D-08, D-10)
+
+Added by gap-closure plan 03-17 for SRCH-05. Counts read “5 not contract or internship” and “2 posted more than 24 hours ago” (days for longer windows). Relaxations read “Any job type” and “Any posting date” followed by the job gain.
 
 - `SetAsideLine` (14px slate, one paragraph, items joined with ` · `), shown when any count > 0:
   `Of the 200 most relevant jobs, set aside: 34 below ₹10 LPA · 12 outside Bengaluru · 8 not senior · 18 US/EU-only remote`

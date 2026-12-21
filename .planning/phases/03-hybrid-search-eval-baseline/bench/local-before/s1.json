@@ -1,0 +1,863 @@
+{
+  "runs": 30,
+  "queries": 5,
+  "results": [
+    {
+      "mode": "exact",
+      "filters": "none",
+      "legs": {
+        "lex": {
+          "p50_ms": 253.59,
+          "p95_ms": 764.09,
+          "max_ms": 839.66,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 251.19,
+            "planning_ms": 0.31,
+            "shared_hit_blocks": 173876,
+            "shared_read_blocks": 30607,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 153.36,
+          "p95_ms": 183.38,
+          "max_ms": 309.07,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 153.32,
+            "planning_ms": 0.2,
+            "shared_hit_blocks": 103773,
+            "shared_read_blocks": 31812,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 405.8,
+          "p95_ms": 943.26,
+          "max_ms": 1044.99,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 404.19,
+            "planning_ms": 0.42,
+            "shared_hit_blocks": 278173,
+            "shared_read_blocks": 61895,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 460.93,
+          "p95_ms": 1017.61,
+          "max_ms": 1037.47,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Seq Scan on jobs",
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 430.26,
+            "planning_ms": 0.52,
+            "shared_hit_blocks": 308388,
+            "shared_read_blocks": 63606,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 875.96,
+        "p95_ms": 2002.97,
+        "max_ms": 2096.64,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "exact",
+      "filters": "city",
+      "legs": {
+        "lex": {
+          "p50_ms": 75.8,
+          "p95_ms": 227.07,
+          "max_ms": 244.04,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 89.75,
+            "planning_ms": 0.3,
+            "shared_hit_blocks": 47765,
+            "shared_read_blocks": 6923,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 49.99,
+          "p95_ms": 54.61,
+          "max_ms": 65.86,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 47.84,
+            "planning_ms": 0.2,
+            "shared_hit_blocks": 36244,
+            "shared_read_blocks": 1942,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 134.28,
+          "p95_ms": 270.09,
+          "max_ms": 294.57,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 128.12,
+            "planning_ms": 0.53,
+            "shared_hit_blocks": 87941,
+            "shared_read_blocks": 4933,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 468.56,
+          "p95_ms": 1021.62,
+          "max_ms": 1031.94,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Seq Scan on jobs",
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 429.48,
+            "planning_ms": 0.42,
+            "shared_hit_blocks": 308388,
+            "shared_read_blocks": 63606,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 583.8,
+        "p95_ms": 1375.53,
+        "max_ms": 1463.42,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "exact",
+      "filters": "city+salary+seniority",
+      "legs": {
+        "lex": {
+          "p50_ms": 44.61,
+          "p95_ms": 109.37,
+          "max_ms": 109.52,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 47.52,
+            "planning_ms": 0.32,
+            "shared_hit_blocks": 32332,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 34.16,
+          "p95_ms": 42.18,
+          "max_ms": 45.99,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 32.98,
+            "planning_ms": 0.21,
+            "shared_hit_blocks": 23834,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 82.03,
+          "p95_ms": 148.98,
+          "max_ms": 149.11,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 81.78,
+            "planning_ms": 0.46,
+            "shared_hit_blocks": 56166,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 450.53,
+          "p95_ms": 1013.4,
+          "max_ms": 1019.37,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Seq Scan on jobs",
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 463.03,
+            "planning_ms": 0.49,
+            "shared_hit_blocks": 308329,
+            "shared_read_blocks": 63665,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 561.02,
+        "p95_ms": 1197.68,
+        "max_ms": 1207.55,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "hnsw",
+      "filters": "none",
+      "legs": {
+        "lex": {
+          "p50_ms": 252.72,
+          "p95_ms": 771.16,
+          "max_ms": 844.47,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 249.35,
+            "planning_ms": 0.3,
+            "shared_hit_blocks": 174149,
+            "shared_read_blocks": 30334,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 1.9,
+          "p95_ms": 3.32,
+          "max_ms": 4.66,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 1.47,
+            "planning_ms": 0.16,
+            "shared_hit_blocks": 1844,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 404.21,
+          "p95_ms": 944.44,
+          "max_ms": 1027.25,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 256.94,
+            "planning_ms": 0.42,
+            "shared_hit_blocks": 173605,
+            "shared_read_blocks": 32722,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 446.08,
+          "p95_ms": 1025.64,
+          "max_ms": 1028.31,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Index Scan using jobs_embedding_hnsw",
+              "Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 281.78,
+            "planning_ms": 0.42,
+            "shared_hit_blocks": 193827,
+            "shared_read_blocks": 34778,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 868.37,
+        "p95_ms": 1955.52,
+        "max_ms": 2163.91,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "hnsw",
+      "filters": "city",
+      "legs": {
+        "lex": {
+          "p50_ms": 71.44,
+          "p95_ms": 204.1,
+          "max_ms": 230.88,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 87.31,
+            "planning_ms": 0.29,
+            "shared_hit_blocks": 48342,
+            "shared_read_blocks": 6346,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 3.57,
+          "p95_ms": 5.85,
+          "max_ms": 9.27,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 2.62,
+            "planning_ms": 0.17,
+            "shared_hit_blocks": 3915,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 134.28,
+          "p95_ms": 269.55,
+          "max_ms": 324.2,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 87.67,
+            "planning_ms": 0.43,
+            "shared_hit_blocks": 52175,
+            "shared_read_blocks": 6428,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 442.4,
+          "p95_ms": 1044.98,
+          "max_ms": 1166.53,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Index Scan using jobs_embedding_hnsw",
+              "Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 276.68,
+            "planning_ms": 0.41,
+            "shared_hit_blocks": 193826,
+            "shared_read_blocks": 34779,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 612.86,
+        "p95_ms": 1295.59,
+        "max_ms": 1397.77,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "hnsw",
+      "filters": "city+salary+seniority",
+      "legs": {
+        "lex": {
+          "p50_ms": 41.54,
+          "p95_ms": 109.75,
+          "max_ms": 111.04,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 48.48,
+            "planning_ms": 0.31,
+            "shared_hit_blocks": 32263,
+            "shared_read_blocks": 69,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 4.82,
+          "p95_ms": 12.89,
+          "max_ms": 15.41,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 12.09,
+            "planning_ms": 0.19,
+            "shared_hit_blocks": 15787,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 84.22,
+          "p95_ms": 158.47,
+          "max_ms": 253.52,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 79.39,
+            "planning_ms": 0.49,
+            "shared_hit_blocks": 39468,
+            "shared_read_blocks": 8651,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 444.36,
+          "p95_ms": 1034.18,
+          "max_ms": 1152.9,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Seq Scan on jobs",
+              "Index Scan using jobs_embedding_hnsw",
+              "Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 280.82,
+            "planning_ms": 0.45,
+            "shared_hit_blocks": 193845,
+            "shared_read_blocks": 34760,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 556.93,
+        "p95_ms": 1203.54,
+        "max_ms": 1350.81,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "hnsw+index",
+      "filters": "none",
+      "legs": {
+        "lex": {
+          "p50_ms": 253.18,
+          "p95_ms": 794.72,
+          "max_ms": 905.44,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 252.98,
+            "planning_ms": 0.28,
+            "shared_hit_blocks": 174209,
+            "shared_read_blocks": 30274,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 2.42,
+          "p95_ms": 3.64,
+          "max_ms": 4.7,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 1.29,
+            "planning_ms": 0.15,
+            "shared_hit_blocks": 1844,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 402.98,
+          "p95_ms": 945.28,
+          "max_ms": 1069.04,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_tsv_gin",
+              "Bitmap Index Scan using jobs_skills_tsv_gin",
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 200.97,
+            "planning_ms": 0.44,
+            "shared_hit_blocks": 52884,
+            "shared_read_blocks": 27170,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 447.94,
+          "p95_ms": 1025.0,
+          "max_ms": 1153.83,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_tsv_gin",
+              "Bitmap Index Scan using jobs_skills_tsv_gin",
+              "Index Scan using jobs_embedding_hnsw",
+              "Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 192.04,
+            "planning_ms": 0.43,
+            "shared_hit_blocks": 60319,
+            "shared_read_blocks": 30076,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 883.59,
+        "p95_ms": 1948.2,
+        "max_ms": 2094.99,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "hnsw+index",
+      "filters": "city",
+      "legs": {
+        "lex": {
+          "p50_ms": 71.3,
+          "p95_ms": 208.27,
+          "max_ms": 211.75,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 85.32,
+            "planning_ms": 0.29,
+            "shared_hit_blocks": 48882,
+            "shared_read_blocks": 5806,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 3.58,
+          "p95_ms": 5.98,
+          "max_ms": 9.37,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 2.64,
+            "planning_ms": 0.17,
+            "shared_hit_blocks": 3915,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 134.03,
+          "p95_ms": 282.32,
+          "max_ms": 416.69,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_tsv_gin",
+              "Bitmap Index Scan using jobs_skills_tsv_gin",
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 69.67,
+            "planning_ms": 0.44,
+            "shared_hit_blocks": 22454,
+            "shared_read_blocks": 7097,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 456.9,
+          "p95_ms": 1032.84,
+          "max_ms": 1152.81,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_tsv_gin",
+              "Bitmap Index Scan using jobs_skills_tsv_gin",
+              "Index Scan using jobs_embedding_hnsw",
+              "Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 190.74,
+            "planning_ms": 0.42,
+            "shared_hit_blocks": 60318,
+            "shared_read_blocks": 30077,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 612.67,
+        "p95_ms": 1291.7,
+        "max_ms": 1398.98,
+        "runs": 30
+      }
+    },
+    {
+      "mode": "hnsw+index",
+      "filters": "city+salary+seniority",
+      "legs": {
+        "lex": {
+          "p50_ms": 41.47,
+          "p95_ms": 109.14,
+          "max_ms": 121.63,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Seq Scan on jobs"
+            ],
+            "execution_ms": 47.28,
+            "planning_ms": 0.32,
+            "shared_hit_blocks": 32263,
+            "shared_read_blocks": 69,
+            "plan_rows": 100.0
+          }
+        },
+        "vec": {
+          "p50_ms": 4.87,
+          "p95_ms": 12.74,
+          "max_ms": 14.23,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 12.1,
+            "planning_ms": 0.22,
+            "shared_hit_blocks": 15787,
+            "shared_read_blocks": 0,
+            "plan_rows": 100.0
+          }
+        },
+        "hybrid": {
+          "p50_ms": 79.72,
+          "p95_ms": 152.97,
+          "max_ms": 162.58,
+          "rows": 100,
+          "runs": 30,
+          "plan": {
+            "top_node": "Limit",
+            "scan_nodes": [
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_tsv_gin",
+              "Bitmap Index Scan using jobs_skills_tsv_gin",
+              "Index Scan using jobs_embedding_hnsw"
+            ],
+            "execution_ms": 69.48,
+            "planning_ms": 0.51,
+            "shared_hit_blocks": 24777,
+            "shared_read_blocks": 8642,
+            "plan_rows": 100.0
+          }
+        },
+        "set_aside": {
+          "p50_ms": 447.51,
+          "p95_ms": 1030.65,
+          "max_ms": 1044.12,
+          "rows": 1,
+          "runs": 30,
+          "plan": {
+            "top_node": "Aggregate",
+            "scan_nodes": [
+              "Bitmap Heap Scan on jobs",
+              "Bitmap Index Scan using jobs_tsv_gin",
+              "Bitmap Index Scan using jobs_skills_tsv_gin",
+              "Index Scan using jobs_embedding_hnsw",
+              "Index Scan using jobs_pkey"
+            ],
+            "execution_ms": 189.96,
+            "planning_ms": 0.46,
+            "shared_hit_blocks": 60322,
+            "shared_read_blocks": 30073,
+            "plan_rows": 1.0
+          }
+        }
+      },
+      "full": {
+        "p50_ms": 545.65,
+        "p95_ms": 1207.83,
+        "max_ms": 1344.75,
+        "runs": 30
+      }
+    }
+  ],
+  "active_canonical_rows": 46000,
+  "retrieval": {
+    "lexical_k": 100,
+    "vector_k": 100,
+    "rrf_k": 60,
+    "fused_k": 100,
+    "vector_mode": "exact",
+    "skill_rank_weight": 0.5,
+    "set_aside_universe_k": 200,
+    "set_aside_when_results_below": 20
+  },
+  "env": {
+    "git_sha": "7385adb",
+    "server_version": "18.7 (Debian 18.7-1.pgdg13+2)",
+    "pgvector_version": "0.8.7",
+    "active_jobs": 46000,
+    "loadavg": [
+      1.58837890625,
+      2.455078125,
+      1.7607421875
+    ],
+    "retrieval": {
+      "lexical_k": 100,
+      "vector_k": 100,
+      "rrf_k": 60,
+      "fused_k": 100,
+      "vector_mode": "exact",
+      "skill_rank_weight": 0.5,
+      "set_aside_universe_k": 200,
+      "set_aside_when_results_below": 20
+    }
+  },
+  "lex_matches": {
+    "backend python bengaluru 10 LPA remote ok": 25208,
+    "senior data engineer spark airflow hyderabad": 46000,
+    "frontend react typescript remote": 13800,
+    "devops kubernetes terraform pune": 5934,
+    "machine learning engineer pytorch mumbai 25 LPA": 46000
+  },
+  "recall": {
+    "none": {
+      "mean": 0.71,
+      "min": 0.02
+    },
+    "city": {
+      "mean": 0.792,
+      "min": 0.06
+    },
+    "city+salary+seniority": {
+      "mean": 0.882,
+      "min": 0.46
+    }
+  },
+  "plans": {
+    "exact none": "Limit  (cost=31457.22..31457.47 rows=100 width=64) (actual time=404.697..406.944 rows=100.00 loops=1)\n  Buffers: shared hit=278023 read=62045\n  ->  Sort  (cost=31457.22..31457.72 rows=200 width=64) (actual time=404.696..406.938 rows=100.00 loops=1)\n        Sort Key: (sum((1.0 / ((60 + lex.r))::numeric))) DESC, lex.id\n        Sort Method: quicksort  Memory: 38kB\n        Buffers: shared hit=278023 read=62045\n        ->  GroupAggregate  (cost=31441.58..31449.58 rows=200 width=64) (actual time=404.355..406.750 rows=197.00 loops=1)\n              Group Key: lex.id\n              Buffers: shared hit=278023 read=62045\n              ->  Sort  (cost=31441.58..31442.08 rows=200 width=56) (actual time=404.342..406.588 rows=200.00 loops=1)\n                    Sort Key: lex.id\n                    Sort Method: quicksort  Memory: 33kB\n                    Buffers: shared hit=278023 read=62045\n                    ->  Append  (cost=19866.87..31433.93 rows=200 width=56) (actual time=250.492..406.531 rows=200.00 loops=1)\n                          Buffers: shared hit=278023 read=62045\n                          ->  Subquery Scan on lex  (cost=19866.87..19881.13 rows=100 width=56) (actual time=250.491..250.598 rows=100.00 loops=1)\n                                Buffers: shared hit=172752 read=31731\n                                ->  WindowAgg  (cost=19866.87..19880.13 rows=100 width=24) (actual time=250.490..250.589 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))), j.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=172752 read=31731\n                                      ->  Limit  (cost=19866.73..19878.38 rows=100 width=16) (actual time=250.484..250.562 rows=100.00 loops=1)\n                                            Buffers: shared hit=172752 read=31731\n                                            ->  Gather Merge  (cost=19866.73..23685.20 rows=32786 width=16) (actual time=250.483..250.556 rows=100.00 loops=1)\n                                                  Workers Planned: 2\n                                                  Workers Launched: 2\n                                                  Buffers: shared hit=172752 read=31731\n                                                  ->  Sort  (cost=18866.71..18900.86 rows=13661 width=16) (actual time=242.713..242.718 rows=92.67 loops=3)\n                                                        Sort Key: ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))) DESC, j.id\n                                                        Sort Method: top-N heapsort  Memory: 29kB\n                                                        Buffers: shared hit=172752 read=31731\n                                                        Worker 0:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        Worker 1:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        ->  Parallel Seq Scan on jobs j  (cost=0.00..18344.60 rows=13661 width=16) (actual time=0.304..239.037 rows=7636.00 loops=3)\n                                                              Filter: ((canonical_job_id IS NULL) AND (status = 'active'::text) AND ((country_code = 'IN'::bpchar) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac,unknown}'::text[]))) OR ((country_code IS NULL) AND (remote_type <> 'remote'::text))) AND ((tsv @@ '''backend'' | ''python'''::tsquery) OR (skills_tsv @@ to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text)))))\n                                                              Rows Removed by Filter: 7697\n                                                              Buffers: shared hit=172666 read=31727\n                          ->  Subquery Scan on vec  (cost=11537.54..11551.80 rows=100 width=56) (actual time=153.695..155.919 rows=100.00 loops=1)\n                                Buffers: shared hit=105271 read=30314\n                                ->  WindowAgg  (cost=11537.54..11550.80 rows=100 width=24) (actual time=153.694..155.910 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=105271 read=30314\n                                      ->  Limit  (cost=11537.41..11549.05 rows=100 width=16) (actual time=153.686..155.883 rows=100.00 loops=1)\n                                            Buffers: shared hit=105271 read=30314\n                                            ->  Gather Merge  (cost=11537.41..16440.18 rows=42096 width=16) (actual time=153.684..155.875 rows=100.00 loops=1)\n                                                  Workers Planned: 2\n                                                  Workers Launched: 2\n                                                  Buffers: shared hit=105271 read=30314\n                                                  ->  Sort  (cost=10537.38..10581.23 rows=17540 width=16) (actual time=146.864..146.869 rows=83.33 loops=3)\n                                                        Sort Key: ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id\n                                                        Sort Method: top-N heapsort  Memory: 31kB\n                                                        Buffers: shared hit=105271 read=30314\n                                                        Worker 0:  Sort Method: top-N heapsort  Memory: 31kB\n                                                        Worker 1:  Sort Method: top-N heapsort  Memory: 31kB\n                                                        ->  Parallel Seq Scan on jobs j_1  (cost=0.00..9867.02 rows=17540 width=16) (actual time=1.323..143.733 rows=14007.00 loops=3)\n                                                              Filter: ((canonical_job_id IS NULL) AND (embedding IS NOT NULL) AND (status = 'active'::text) AND ((country_code = 'IN'::bpchar) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac,unknown}'::text[]))) OR ((country_code IS NULL) AND (remote_type <> 'remote'::text))))\n                                                              Rows Removed by Filter: 1326\n                                                              Buffers: shared hit=105187 read=30306\nPlanning:\n  Buffers: shared hit=37 read=6\nPlanning Time: 0.529 ms\nExecution Time: 407.015 ms",
+    "exact city": "Limit  (cost=28100.84..28101.09 rows=100 width=64) (actual time=133.012..133.078 rows=100.00 loops=1)\n  Buffers: shared hit=78651 read=14223\n  ->  Sort  (cost=28100.84..28101.34 rows=200 width=64) (actual time=133.012..133.073 rows=100.00 loops=1)\n        Sort Key: (sum((1.0 / ((60 + lex.r))::numeric))) DESC, lex.id\n        Sort Method: quicksort  Memory: 37kB\n        Buffers: shared hit=78651 read=14223\n        ->  GroupAggregate  (cost=28085.20..28093.20 rows=200 width=64) (actual time=132.763..132.936 rows=181.00 loops=1)\n              Group Key: lex.id\n              Buffers: shared hit=78651 read=14223\n              ->  Sort  (cost=28085.20..28085.70 rows=200 width=56) (actual time=132.752..132.817 rows=200.00 loops=1)\n                    Sort Key: lex.id\n                    Sort Method: quicksort  Memory: 33kB\n                    Buffers: shared hit=78651 read=14223\n                    ->  Append  (cost=17100.45..28077.55 rows=200 width=56) (actual time=80.994..132.780 rows=200.00 loops=1)\n                          Buffers: shared hit=78651 read=14223\n                          ->  Subquery Scan on lex  (cost=17100.45..17114.71 rows=100 width=56) (actual time=80.993..81.095 rows=100.00 loops=1)\n                                Buffers: shared hit=47352 read=7336\n                                ->  WindowAgg  (cost=17100.45..17113.71 rows=100 width=24) (actual time=80.992..81.086 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))), j.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=47352 read=7336\n                                      ->  Limit  (cost=17100.31..17111.96 rows=100 width=16) (actual time=80.986..81.062 rows=100.00 loops=1)\n                                            Buffers: shared hit=47352 read=7336\n                                            ->  Gather Merge  (cost=17100.31..18391.93 rows=11090 width=16) (actual time=80.985..81.056 rows=100.00 loops=1)\n                                                  Workers Planned: 2\n                                                  Workers Launched: 2\n                                                  Buffers: shared hit=47352 read=7336\n                                                  ->  Sort  (cost=16100.29..16111.84 rows=4621 width=16) (actual time=73.808..73.812 rows=86.00 loops=3)\n                                                        Sort Key: ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))) DESC, j.id\n                                                        Sort Method: top-N heapsort  Memory: 29kB\n                                                        Buffers: shared hit=47352 read=7336\n                                                        Worker 0:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        Worker 1:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        ->  Parallel Seq Scan on jobs j  (cost=0.00..15923.68 rows=4621 width=16) (actual time=1.268..73.305 rows=1763.33 loops=3)\n                                                              Filter: ((canonical_job_id IS NULL) AND (status = 'active'::text) AND ((city = ANY ('{Bengaluru}'::text[])) OR (cities && '{Bengaluru}'::text[]) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac}'::text[])))) AND ((tsv @@ '''backend'' | ''python'''::tsquery) OR (skills_tsv @@ to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text)))))\n                                                              Rows Removed by Filter: 13570\n                                                              Buffers: shared hit=47270 read=7328\n                          ->  Subquery Scan on vec  (cost=10958.86..10961.84 rows=100 width=56) (actual time=51.644..51.672 rows=100.00 loops=1)\n                                Buffers: shared hit=31299 read=6887\n                                ->  WindowAgg  (cost=10958.86..10960.84 rows=100 width=24) (actual time=51.643..51.665 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=31299 read=6887\n                                      ->  Limit  (cost=10958.84..10959.09 rows=100 width=16) (actual time=51.638..51.646 rows=100.00 loops=1)\n                                            Buffers: shared hit=31299 read=6887\n                                            ->  Sort  (cost=10958.84..10994.44 rows=14240 width=16) (actual time=51.637..51.640 rows=100.00 loops=1)\n                                                  Sort Key: ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id\n                                                  Sort Method: top-N heapsort  Memory: 31kB\n                                                  Buffers: shared hit=31299 read=6887\n                                                  ->  Seq Scan on jobs j_1  (cost=0.00..10414.60 rows=14240 width=16) (actual time=0.307..50.473 rows=9614.00 loops=1)\n                                                        Filter: ((canonical_job_id IS NULL) AND (embedding IS NOT NULL) AND (status = 'active'::text) AND ((city = ANY ('{Bengaluru}'::text[])) OR (cities && '{Bengaluru}'::text[]) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac}'::text[])))))\n                                                        Rows Removed by Filter: 36386\n                                                        Buffers: shared hit=31299 read=6887\nPlanning:\n  Buffers: shared hit=1 read=2\nPlanning Time: 0.411 ms\nExecution Time: 133.128 ms",
+    "hnsw none": "Limit  (cost=22339.89..22340.14 rows=100 width=64) (actual time=255.927..255.989 rows=100.00 loops=1)\n  Buffers: shared hit=173442 read=32885\n  ->  Sort  (cost=22339.89..22340.39 rows=200 width=64) (actual time=255.926..255.983 rows=100.00 loops=1)\n        Sort Key: (sum((1.0 / ((60 + lex.r))::numeric))) DESC, lex.id\n        Sort Method: quicksort  Memory: 39kB\n        Buffers: shared hit=173442 read=32885\n        ->  GroupAggregate  (cost=22324.24..22332.24 rows=200 width=64) (actual time=255.646..255.813 rows=200.00 loops=1)\n              Group Key: lex.id\n              Buffers: shared hit=173442 read=32885\n              ->  Sort  (cost=22324.24..22324.74 rows=200 width=56) (actual time=255.636..255.697 rows=200.00 loops=1)\n                    Sort Key: lex.id\n                    Sort Method: quicksort  Memory: 33kB\n                    Buffers: shared hit=173442 read=32885\n                    ->  Append  (cost=19866.87..22316.60 rows=200 width=56) (actual time=249.601..255.652 rows=200.00 loops=1)\n                          Buffers: shared hit=173442 read=32885\n                          ->  Subquery Scan on lex  (cost=19866.87..19881.13 rows=100 width=56) (actual time=249.600..249.708 rows=100.00 loops=1)\n                                Buffers: shared hit=172859 read=31624\n                                ->  WindowAgg  (cost=19866.87..19880.13 rows=100 width=24) (actual time=249.599..249.698 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))), j.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=172859 read=31624\n                                      ->  Limit  (cost=19866.73..19878.38 rows=100 width=16) (actual time=249.590..249.666 rows=100.00 loops=1)\n                                            Buffers: shared hit=172859 read=31624\n                                            ->  Gather Merge  (cost=19866.73..23685.20 rows=32786 width=16) (actual time=249.588..249.658 rows=100.00 loops=1)\n                                                  Workers Planned: 2\n                                                  Workers Launched: 2\n                                                  Buffers: shared hit=172859 read=31624\n                                                  ->  Sort  (cost=18866.71..18900.86 rows=13661 width=16) (actual time=244.056..244.060 rows=79.00 loops=3)\n                                                        Sort Key: ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))) DESC, j.id\n                                                        Sort Method: top-N heapsort  Memory: 29kB\n                                                        Buffers: shared hit=172859 read=31624\n                                                        Worker 0:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        Worker 1:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        ->  Parallel Seq Scan on jobs j  (cost=0.00..18344.60 rows=13661 width=16) (actual time=1.392..241.404 rows=7636.00 loops=3)\n                                                              Filter: ((canonical_job_id IS NULL) AND (status = 'active'::text) AND ((country_code = 'IN'::bpchar) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac,unknown}'::text[]))) OR ((country_code IS NULL) AND (remote_type <> 'remote'::text))) AND ((tsv @@ '''backend'' | ''python'''::tsquery) OR (skills_tsv @@ to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text)))))\n                                                              Rows Removed by Filter: 7697\n                                                              Buffers: shared hit=172774 read=31619\n                          ->  Subquery Scan on vec  (cost=2232.95..2434.47 rows=100 width=56) (actual time=5.447..5.931 rows=100.00 loops=1)\n                                Buffers: shared hit=583 read=1261\n                                ->  WindowAgg  (cost=2232.95..2433.47 rows=100 width=24) (actual time=5.446..5.924 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=583 read=1261\n                                      ->  Limit  (cost=2230.93..2431.72 rows=100 width=16) (actual time=5.439..5.884 rows=100.00 loops=1)\n                                            Buffers: shared hit=583 read=1261\n                                            ->  Incremental Sort  (cost=2230.93..86759.61 rows=42097 width=16) (actual time=5.438..5.877 rows=100.00 loops=1)\n                                                  Sort Key: ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id\n                                                  Presorted Key: ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384)))\n                                                  Full-sort Groups: 4  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB\n                                                  Buffers: shared hit=583 read=1261\n                                                  ->  Index Scan using jobs_embedding_hnsw on jobs j_1  (cost=2228.95..84865.24 rows=42097 width=16) (actual time=5.199..5.851 rows=101.00 loops=1)\n                                                        Order By: (embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))\n                                                        Filter: ((embedding IS NOT NULL) AND ((country_code = 'IN'::bpchar) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac,unknown}'::text[]))) OR ((country_code IS NULL) AND (remote_type <> 'remote'::text))))\n                                                        Rows Removed by Filter: 10\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=583 read=1261\nPlanning:\n  Buffers: shared read=3\nPlanning Time: 0.437 ms\nExecution Time: 256.051 ms",
+    "hnsw city": "Limit  (cost=19959.98..19960.23 rows=100 width=64) (actual time=100.385..100.452 rows=100.00 loops=1)\n  Buffers: shared hit=42396 read=16207\n  ->  Sort  (cost=19959.98..19960.48 rows=200 width=64) (actual time=100.384..100.446 rows=100.00 loops=1)\n        Sort Key: (sum((1.0 / ((60 + lex.r))::numeric))) DESC, lex.id\n        Sort Method: quicksort  Memory: 39kB\n        Buffers: shared hit=42396 read=16207\n        ->  GroupAggregate  (cost=19944.33..19952.33 rows=200 width=64) (actual time=100.118..100.298 rows=200.00 loops=1)\n              Group Key: lex.id\n              Buffers: shared hit=42396 read=16207\n              ->  Sort  (cost=19944.33..19944.83 rows=200 width=56) (actual time=100.107..100.173 rows=200.00 loops=1)\n                    Sort Key: lex.id\n                    Sort Method: quicksort  Memory: 33kB\n                    Buffers: shared hit=42396 read=16207\n                    ->  Append  (cost=17100.45..19936.69 rows=200 width=56) (actual time=90.571..100.132 rows=200.00 loops=1)\n                          Buffers: shared hit=42396 read=16207\n                          ->  Subquery Scan on lex  (cost=17100.45..17114.71 rows=100 width=56) (actual time=90.570..90.681 rows=100.00 loops=1)\n                                Buffers: shared hit=41329 read=13359\n                                ->  WindowAgg  (cost=17100.45..17113.71 rows=100 width=24) (actual time=90.568..90.671 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))), j.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=41329 read=13359\n                                      ->  Limit  (cost=17100.31..17111.96 rows=100 width=16) (actual time=90.560..90.640 rows=100.00 loops=1)\n                                            Buffers: shared hit=41329 read=13359\n                                            ->  Gather Merge  (cost=17100.31..18391.93 rows=11090 width=16) (actual time=90.559..90.633 rows=100.00 loops=1)\n                                                  Workers Planned: 2\n                                                  Workers Launched: 2\n                                                  Buffers: shared hit=41329 read=13359\n                                                  ->  Sort  (cost=16100.29..16111.84 rows=4621 width=16) (actual time=83.067..83.071 rows=84.33 loops=3)\n                                                        Sort Key: ((COALESCE(ts_rank_cd(j.tsv, '''backend'' | ''python'''::tsquery), '0'::real) + ('0.5'::double precision * COALESCE(ts_rank_cd(j.skills_tsv, to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text))), '0'::real)))) DESC, j.id\n                                                        Sort Method: top-N heapsort  Memory: 31kB\n                                                        Buffers: shared hit=41329 read=13359\n                                                        Worker 0:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        Worker 1:  Sort Method: top-N heapsort  Memory: 29kB\n                                                        ->  Parallel Seq Scan on jobs j  (cost=0.00..15923.68 rows=4621 width=16) (actual time=1.992..82.526 rows=1763.33 loops=3)\n                                                              Filter: ((canonical_job_id IS NULL) AND (status = 'active'::text) AND ((city = ANY ('{Bengaluru}'::text[])) OR (cities && '{Bengaluru}'::text[]) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac}'::text[])))) AND ((tsv @@ '''backend'' | ''python'''::tsquery) OR (skills_tsv @@ to_tsquery('simple'::regconfig, array_to_string('{python}'::text[], ' | '::text)))))\n                                                              Rows Removed by Filter: 13570\n                                                              Buffers: shared hit=41244 read=13354\n                          ->  Subquery Scan on vec  (cost=2240.61..2820.98 rows=100 width=56) (actual time=4.097..9.438 rows=100.00 loops=1)\n                                Buffers: shared hit=1067 read=2848\n                                ->  WindowAgg  (cost=2240.61..2819.98 rows=100 width=24) (actual time=4.096..9.431 rows=100.00 loops=1)\n                                      Window: w1 AS (ORDER BY ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id ROWS UNBOUNDED PRECEDING)\n                                      Storage: Memory  Maximum Storage: 17kB\n                                      Buffers: shared hit=1067 read=2848\n                                      ->  Limit  (cost=2234.75..2818.23 rows=100 width=16) (actual time=4.093..9.412 rows=100.00 loops=1)\n                                            Buffers: shared hit=1067 read=2848\n                                            ->  Incremental Sort  (cost=2234.75..85321.40 rows=14240 width=16) (actual time=4.092..9.406 rows=100.00 loops=1)\n                                                  Sort Key: ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))), j_1.id\n                                                  Presorted Key: ((j_1.embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384)))\n                                                  Full-sort Groups: 4  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB\n                                                  Buffers: shared hit=1067 read=2848\n                                                  ->  Index Scan using jobs_embedding_hnsw on jobs j_1  (cost=2228.95..84680.60 rows=14240 width=16) (actual time=3.672..9.374 rows=101.00 loops=1)\n                                                        Order By: (embedding <=> '[-0.061703514,-0.05405718,-0.036206856,-0.081418805,-0.04902179,-0.029945921,-0.0036300104,0.013267854,0.020074956,0.015972046,0.016584817,-0.011382913,0.074704945,-0.014679895,0.06495387,-0.043320343,0.03929736,-0.027308336,-0.024284435,0.017117664,0.019462183,0.044572532,0.012794954,0.017503977,-0.026562352,0.012501889,-0.04137546,-0.015892118,-0.07252028,-0.1435486,-0.023645021,-0.07443853,0.018676236,0.048835296,0.038871083,0.011709281,0.007240039,-0.061490376,-0.034075473,0.041455384,0.035753936,-0.020647766,-0.029493002,-0.06591299,-0.03498131,-0.07086846,0.053177986,0.041002467,0.0061710174,0.0051419595,-0.009045053,-0.008245785,-0.016638102,0.0168246,0.0369262,0.030691905,0.056907907,0.11861142,0.060744394,-0.01835653,0.049394783,0.008811933,-0.14909019,0.05696119,0.030452123,-0.0011889116,-0.032423653,-0.060850963,0.046250995,-0.04875537,-0.07886114,0.025323486,0.0180235,0.010457094,0.059358995,-0.022166375,0.008272427,0.055256084,-0.00900509,-0.025509981,-0.019022586,-0.022059806,0.031144822,0.03836488,-0.03332949,-0.004615775,0.0077928663,0.045158662,-0.0030022517,-0.01579887,0.025683155,0.017037736,0.03799189,0.03402219,-0.040656116,-0.0755575,0.05664148,0.010616948,-0.057867028,0.31310004,-0.05347105,-0.020074956,-0.0308784,-0.023871481,0.027334977,-0.028240815,-0.004525857,0.034688246,-0.026522387,-0.011935741,0.008632098,-0.011469501,0.030825116,-0.01671803,-0.028640449,0.03202402,-0.042361222,0.015572411,-0.022299586,-0.004199489,-0.046890408,-0.0102239745,0.03308971,0.0027991044,0.011116491,0.025110347,0.047210116,0.06633927,0.003145454,0.10667568,0.04116232,-0.026868736,0.02701527,0.0049554636,0.017850326,0.03133132,0.04923493,0.014599969,0.055362653,0.06058454,-0.03335613,-0.0821115,-0.025097026,0.036047,-0.0047789584,0.04619771,-0.013314478,0.0201016,-0.043133847,0.009717771,-0.031677667,0.0069536343,0.02000835,-0.024137903,0.021473676,0.022099769,0.029546287,0.058666296,0.03274336,0.023218745,-0.01614522,-0.04713019,-0.052591857,0.06772467,-0.06282249,-0.13534278,0.05509623,0.0049754456,-0.042840783,0.019035907,-0.029812708,0.03202402,-0.011316308,-0.0076130307,0.028453954,-0.037032764,-0.024710713,0.03412876,0.037245903,0.022392835,-0.06527358,-0.057494037,0.035034597,-0.028480595,-0.03428861,-0.023898123,-0.022992285,-0.027681326,0.046410847,-0.08061954,-0.09910928,-0.06127724,-0.07156116,-0.022046484,0.0355408,-0.0064607523,-0.0402032,-0.008385657,0.021993201,-0.013947233,0.061490376,0.06340862,-0.030025847,-0.007872793,-0.016345037,0.00175506,-0.061490376,0.006187669,0.07747574,0.013580902,0.008552171,-0.031198107,0.079340704,-0.015226061,-0.10752823,-0.06905679,-0.051126532,0.09154287,0.03804517,-0.0071268096,-0.046996977,0.103212185,-0.01743737,-0.3139526,0.049501352,0.008006005,-0.0153459525,0.018569667,-0.08829251,-0.0153059885,0.08051296,-0.017863648,0.029466359,0.16443613,0.0033952254,0.049421426,0.036766343,-0.016771315,0.0872801,-0.008645419,0.00010006465,-0.0402032,0.06282249,-0.005241868,-0.02912001,0.00631422,0.035753936,0.032583505,0.0369262,0.13235883,-0.052352075,0.09681804,-0.018423134,0.021953236,0.045531653,-0.025683155,-0.11797201,-0.0610641,0.040975824,0.036206856,0.108807065,0.030425481,-0.0040030023,0.009677808,0.04137546,0.054883093,-0.0834969,0.00039255733,-0.013274515,-0.004539178,-0.0066972026,-0.018036822,0.03109154,0.007879454,-0.022472762,-0.030745188,0.05288492,-0.021074042,-0.0067071933,-0.02256601,-0.018916016,0.018902697,0.0755575,-0.06165023,-0.04808931,0.023192102,-0.03799189,-0.033968903,-0.034048833,0.06234293,0.019129155,0.045078736,-0.021380428,0.009451348,0.056321774,-0.023351956,0.07923414,0.0016218487,0.0026625625,0.024457611,-0.03111818,-0.021273859,-0.0058346586,0.019275688,-0.037459042,-0.0009582894,-0.00702024,0.0210474,-0.021913273,0.06841737,0.034954667,0.019568752,0.00028328234,-0.02047459,0.009191586,-0.051126532,0.07118817,-0.016691387,0.016571498,-0.2252871,0.01088337,-0.044013042,0.0023345295,-0.076996185,0.018543025,-0.004126223,-0.05216558,-0.10870049,0.031757597,-0.021806704,0.01931565,0.003346936,0.007906096,0.050380547,-0.009964212,0.04116232,0.031038254,0.015918761,-0.050833467,-0.030665262,0.003005582,0.07363926,0.05115317,0.037618898,0.075823925,-0.018529704,-0.012135558,0.018436456,0.005904595,-0.040922537,-0.04617107,0.05453674,0.028613806,0.051979084,-0.009298155,-0.024244472,0.0035567442,-0.030212343,0.007639673,-0.0276014,0.075237796,-0.06212979,-0.051659375,0.05040719,-0.019102514,0.006037806,-0.0016751332,0.00690035,0.022539368,-0.0020031664,-0.03098497,-0.04406633,0.023924766,-0.011429537,0.017876968,0.012195502,0.028560521,-0.062929064,-0.027441546,0.024164546,-0.12969461,0.07225386,-0.019555433,0.024750676]'::vector(384))\n                                                        Filter: ((embedding IS NOT NULL) AND ((city = ANY ('{Bengaluru}'::text[])) OR (cities && '{Bengaluru}'::text[]) OR ((remote_type = 'remote'::text) AND (remote_eligibility = ANY ('{worldwide,india,apac}'::text[])))))\n                                                        Rows Removed by Filter: 230\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=1067 read=2848\nPlanning:\n  Buffers: shared read=3\nPlanning Time: 0.452 ms\nExecution Time: 100.496 ms"
+  }
+}

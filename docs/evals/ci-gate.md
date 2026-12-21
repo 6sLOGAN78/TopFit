@@ -37,3 +37,14 @@ git merge-base --is-ancestor "$FINAL_COMMIT" "$RUN_SHA"
 Repeat the ancestry check for each final commit. Verify successful fetch, checksum, load, real gate and control, with no image build or deployment. Record the URL, SHA, date, baseline, score, drop and both outcomes here after verification. Omit raw logs.
 
 The local recheck at `dc4439f` ran the workflow's two Bash evaluation steps with the optimized retrieval code and original labels. The real gate passed at 0.6029956401440613. The synthetic control exited 1 at a 0.03 drop, and the combined check emitted `evaluated=true`. Actionlint 1.7.9 passed with shellcheck disabled. These checks leave the owner review and live-run requirements open.
+
+## Phase 3 verification on public main
+
+On 2026-12-21 the owner requested a live CI check on main. [Run 50796105287](https://github.com/6sLOGAN78/TopFit/actions/runs/50796105287) checked `9988eb63eabd496e6f6295dd9c0b811cf1772b00` with the accepted AI reviews and exact retrieval. The [evaluation job](https://github.com/6sLOGAN78/TopFit/actions/runs/50796105287/job/156758264779) verified both digests, migrated the scratch database, loaded the 1,692-row snapshot and ran both checks.
+
+| Check | Baseline | Measured nDCG@10 | Drop | Result |
+|---|---:|---:|---:|---|
+| Exact search without LLM | 0.5780580004105417 | 0.5780580004105417 | 0 | Passed |
+| Temporary regression control | 0.6080580004105417 | 0.5780580004105417 | 0.03 | Rejected with exit 1 as expected |
+
+The gate retains its absolute 0.02 threshold. The verification-only push excluded image publication and deployment.

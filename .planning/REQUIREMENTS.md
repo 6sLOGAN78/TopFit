@@ -50,12 +50,12 @@
 ### Search (SRCH)
 
 - [x] **SRCH-01** [MVP]: Jobs are embedded locally with `BAAI/bge-small-en-v1.5` (384d, fastembed) and stored in pgvector with the embedding model name per row; backfill CLI exists
-- [ ] **SRCH-02** [MVP]: Lexical search uses Postgres full-text with OR-style matching for natural-language queries (not all-terms-must-match) and a `simple`-config skills vector so tech terms survive tokenisation
-- [ ] **SRCH-03** [MVP]: Vector search reliably returns the requested top-K: exact search or HNSW with `ef_search` ≥ K and iterative scans, chosen by a recorded benchmark; legs query `jobs` directly so planned indexes are used (verified with `EXPLAIN ANALYZE`) and a test asserts full row counts
-- [ ] **SRCH-04** [MVP]: Lexical and vector candidates merge with Reciprocal Rank Fusion (k = 60)
-- [ ] **SRCH-05** [MVP]: Hard filters (active, remote type and eligibility, city, employment type, seniority, posted within N days, min salary with unknown salary kept but penalised) apply inside retrieval
-- [ ] **SRCH-06** [MVP]: Guest user can search and get results with p95 < 300 ms (no LLM rerank) at production index size; free-text queries are parsed by rules first, LLM parse only as a cached fallback
-- [ ] **SRCH-07** [MVP]: Every search is logged to `search_logs` (query, filters, results with per-feature scores, pipeline version, latency, degraded flag)
+- [x] **SRCH-02** [MVP]: Lexical search uses Postgres full-text with OR-style matching for natural-language queries (not all-terms-must-match) and a `simple`-config skills vector so tech terms survive tokenisation
+- [x] **SRCH-03** [MVP]: Vector search reliably returns the requested top-K: exact search or HNSW with `ef_search` ≥ K and iterative scans, chosen by a recorded benchmark; legs query `jobs` directly so planned indexes are used (verified with `EXPLAIN ANALYZE`) and a test asserts full row counts
+- [x] **SRCH-04** [MVP]: Lexical and vector candidates merge with Reciprocal Rank Fusion (k = 60)
+- [x] **SRCH-05** [MVP]: Hard filters (active, remote type and eligibility, city, employment type, seniority, posted within N days, min salary with unknown salary kept but penalised) apply inside retrieval
+- [x] **SRCH-06** [MVP]: Guest user can search and get results with p95 < 300 ms (no LLM rerank) at production index size; free-text queries are parsed by rules first, LLM parse only as a cached fallback
+- [x] **SRCH-07** [MVP]: Every search is logged to `search_logs` (query, filters, results with per-feature scores, pipeline version, latency, degraded flag)
 - [ ] **SRCH-08**: Results paginate with cursors
 
 ### Profiles (PROF)
@@ -104,25 +104,25 @@
 
 ### Evaluation (EVAL)
 
-- [ ] **EVAL-01** [MVP]: A deduplicated, frozen job-pool snapshot (with precomputed embeddings, kept out of the public repo if source terms require) loads into an eval database
-- [ ] **EVAL-02** [MVP]: Personas (10–15 for MVP, ≥ 30 for v1) have pooled candidates graded 0–3, with human review of every grade for a subset and agreement reported
-- [ ] **EVAL-03** [MVP]: Ranking eval reports nDCG@10, Recall@50, MRR and P@5 with bootstrap confidence intervals
+- [x] **EVAL-01** [MVP]: A deduplicated, frozen job-pool snapshot (with precomputed embeddings, kept out of the public repo if source terms require) loads into an eval database
+- [x] **EVAL-02** [MVP]: Personas (10–15 for MVP, ≥ 30 for v1) have pooled candidates graded 0–3, with independent blind AI review of a seeded subset and agreement reported (owner-approved Phase 3 change, 2026-12-21)
+- [x] **EVAL-03** [MVP]: Ranking eval reports nDCG@10, Recall@50, MRR and P@5 with bootstrap confidence intervals
 - [ ] **EVAL-04** [MVP]: One command produces the ablation table (lexical → vector → hybrid → features → tuned → + rerank → + personalisation), using a different model family or human labels to avoid the reranker grading itself
 - [ ] **EVAL-05**: Resume-parse eval on ≥ 15 gold resumes reports skills F1 and years-of-experience accuracy
 - [ ] **EVAL-06** [MVP]: Agent scenario eval (10 for MVP, ≥ 25 for v1) checks tool choice, filter extraction, no ungrounded jobs and 100% prompt-injection resistance, plus an LLM judge for faithfulness
 - [ ] **EVAL-07**: Judge scores are calibrated against ≥ 50 human labels and agreement is reported
-- [ ] **EVAL-08** [MVP]: CI runs the no-LLM ranking eval on the frozen snapshot using exact (deterministic) vector search and fails if nDCG@10 drops > 0.02 from baseline
+- [x] **EVAL-08** [MVP]: CI runs the no-LLM ranking eval on the frozen snapshot using exact (deterministic) vector search and fails if nDCG@10 drops > 0.02 from baseline
 - [ ] **EVAL-09**: Eval results are stored per git SHA and shown on a public `/evals` page
 - [ ] **EVAL-10**: Online metrics (save rate, CTR@10, skip rate, searches per session) are computed from logs and shown on the admin dashboard
 
 ### Frontend (UI)
 
-- [ ] **UI-01** [MVP]: Guest can search from the landing page without signing up
+- [x] **UI-01** [MVP]: Guest can search from the landing page without signing up
 - [ ] **UI-02** [MVP]: User can onboard: upload resume → review/edit profile → set preferences
 - [ ] **UI-03** [MVP]: Feed shows ranked job cards with fit label, reasons, missing skills, salary, location and eligibility, source attribution, and Save / Skip-with-reason / Open
-- [ ] **UI-04** [MVP]: Each card shows freshness ("posted Xd ago · checked Yh ago") and links to the original posting
-- [ ] **UI-05** [MVP]: Search and chat show editable filter chips reflecting how the query was parsed; empty results offer "relax filter" options
-- [ ] **UI-06** [MVP]: Results show "set aside" counts (how many jobs each filter removed)
+- [x] **UI-04** [MVP]: Each card shows freshness ("posted Xd ago · checked Yh ago") and links to the original posting
+- [x] **UI-05** [MVP]: Search and chat show editable filter chips reflecting how the query was parsed; empty results offer "relax filter" options
+- [x] **UI-06** [MVP]: Results show "set aside" counts (how many jobs each filter removed)
 - [ ] **UI-07** [MVP]: Chat page shows streaming replies, tool status and job cards side by side (stacked on mobile)
 - [ ] **UI-08** [MVP]: User can view saved jobs
 - [ ] **UI-09** [MVP]: Minimal profile page lets the user edit preferences, view/delete memories and delete all their data
@@ -138,7 +138,7 @@
 - [ ] **SEC-01** [MVP]: First visit creates a guest user with a signed httpOnly session cookie; web and API share one registrable custom domain so the cookie works in production
 - [ ] **SEC-02**: User can register and log in with email + password (argon2id); registering keeps the guest's data
 - [ ] **SEC-03** [MVP]: State-changing requests are CSRF-protected; security headers (CSP, HSTS, etc.) are set; CORS allows only the web origin
-- [ ] **SEC-04** [MVP]: Rate limits (guest: 20 chat messages/day, 60 searches/hour; signed-in: 100/day, 300/hour) are enforced with a Postgres-backed counter and return 429 in the standard error shape
+- [x] **SEC-04** [MVP]: Rate limits (guest: 20 chat messages/day, 60 searches/hour; signed-in: 100/day, 300/hour) are enforced with a Postgres-backed counter and return 429 in the standard error shape
 - [ ] **SEC-05** [MVP]: User can delete all their data; a test verifies zero rows remain in every user-linked table
 - [ ] **SEC-06** [MVP]: Monthly LLM budget cap: at 80% rerank is disabled for guests; at 100% chat pauses and search runs degraded
 - [x] **SEC-07** [MVP]: No PII or resume text appears in logs, error tracking or `llm_calls`; secrets live only in env vars with `.env.example` documenting each
@@ -148,14 +148,14 @@
 
 - [x] **OPS-01** [MVP]: Production runs on a public HTTPS custom domain (default plan: one small VPS running Postgres, api, worker and Caddy via Docker Compose, web on Vercel or the same host; fallback Neon + Railway)
 - [x] **OPS-02** [MVP]: Scheduled ingestion runs in exactly one worker process (never inside multi-worker API processes or on a host that sleeps)
-- [ ] **OPS-03** [MVP]: Alembic migrations run automatically on deploy; deploy runs a `/readyz` + one-search smoke test
+- [x] **OPS-03** [MVP]: Alembic migrations run automatically on deploy; deploy runs a `/readyz` + one-search smoke test
 - [x] **OPS-04** [MVP]: `/healthz` and `/readyz` (DB reachable, model loaded) exist; JSON logs carry request IDs
 - [ ] **OPS-05** [MVP]: Errors go to Sentry (or equivalent); an uptime monitor pings `/healthz`
 - [ ] **OPS-06**: Prometheus `/metrics` exposes request latency, LLM latency/tokens and ingest counts (multiprocess-safe)
 - [ ] **OPS-07**: Daily database backups run and a restore procedure is documented in `docs/runbook.md`
 - [ ] **OPS-08**: Log retention keeps `search_logs` within the database storage budget
 - [ ] **OPS-09**: Load test shows `/jobs/search` sustaining 20 rps with p95 < 300 ms
-- [ ] **OPS-10** [MVP]: Typed API contract, following the owner's protask pattern adapted to a Python backend: Pydantic models are the single source of truth; the FastAPI OpenAPI schema is exported to `docs/openapi.json` and CI fails if it is stale; Zod schemas and a typed TanStack Query client are generated from it for the web app (e.g. Orval or @hey-api/openapi-ts; chosen at Phase 3 research), so API/UI drift fails the web build and responses are runtime-validated; a Scalar API reference page is served at `/api/docs`; Schemathesis fuzzes every endpoint against the schema (no 5xx, responses match declared types and status codes)
+- [x] **OPS-10** [MVP]: Typed API contract, following the owner's protask pattern adapted to a Python backend: Pydantic models are the single source of truth; the FastAPI OpenAPI schema is exported to `docs/openapi.json` and CI fails if it is stale; Zod schemas and a typed TanStack Query client are generated from it for the web app (e.g. Orval or @hey-api/openapi-ts; chosen at Phase 3 research), so API/UI drift fails the web build and responses are runtime-validated; a Scalar API reference page is served at `/api/docs`; Schemathesis fuzzes every endpoint against the schema (no 5xx, responses match declared types and status codes)
 - [ ] **OPS-11**: Prometheus and Grafana run as Compose services on the production host (not exposed directly; Grafana is served behind Caddy at `/grafana` with a login). Prometheus scrapes the `/metrics` endpoint from OPS-06. Grafana dashboards and datasources are provisioned as code in the repo, covering request rate/latency p50/p95/p99 and error rate, search latency, LLM calls/tokens/cost and degraded-mode rate, ingest runs and index size, and host/container memory. At least one alert rule exists (e.g. 5xx rate or readyz down). Retention and memory limits are set so the stack fits the VM budget recorded in ADR 0000
 
 ### Launch (LNCH)
@@ -232,12 +232,12 @@ Deferred. Tracked but not in the current roadmap.
 | NORM-06 | Phase 2 | Complete |
 | NORM-07 | Phase 2 | Complete |
 | SRCH-01 | Phase 2 | Complete |
-| SRCH-02 | Phase 3 | Pending |
-| SRCH-03 | Phase 3 | Pending |
-| SRCH-04 | Phase 3 | Pending |
-| SRCH-05 | Phase 3 | Pending |
-| SRCH-06 | Phase 3 | Pending |
-| SRCH-07 | Phase 3 | Pending |
+| SRCH-02 | Phase 3 | Verified |
+| SRCH-03 | Phase 3 | Verified |
+| SRCH-04 | Phase 3 | Verified |
+| SRCH-05 | Phase 3 | Verified |
+| SRCH-06 | Phase 3 | Verified |
+| SRCH-07 | Phase 3 | Verified |
 | SRCH-08 | Phase 6 | Pending |
 | PROF-01 | Phase 4 | Pending |
 | PROF-02 | Phase 4 | Pending |
@@ -271,22 +271,22 @@ Deferred. Tracked but not in the current roadmap.
 | MEM-04 | Phase 6 | Pending |
 | MEM-05 | Phase 5 | Pending |
 | MEM-06 | Phase 5 | Pending |
-| EVAL-01 | Phase 3 | Pending |
-| EVAL-02 | Phase 3 | Pending |
-| EVAL-03 | Phase 3 | Pending |
+| EVAL-01 | Phase 3 | Verified |
+| EVAL-02 | Phase 3 | Verified |
+| EVAL-03 | Phase 3 | Verified |
 | EVAL-04 | Phase 4 | Pending |
 | EVAL-05 | Phase 6 | Pending |
 | EVAL-06 | Phase 5 | Pending |
 | EVAL-07 | Phase 6 | Pending |
-| EVAL-08 | Phase 3 | Pending |
+| EVAL-08 | Phase 3 | Complete |
 | EVAL-09 | Phase 6 | Pending |
 | EVAL-10 | Phase 6 | Pending |
-| UI-01 | Phase 3 | Pending |
+| UI-01 | Phase 3 | Verified |
 | UI-02 | Phase 4 | Pending |
 | UI-03 | Phase 4 | Pending |
-| UI-04 | Phase 3 | Pending |
-| UI-05 | Phase 3 | Pending |
-| UI-06 | Phase 3 | Pending |
+| UI-04 | Phase 3 | Verified |
+| UI-05 | Phase 3 | Verified |
+| UI-06 | Phase 3 | Accepted override (below 20 results) |
 | UI-07 | Phase 5 | Pending |
 | UI-08 | Phase 4 | Pending |
 | UI-09 | Phase 5 | Pending |
@@ -299,21 +299,21 @@ Deferred. Tracked but not in the current roadmap.
 | SEC-01 | Phase 4 | Pending |
 | SEC-02 | Phase 6 | Pending |
 | SEC-03 | Phase 4 | Pending |
-| SEC-04 | Phase 3 | Pending |
+| SEC-04 | Phase 3 | Verified |
 | SEC-05 | Phase 4 | Pending |
 | SEC-06 | Phase 4 | Pending |
 | SEC-07 | Phase 1 | Complete |
 | SEC-08 | Phase 6 | Pending |
 | OPS-01 | Phase 1 | Complete |
 | OPS-02 | Phase 2 | Complete |
-| OPS-03 | Phase 3 | Pending |
+| OPS-03 | Phase 3 | Verified |
 | OPS-04 | Phase 1 | Complete |
 | OPS-05 | Phase 5 | Pending |
 | OPS-06 | Phase 6 | Pending |
 | OPS-07 | Phase 6 | Pending |
 | OPS-08 | Phase 6 | Pending |
 | OPS-09 | Phase 6 | Pending |
-| OPS-10 | Phase 3 | Pending |
+| OPS-10 | Phase 3 | Verified |
 | OPS-11 | Phase 6 | Pending |
 | LNCH-01 | Phase 5 | Pending |
 | LNCH-02 | Phase 6 | Pending |
@@ -328,4 +328,4 @@ Deferred. Tracked but not in the current roadmap.
 
 ---
 *Requirements defined: 2026-11-21*
-*Last updated: 2026-11-21 after roadmap creation (traceability filled)*
+*Last updated: 2026-12-20 after Phase 3 re-verification*

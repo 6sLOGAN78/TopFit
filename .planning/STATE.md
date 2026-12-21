@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-stopped_at: Phase 2 complete (18/21) — ready to discuss Phase 03
-last_updated: 2026-12-11T11:22:37.731Z
-last_activity: 2026-11-22 -- Phase 3 planning complete
+stopped_at: Phase 3 complete (23/23) — Phase 4 ready
+last_updated: 2026-12-21T12:06:06.775Z
+last_activity: 2026-12-21 -- Phase 3 complete, 23/23 plans and all 17 requirements verified
 progress:
   total_phases: 6
-  completed_phases: 1
-  total_plans: 39
-  completed_plans: 37
-  percent: 17
+  completed_phases: 3
+  total_plans: 51
+  completed_plans: 48
+  percent: 94
 ---
 
 # Project State
@@ -21,22 +21,22 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-21)
 
 **Core value:** A user describes what they want (by resume or conversation) and gets a short list of real, currently open jobs ranked well for them, with honest reasons. Hybrid search and ranking over a fresh index must still work when the LLM is unavailable.
-**Current focus:** Phase 03 — hybrid search eval baseline
+**Current focus:** Phase 04 — profiles ranking personalised feed
 
 ## Current Position
 
-Phase: 03
+Phase: 04
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-11
+Last activity: 2026-12-21
 
-Progress: [██████████] 96%
+Progress: 23/23 Phase 3 plans (100%)
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 25
+- Total plans completed: 48
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -46,6 +46,7 @@ Progress: [██████████] 96%
 |-------|-------|-------|----------|
 | 1 | 7 | - | - |
 | 2 | 18 | - | - |
+| 3 | 23 | - | - |
 
 **Recent Trend:**
 
@@ -72,6 +73,10 @@ None yet.
 
 ### Blockers/Concerns
 
+- 03-21 closed SRCH-06 locally at 45.98 and 55.74 ms p95. Repeat on the VM with credit readings. Model misses are reported separately.
+- The owner approved 49 blind AI reviews for Phase 3. Human grades remain zero. Trusted CI passed on main in run 50796105287. Renew the scoped evaluation token before 2027-01-20.
+- UI-06 conditional counts below 20 results accepted by owner on 2026-12-20.
+
 - The real Adzuna quota and yield are unknown until the ING-00 spike (Phase 2). The answer decides the ING-12 target and whether ING-13 moves forward.
 - Rerank latency on Haiku is unmeasured. Chunk size, reasons top-k and the timeout get set from Phase 4 measurements.
 - Company industry/stage data (OPEN-4) is unresolved and needs deciding in Phase 4 (default: manual tagging of the top ~300 companies).
@@ -87,6 +92,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-11-22T15:44:22.619Z
-Stopped at: Phase 3 UI-SPEC approved
-Resume file: .planning/phases/03-hybrid-search-eval-baseline/03-UI-SPEC.md
+Last session: 2026-12-21T12:06:30+00:00
+Stopped at: Phase 3 complete. Phase 4 has not started.
+Resume file: .planning/ROADMAP.md
+
+[Phase 3 verification](phases/03-hybrid-search-eval-baseline/03-VERIFICATION.md) records the accepted review criteria, performance evidence and [successful CI run](https://github.com/6sLOGAN78/TopFit/actions/runs/50796105287). Production deployment was skipped.

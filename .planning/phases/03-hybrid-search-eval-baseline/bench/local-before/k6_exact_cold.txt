@@ -1,0 +1,49 @@
+time="2026-12-20T11:13:07Z" level=warning msg="Insufficient VUs, reached 100 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=search
+
+
+  █ THRESHOLDS
+
+    checks
+    ✓ 'rate>0.99' rate=99.87%
+
+    http_req_duration
+    ✗ 'p(95)<300' p(95)=22.84s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.12%
+
+
+  █ TOTAL RESULTS
+
+    checks_total.......: 3288   10.486566/s
+    checks_succeeded...: 99.87% 3284 out of 3288
+    checks_failed......: 0.12%  4 out of 3288
+
+    ✗ status is 200
+      ↳  99% — ✓ 1642 / ✗ 2
+    ✗ has items array
+      ↳  99% — ✓ 1642 / ✗ 2
+
+    CUSTOM
+    search_degraded_responses......: 4      0.012757/s
+
+    HTTP
+    http_req_duration..............: avg=18.43s min=1.18s med=18.54s p(90)=21.55s p(95)=22.84s p(99)=28.55s max=41.9s
+      { expected_response:true }...: avg=18.41s min=1.18s med=18.54s p(90)=21.54s p(95)=22.78s p(99)=27.71s max=41.9s
+    http_req_failed................: 0.12%  2 out of 1644
+    http_reqs......................: 1644   5.243283/s
+
+    EXECUTION
+    dropped_iterations.............: 4357   13.895975/s
+    iteration_duration.............: avg=18.43s min=1.18s med=18.54s p(90)=21.55s p(95)=22.84s p(99)=28.55s max=41.9s
+    iterations.....................: 1644   5.243283/s
+    vus............................: 11     min=11        max=100
+    vus_max........................: 100    min=40        max=100
+
+    NETWORK
+    data_received..................: 25 MB  79 kB/s
+    data_sent......................: 249 kB 793 B/s
+
+
+
+time="2026-12-20T11:18:11Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

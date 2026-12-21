@@ -1,0 +1,2 @@
+{"rows": 2000, "seconds": 111.79216383200003}
+{"target_db": "ranker_bench", "source_jobs": 2000, "factor": 23, "jitter": 0.3, "seed": 7, "rows": 46000, "db_size": "382 MB", "load_seconds": 27.1, "total_seconds": 37.5}

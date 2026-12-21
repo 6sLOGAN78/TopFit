@@ -81,10 +81,10 @@ Out of scope here (later phases):
 - **D-13: Diversity cap of at most 2 jobs per company in the top 10.** The rest move lower, not out.
 
 ### Eval set and grading
-- **D-14: Claude drafts, the owner reviews a subset.**
+- **D-14: Claude drafts, an independent AI reviews a subset (owner amendment, 2026-12-21).**
   - Claude writes 10–15 personas: a mix of fresher/mid/senior; Bengaluru, other Indian cities and remote; backend, frontend, data, ML, DevOps.
   - Claude grades the pooled candidates 0–3.
-  - The owner re-grades about 20% **blind** (without seeing Claude's grade).
+  - The owner accepted Codex ratings for 49 seeded pairs in place of the human pass. Preserve the original grades and keep AI review fields separate from human fields.
   - Agreement (Cohen's kappa, weighted) is reported honestly in the eval doc.
   - Every grade records `graded_by` and `reviewed`. This mirrors the 02-17 labelling protocol.
 - **D-15: The frozen snapshot is private; ids and labels are public.**

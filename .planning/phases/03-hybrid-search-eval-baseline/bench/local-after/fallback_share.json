@@ -1,0 +1,40 @@
+{
+  "total": 326,
+  "would_call": 16,
+  "share": 0.049079754601226995,
+  "per_file": {
+    "parse_queries.jsonl": {
+      "total": 53,
+      "would_call": 11,
+      "share": 0.20754716981132076
+    },
+    "personas.jsonl": {
+      "total": 13,
+      "would_call": 4,
+      "share": 0.3076923076923077
+    },
+    "queries.txt": {
+      "total": 260,
+      "would_call": 1,
+      "share": 0.0038461538461538464
+    }
+  },
+  "fragments": [
+    "\u20b910 lpa \u20b910",
+    "15l+ 15L+",
+    "whitefield",
+    "sector 62",
+    "koramangala",
+    "hinjewadi",
+    "powai",
+    "close gachibowli",
+    "outside",
+    "days week 3",
+    "5+ years 5+",
+    "\u20b910 lpa \u20b910",
+    "years experience 3",
+    "years experience 2",
+    "spark more",
+    "lpa 10"
+  ]
+}
