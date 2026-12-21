@@ -55,7 +55,7 @@ _RESERVE_SQL = text(
     "VALUES (:user_id, :purpose, :model, :cost_usd, false, 'pending') RETURNING id"
 )
 # Fixed key serialising budget reservations across all gateway instances.
-_BUDGET_LOCK_KEY = 727275
+BUDGET_LOCK_KEY = 727275
 
 
 @dataclass(frozen=True)
@@ -129,6 +129,11 @@ class LLMGateway:
     ) -> None:
         """Insert the attempt row, or finalise the reservation row when ``row_id`` is given."""
         async with self._engine.begin() as conn:
+            if row_id is None and user_id is not None:
+                if not await conn.scalar(
+                    text("SELECT id FROM users WHERE id=:id FOR KEY SHARE"), {"id": user_id}
+                ):
+                    return
             await conn.execute(
                 _INSERT_SQL if row_id is None else _UPDATE_SQL,
                 {
@@ -200,7 +205,11 @@ class LLMGateway:
         exceeded = False
         row_id = 0
         async with self._engine.begin() as conn:
-            await conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _BUDGET_LOCK_KEY})
+            await conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": BUDGET_LOCK_KEY})
+            if user_id is not None and not await conn.scalar(
+                text("SELECT id FROM users WHERE id=:id FOR KEY SHARE"), {"id": user_id}
+            ):
+                raise LLMUnavailable("Session no longer active")
             spent = Decimal((await conn.execute(_SPENT_SQL)).scalar_one())
             guest_limit = purpose == "guest_rerank" and spent >= budget * Decimal("0.8")
             if guest_limit or spent >= budget or spent + worst > budget:

@@ -1,17 +1,20 @@
 """Session dependencies and same-origin browser write boundary."""
 
 import hmac
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ranker.api.errors import error_envelope
+from ranker.search import ratelimit
 from ranker.search.models import ErrorResponse
-from ranker.services import sessions
+from ranker.services import erasure, sessions
 from ranker.settings import get_settings
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -148,3 +151,38 @@ class BrowserBoundary:
             await send(message)
 
         await self.cors(scope, receive, secure_send)
+
+
+class DeleteAccount(BaseModel):
+    confirm: Literal["DELETE"]
+
+
+@router.delete(
+    "/account",
+    status_code=204,
+    responses={401: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+)
+async def delete_account(
+    body: DeleteAccount,
+    request: Request,
+    response: Response,
+    user: Annotated[UUID, Depends(require_user)],
+) -> None:
+    state = request.app.state
+    headers = {"Cache-Control": "no-store"}
+    gid = ratelimit._guest_id(request, state.settings)  # pyright: ignore[reportPrivateUsage]
+    try:
+        erased = await erasure.erase(state.engine, user, gid)
+    except SQLAlchemyError:
+        raise HTTPException(503, "Account deletion failed. Try again.", headers=headers) from None
+    if not erased:
+        raise HTTPException(401, "session_required", headers=headers)
+    response.headers.update(headers)
+    for name in (sessions.COOKIE, ratelimit.COOKIE):
+        response.delete_cookie(
+            name,
+            path="/api",
+            httponly=True,
+            samesite="lax",
+            secure=state.settings.cookie_secure or state.settings.app_env == "production",
+        )
