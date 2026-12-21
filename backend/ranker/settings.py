@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     database_url: str
     session_secret: SecretStr
     cookie_secure: bool = True
+    web_origin: str = ""
+    public_hostname: str = ""
     embedder: Literal["fastembed", "fake"] = "fastembed"
     embed_model: str = "BAAI/bge-small-en-v1.5"
     embed_threads: int = 2

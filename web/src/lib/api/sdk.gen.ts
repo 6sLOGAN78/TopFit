@@ -2,8 +2,8 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses } from './types.gen';
-import { zHealthzApiHealthzGetResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse } from './zod.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostErrors, BootstrapGuestApiAuthGuestPostResponses, GetMeApiAuthMeGetData, GetMeApiAuthMeGetErrors, GetMeApiAuthMeGetResponses, HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses } from './types.gen';
+import { zBootstrapGuestApiAuthGuestPostResponse, zGetMeApiAuthMeGetResponse, zHealthzApiHealthzGetResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -25,6 +25,26 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 export const triggerIngestApiAdminIngestSourcePost = <ThrowOnError extends boolean = false>(options: Options<TriggerIngestApiAdminIngestSourcePostData, ThrowOnError>): RequestResult<TriggerIngestApiAdminIngestSourcePostResponses, TriggerIngestApiAdminIngestSourcePostErrors, ThrowOnError> => (options.client ?? client).post<TriggerIngestApiAdminIngestSourcePostResponses, TriggerIngestApiAdminIngestSourcePostErrors, ThrowOnError>({
     responseValidator: async (data) => await zTriggerIngestApiAdminIngestSourcePostResponse.parseAsync(data),
     url: '/api/admin/ingest/{source}',
+    ...options
+});
+
+/**
+ * Bootstrap Guest
+ *
+ * Requires the configured Origin and X-Guest-Bootstrap: 1.
+ */
+export const bootstrapGuestApiAuthGuestPost = <ThrowOnError extends boolean = false>(options?: Options<BootstrapGuestApiAuthGuestPostData, ThrowOnError>): RequestResult<BootstrapGuestApiAuthGuestPostResponses, BootstrapGuestApiAuthGuestPostErrors, ThrowOnError> => (options?.client ?? client).post<BootstrapGuestApiAuthGuestPostResponses, BootstrapGuestApiAuthGuestPostErrors, ThrowOnError>({
+    responseValidator: async (data) => await zBootstrapGuestApiAuthGuestPostResponse.parseAsync(data),
+    url: '/api/auth/guest',
+    ...options
+});
+
+/**
+ * Get Me
+ */
+export const getMeApiAuthMeGet = <ThrowOnError extends boolean = false>(options?: Options<GetMeApiAuthMeGetData, ThrowOnError>): RequestResult<GetMeApiAuthMeGetResponses, GetMeApiAuthMeGetErrors, ThrowOnError> => (options?.client ?? client).get<GetMeApiAuthMeGetResponses, GetMeApiAuthMeGetErrors, ThrowOnError>({
+    responseValidator: async (data) => await zGetMeApiAuthMeGetResponse.parseAsync(data),
+    url: '/api/auth/me',
     ...options
 });
 

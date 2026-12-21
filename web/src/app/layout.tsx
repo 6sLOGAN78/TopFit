@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   description: "Search fresh, open jobs and see why each one matched.",
 };
 
+// Every HTML document needs a fresh CSP nonce from proxy.ts.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html

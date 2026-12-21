@@ -32,7 +32,7 @@ class RateLimited(Exception):
         self.retry_after = retry_after
 
 
-def _envelope(
+def error_envelope(
     status: int,
     code: str,
     message: str,
@@ -47,7 +47,7 @@ async def _http_exc(_: Request, exc: Exception) -> JSONResponse:
     exc = cast(StarletteHTTPException, exc)
     code = _CODES.get(exc.status_code, "http_error")
     message = exc.detail or code
-    return _envelope(exc.status_code, code, message, headers=dict(exc.headers or {}) or None)
+    return error_envelope(exc.status_code, code, message, headers=dict(exc.headers or {}) or None)
 
 
 async def _validation_exc(_: Request, exc: Exception) -> JSONResponse:
@@ -56,12 +56,12 @@ async def _validation_exc(_: Request, exc: Exception) -> JSONResponse:
         {"loc": ".".join(str(p) for p in e.get("loc", ())), "msg": str(e.get("msg", ""))}
         for e in exc.errors()
     ]
-    return _envelope(422, "validation_error", "Request validation failed", {"errors": errors})
+    return error_envelope(422, "validation_error", "Request validation failed", {"errors": errors})
 
 
 async def _rate_limited_exc(_: Request, exc: Exception) -> JSONResponse:
     exc = cast(RateLimited, exc)
-    return _envelope(
+    return error_envelope(
         429,
         "rate_limited",
         "Too many requests",
@@ -86,8 +86,18 @@ def use_error_envelope_in_openapi(app: FastAPI) -> None:
             title=app.title, version=app.version, routes=app.routes, description=app.description
         )
         ref = {"$ref": "#/components/schemas/ErrorResponse"}
-        for path in schema.get("paths", {}).values():
-            for op in path.values():
+        for url, path in schema.get("paths", {}).items():
+            for method, op in path.items():
+                if method in {"post", "put", "patch", "delete"} and not url.startswith(
+                    "/api/admin/"
+                ):
+                    op["responses"].setdefault(
+                        "403",
+                        {
+                            "description": "Origin or CSRF verification failed",
+                            "content": {"application/json": {"schema": ref}},
+                        },
+                    )
                 r422 = op.get("responses", {}).get("422")
                 if r422 is not None:
                     r422["content"] = {"application/json": {"schema": ref}}

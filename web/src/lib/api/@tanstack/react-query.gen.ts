@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost } from '../sdk.gen';
-import type { HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse } from '../types.gen';
+import { bootstrapGuestApiAuthGuestPost, getMeApiAuthMeGet, healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost } from '../sdk.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse } from '../types.gen';
 
 /**
  * Trigger Ingest
@@ -13,6 +13,25 @@ export const triggerIngestApiAdminIngestSourcePostMutation = (options?: Partial<
     const mutationOptions: UseMutationOptions<TriggerIngestApiAdminIngestSourcePostResponse, TriggerIngestApiAdminIngestSourcePostError, Options<TriggerIngestApiAdminIngestSourcePostData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await triggerIngestApiAdminIngestSourcePost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Bootstrap Guest
+ *
+ * Requires the configured Origin and X-Guest-Bootstrap: 1.
+ */
+export const bootstrapGuestApiAuthGuestPostMutation = (options?: Partial<Options<BootstrapGuestApiAuthGuestPostData>>): UseMutationOptions<BootstrapGuestApiAuthGuestPostResponse, BootstrapGuestApiAuthGuestPostError, Options<BootstrapGuestApiAuthGuestPostData>> => {
+    const mutationOptions: UseMutationOptions<BootstrapGuestApiAuthGuestPostResponse, BootstrapGuestApiAuthGuestPostError, Options<BootstrapGuestApiAuthGuestPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await bootstrapGuestApiAuthGuestPost({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -55,6 +74,24 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
     }
     return [params];
 };
+
+export const getMeApiAuthMeGetQueryKey = (options?: Options<GetMeApiAuthMeGetData>) => createQueryKey('getMeApiAuthMeGet', options);
+
+/**
+ * Get Me
+ */
+export const getMeApiAuthMeGetOptions = (options?: Options<GetMeApiAuthMeGetData>) => queryOptions<GetMeApiAuthMeGetResponse, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, ReturnType<typeof getMeApiAuthMeGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getMeApiAuthMeGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getMeApiAuthMeGetQueryKey(options)
+});
 
 export const healthzApiHealthzGetQueryKey = (options?: Options<HealthzApiHealthzGetData>) => createQueryKey('healthzApiHealthzGet', options);
 

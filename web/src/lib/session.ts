@@ -1,0 +1,46 @@
+import { bootstrapGuestApiAuthGuestPost } from "./api";
+import { client } from "./api/client.gen";
+import type { GuestSession } from "./api/types.gen";
+
+// One concurrent bootstrap per tab. Never persist credentials in browser storage.
+let current: Promise<GuestSession> | undefined;
+export function guestSession(): Promise<GuestSession> {
+  current ??= bootstrapGuestApiAuthGuestPost({
+    credentials: "include",
+    headers: { "X-Guest-Bootstrap": "1" },
+    throwOnError: true,
+  })
+    .then(({ data }) => data)
+    .catch((error: unknown) => {
+      current = undefined;
+      throw error;
+    });
+  return current;
+}
+
+export function clearGuestSession() {
+  current = undefined;
+}
+
+if (typeof window !== "undefined") {
+  client.setConfig({ credentials: "include" });
+  client.interceptors.request.use(async (request) => {
+    const url = new URL(request.url);
+    if (url.origin !== window.location.origin) {
+      throw new Error("Expected same-origin API request");
+    }
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+      url.pathname !== "/api/auth/guest" &&
+      !url.pathname.startsWith("/api/admin/")
+    ) {
+      const session = await guestSession();
+      request.headers.set("X-CSRF-Token", session.csrf_token);
+    }
+    return request;
+  });
+  client.interceptors.response.use((response) => {
+    if ([401, 403].includes(response.status)) clearGuestSession();
+    return response;
+  });
+}

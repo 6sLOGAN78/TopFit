@@ -54,6 +54,31 @@ export type ErrorResponse = {
 };
 
 /**
+ * GuestSession
+ */
+export type GuestSession = {
+    /**
+     * Csrf Token
+     */
+    csrf_token: string;
+    user: GuestUser;
+};
+
+/**
+ * GuestUser
+ */
+export type GuestUser = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Is Guest
+     */
+    is_guest?: boolean;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -385,6 +410,56 @@ export type TriggerIngestApiAdminIngestSourcePostResponses = {
 };
 
 export type TriggerIngestApiAdminIngestSourcePostResponse = TriggerIngestApiAdminIngestSourcePostResponses[keyof TriggerIngestApiAdminIngestSourcePostResponses];
+
+export type BootstrapGuestApiAuthGuestPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/guest';
+};
+
+export type BootstrapGuestApiAuthGuestPostErrors = {
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+};
+
+export type BootstrapGuestApiAuthGuestPostError = BootstrapGuestApiAuthGuestPostErrors[keyof BootstrapGuestApiAuthGuestPostErrors];
+
+export type BootstrapGuestApiAuthGuestPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GuestSession;
+};
+
+export type BootstrapGuestApiAuthGuestPostResponse = BootstrapGuestApiAuthGuestPostResponses[keyof BootstrapGuestApiAuthGuestPostResponses];
+
+export type GetMeApiAuthMeGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/me';
+};
+
+export type GetMeApiAuthMeGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+};
+
+export type GetMeApiAuthMeGetError = GetMeApiAuthMeGetErrors[keyof GetMeApiAuthMeGetErrors];
+
+export type GetMeApiAuthMeGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: GuestSession;
+};
+
+export type GetMeApiAuthMeGetResponse = GetMeApiAuthMeGetResponses[keyof GetMeApiAuthMeGetResponses];
 
 export type HealthzApiHealthzGetData = {
     body?: never;

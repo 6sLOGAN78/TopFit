@@ -41,6 +41,22 @@ export const zErrorResponse = z.object({
 });
 
 /**
+ * GuestUser
+ */
+export const zGuestUser = z.object({
+    id: z.uuid(),
+    is_guest: z.boolean().optional().default(true)
+});
+
+/**
+ * GuestSession
+ */
+export const zGuestSession = z.object({
+    csrf_token: z.string(),
+    user: zGuestUser
+});
+
+/**
  * HealthResponse
  */
 export const zHealthResponse = z.object({
@@ -235,6 +251,16 @@ export const zTriggerIngestApiAdminIngestSourcePostQuery = z.object({
  * Successful Response
  */
 export const zTriggerIngestApiAdminIngestSourcePostResponse = z.record(z.string(), z.int());
+
+/**
+ * Successful Response
+ */
+export const zBootstrapGuestApiAuthGuestPostResponse = zGuestSession;
+
+/**
+ * Successful Response
+ */
+export const zGetMeApiAuthMeGetResponse = zGuestSession;
 
 /**
  * Successful Response

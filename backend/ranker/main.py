@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 from scalar_fastapi import get_scalar_api_reference  # pyright: ignore[reportUnknownVariableType]
 
 from ranker.api import api_router
+from ranker.api.auth import BrowserBoundary
 from ranker.api.errors import install_error_handlers, use_error_envelope_in_openapi
 from ranker.api.health import embedding_selfcheck
 from ranker.db import create_engine_from_settings
@@ -82,6 +83,7 @@ def create_app() -> FastAPI:
             openapi_url=str(app.openapi_url), title="TopFit API", scalar_js_url=SCALAR_JS_URL
         )
 
+    app.add_middleware(BrowserBoundary)
     app.add_middleware(RequestLogMiddleware)
     app.add_middleware(CorrelationIdMiddleware)  # last = outermost, request id set first
     return app
