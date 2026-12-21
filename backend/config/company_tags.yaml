@@ -1,0 +1,20 @@
+version: 1
+# Frequent employers in the frozen evaluation pool. Leave unverified stages neutral.
+companies:
+  openai: {industry: "ai", stage: unknown, source: "https://openai.com/about/", reviewed_on: "2026-12-21"}
+  databricks: {industry: "data infrastructure", stage: unknown, source: "https://www.databricks.com/company/about-us", reviewed_on: "2026-12-21"}
+  canonical: {industry: "cloud infrastructure", stage: unknown, source: "https://canonical.com", reviewed_on: "2026-12-21"}
+  gitlab: {industry: "developer tools", stage: unknown, source: "https://about.gitlab.com/company/", reviewed_on: "2026-12-21"}
+  ramp: {industry: "fintech", stage: unknown, source: "https://ramp.com", reviewed_on: "2026-12-21"}
+  stripe: {industry: "fintech", stage: unknown, source: "https://stripe.com", reviewed_on: "2026-12-21"}
+  supabase: {industry: "developer tools", stage: unknown, source: "https://supabase.com", reviewed_on: "2026-12-21"}
+  mongodb: {industry: "data infrastructure", stage: public, source: "https://www.mongodb.com/company", reviewed_on: "2026-12-21"}
+  cloudflare: {industry: "cloud infrastructure", stage: public, source: "https://www.cloudflare.com/about-overview/", reviewed_on: "2026-12-21"}
+  airbnb: {industry: "travel", stage: unknown, source: "https://news.airbnb.com/about-us/", reviewed_on: "2026-12-21"}
+  sarvam: {industry: "ai", stage: unknown, source: "https://www.sarvam.ai", reviewed_on: "2026-12-21"}
+  notion: {industry: "productivity", stage: unknown, source: "https://www.notion.com", reviewed_on: "2026-12-21"}
+  replit: {industry: "developer tools", stage: unknown, source: "https://replit.com", reviewed_on: "2026-12-21"}
+  elastic: {industry: "data infrastructure", stage: unknown, source: "https://www.elastic.co/about", reviewed_on: "2026-12-21"}
+  meesho: {industry: "e-commerce", stage: unknown, source: "https://www.meesho.io", reviewed_on: "2026-12-21"}
+  ionq: {industry: "quantum computing", stage: unknown, source: "https://ionq.com", reviewed_on: "2026-12-21"}
+  nebius: {industry: "cloud infrastructure", stage: unknown, source: "https://nebius.com", reviewed_on: "2026-12-21"}
