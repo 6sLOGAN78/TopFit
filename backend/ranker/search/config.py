@@ -1,9 +1,10 @@
 """Typed ranking configuration (config/ranking.yaml) and the pipeline version hash."""
 
 import hashlib
-from typing import Literal
+import math
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ranker.config_loader import config_dir, load_config
 
@@ -42,14 +43,53 @@ class Diversity(BaseModel):
     max_per_company_top10: int = 2
 
 
+Weight = Annotated[float, Field(ge=0, allow_inf_nan=False, strict=True)]
+
+
+class ProfileWeights(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    sem: Weight = 0.22
+    lex: Weight = 0.08
+    skill: Weight = 0.20
+    role: Weight = 0.12
+    seniority: Weight = 0.10
+    location: Weight = 0.08
+    salary: Weight = 0.05
+    recency: Weight = 0.05
+    pref: Weight = 0.05
+    feedback: Weight = 0.05
+
+    @model_validator(mode="after")
+    def check_total(self) -> Self:
+        self.normalized()
+        return self
+
+    def normalized(self) -> dict[str, float]:
+        values: dict[str, float] = self.model_dump()
+        total = sum(values.values())
+        if not math.isfinite(total) or total <= 0 or min(values.values()) < 0:
+            raise ValueError("invalid profile weights")
+        return {k: v / total for k, v in values.items()}
+
+
+class RerankConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    top_n: int = Field(default=20, ge=1, le=20)
+    alpha: float = Field(default=0.5, ge=0, le=1)
+    enabled: bool = False
+    timeout_s: float = Field(default=2.0, gt=0, le=3)
+
+
 class RankingConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int
     retrieval: Retrieval
     page_size: int = 20
+    weights: ProfileWeights = ProfileWeights()
+    rerank: RerankConfig = RerankConfig()
     guest_weights: GuestWeights = GuestWeights()
-    recency_half_life_days: float = 14
+    recency_half_life_days: float = Field(default=14, gt=0, allow_inf_nan=False)
     diversity: Diversity = Diversity()
 
 
