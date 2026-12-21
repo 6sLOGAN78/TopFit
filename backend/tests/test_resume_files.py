@@ -1,6 +1,8 @@
 """Generated resumes only. Never bring real user uploads into fixtures."""
 
+import os
 from io import BytesIO
+from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
@@ -128,3 +130,43 @@ async def test_multipart(caplog: pytest.LogCaptureFixture):
         with pytest.raises(files.ResumeError):
             await files.extract_multipart(mime, chunks(bad))
     assert "Personal Data" not in caplog.text and "private.txt" not in caplog.text
+
+
+async def test_stalled_worker_reaped(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    worker = tmp_path / "stall.py"
+    pid = tmp_path / "pid"
+    worker.write_text(
+        f"import os, time, pathlib; pathlib.Path({str(pid)!r}).write_text(str(os.getpid())); "
+        "time.sleep(30)"
+    )
+    with monkeypatch.context() as m:
+        m.setattr(files, "_WORKER", str(worker))
+        m.setattr(files, "_TIMEOUT", 0.5)
+        with pytest.raises(files.ResumeError, match="timeout"):
+            await files.extract_resume("cv.txt", chunks(b"text"))
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid.read_text()), 0)
+    assert await files.extract_resume("cv.txt", chunks(b"text")) == "text"
+
+
+async def test_worker_output_bounded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    worker = tmp_path / "output.py"
+    worker.write_text("import sys; sys.stdin.read(); print('x' * 1000000)")
+    monkeypatch.setattr(files, "_WORKER", str(worker))
+    with pytest.raises(files.ResumeError, match="invalid"):
+        await files.extract_resume("cv.txt", chunks(b"text"))
+
+
+async def test_exact_page_boundary():
+    assert (await files.extract_resume("cv.pdf", chunks(pdf(10)))).count("Synthetic Resume") == 10
+    assert await files.extract_resume("cv.docx", chunks(docx(10, 9))) == "Synthetic Resume"
+    plain = b"text\f" * 9 + b"last"
+    assert await files.extract_resume("cv.txt", chunks(plain)) == plain.decode()
+
+
+async def test_malformed_worker_response(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    worker = tmp_path / "response.py"
+    worker.write_text("import sys; sys.stdin.read(); sys.stdout.buffer.write(bytes([255]))")
+    monkeypatch.setattr(files, "_WORKER", str(worker))
+    with pytest.raises(files.ResumeError, match="invalid"):
+        await files.extract_resume("cv.txt", chunks(b"text"))
