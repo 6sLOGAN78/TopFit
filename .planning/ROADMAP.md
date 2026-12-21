@@ -293,7 +293,52 @@ Plans:
   4. When the LLM fails, times out or is over budget, search and feed still return feature-ranked results flagged `degraded` with rule-based reasons and never a 5xx. At 80% of the monthly budget, guests lose rerank. Repeating an identical query reuses the rerank cache.
   5. One command produces the ablation table (lexical → vector → hybrid → features → tuned → + rerank → + personalisation) by calling the production `rank()` with different configs, with weights tuned under persona cross-validation. Delete-my-data leaves zero rows in every user-linked table. State-changing requests are CSRF-protected, with security headers and CORS restricted to the web origin.
 
-**Plans**: TBD
+**Plans**: 13 plans in 8 waves. Execution depends on Phase 3 verification.
+
+[Research](phases/04-profiles-ranking-personalised-feed/04-RESEARCH.md) · [UI contract](phases/04-profiles-ranking-personalised-feed/04-UI-SPEC.md)
+
+
+**Wave 1** *(after Phase 3)*
+
+- [ ] [04-01](phases/04-profiles-ranking-personalised-feed/04-01-PLAN.md) — Establish revocable guest sessions and browser protections
+- [ ] [04-02](phases/04-profiles-ranking-personalised-feed/04-02-PLAN.md) — Extract bounded text from untrusted resumes
+- [ ] [04-03](phases/04-profiles-ranking-personalised-feed/04-03-PLAN.md) — Implement deterministic personalised feature scoring
+- [ ] [04-04](phases/04-profiles-ranking-personalised-feed/04-04-PLAN.md) — Measure the Haiku scoring envelope
+
+**Wave 2** *(after Wave 1)*
+
+- [ ] [04-05](phases/04-profiles-ranking-personalised-feed/04-05-PLAN.md) — Review and persist profiles with deletable resume text
+- [ ] [04-06](phases/04-profiles-ranking-personalised-feed/04-06-PLAN.md) — Enforce budget and cache structured reranking
+
+**Wave 3** *(after Wave 2)*
+
+- [ ] [04-07](phases/04-profiles-ranking-personalised-feed/04-07-PLAN.md) — Persist feedback and update structured preferences
+
+**Wave 4** *(after Wave 3)*
+
+- [ ] [04-08](phases/04-profiles-ranking-personalised-feed/04-08-PLAN.md) — Serve ranked search and recommendations
+
+**Wave 5** *(after Wave 4)*
+
+- [ ] [04-09](phases/04-profiles-ranking-personalised-feed/04-09-PLAN.md) — Erase all guest data without resetting spend
+- [ ] [04-10](phases/04-profiles-ranking-personalised-feed/04-10-PLAN.md) — Tune weights and publish independent ablations
+
+**Wave 6** *(after Wave 5)*
+
+- [ ] [04-11](phases/04-profiles-ranking-personalised-feed/04-11-PLAN.md) — Build editable onboarding and privacy controls
+
+**Wave 7** *(after Wave 6)*
+
+- [ ] [04-12](phases/04-profiles-ranking-personalised-feed/04-12-PLAN.md) — Connect personalised cards, skip feedback and saved jobs
+
+**Wave 8** *(after Wave 7)*
+
+- [ ] [04-13](phases/04-profiles-ranking-personalised-feed/04-13-PLAN.md) — Verify the complete guest journey and release evidence
+
+**Cross-cutting constraints**
+
+Keep guest search available during model outages. Use session ownership on all private data. Preserve Phase 3 benchmark decisions. Keep generated API contracts synchronized and use the production rank function in evaluations.
+
 **UI hint**: yes
 **Research**: Yes. Run `/gsd:plan-phase --research-phase 4`: measure Haiku rerank latency/throughput with structured outputs (grammar compile cost, chunk sizing) before fixing the timeout. Decide on company industry/stage data (OPEN-4).
 **Owner note (2026-11-22), Jev:** add Jev (TypeSafe AI's multiple-choice "decision model") as an optional `ranker/llm/` provider for the dealbreaker set-aside (yes/no + confidence) and the Strong/Good/Stretch fit label. Add an ablation row comparing Jev and Claude Haiku on fit-label accuracy, latency and cost. Jev can't write reasons or chat, so Claude stays for those. Gate: confirmed API access, pricing/free tier and a pinned version (e.g. `jev-1.13.0`). See `.planning/phases/03-hybrid-search-eval-baseline/03-CONTEXT.md` D-06/D-07/D-17 (Phase 3 adds the provider for query parsing).
@@ -374,6 +419,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Frontend work 
 | 1. Foundations & Walking-Skeleton Deploy | 0/7 | Planned | - |
 | 2. Live Jobs Index | 0/TBD | Not started | - |
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
-| 4. Profiles, Ranking & Personalised Feed | 0/TBD | Not started | - |
+| 4. Profiles, Ranking & Personalised Feed | 0/13 | Planned | - |
 | 5. Grounded Agent, Memory & MVP Launch | 0/TBD | Not started | - |
 | 6. v1 Completion | 0/TBD | Not started | - |
