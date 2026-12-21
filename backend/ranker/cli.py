@@ -588,6 +588,25 @@ def eval_capture_cmd(
     raise typer.Exit(asyncio.run(_eval_capture(source, n, out)))
 
 
+@eval_app.command("tune")
+def eval_tune_cmd(out: Path = EVAL_RESULTS_DIR) -> None:
+    """Write persona cross-validation metrics and refit weights."""
+    from ranker.evals.ablation import run
+
+    asyncio.run(run(out, ablate=False))
+
+
+@eval_app.command("ablation")
+def eval_ablation_cmd(
+    out: Path = EVAL_RESULTS_DIR,
+    live: Annotated[bool, typer.Option("--live", help="Allow paid Haiku cache fill")] = False,
+) -> None:
+    """Replay independent grades and cached relevance on the frozen evaluation DB."""
+    from ranker.evals.ablation import run
+
+    asyncio.run(run(out, ablate=True, live=live))
+
+
 @eval_app.command("ranking")
 def eval_ranking_cmd(
     personas: Annotated[Path, typer.Option(help="Personas JSONL")] = EVAL_DATA_DIR
