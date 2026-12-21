@@ -48,3 +48,4 @@ rerank:
   enabled: false
   top_n: 20
   alpha: 0.5
+  timeout_s: 2.8  # Total optional path, including cache access and provider retries

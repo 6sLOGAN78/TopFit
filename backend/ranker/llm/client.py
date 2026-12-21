@@ -30,10 +30,13 @@ from ranker.settings import Settings
 
 log = structlog.get_logger("ranker.llm")
 
-_SPENT_SQL = text(
-    "SELECT COALESCE(SUM(cost_usd), 0) FROM llm_calls "
-    "WHERE created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'"
-)
+_SPENT_SQL = text("""
+    WITH period AS (SELECT date_trunc('month', now() AT TIME ZONE 'UTC') AS start_at)
+    SELECT COALESCE((SELECT SUM(cost_usd) FROM llm_calls, period
+                     WHERE created_at >= start_at AT TIME ZONE 'UTC'), 0)
+         + COALESCE((SELECT cost_usd FROM llm_monthly_spend, period
+                     WHERE month_start = start_at::date), 0)
+""")
 _INSERT_SQL = text(
     "INSERT INTO llm_calls (user_id, purpose, model, input_tokens, output_tokens, "
     "cache_read_tokens, cache_write_tokens, cost_usd, latency_ms, success, error) "
@@ -199,7 +202,8 @@ class LLMGateway:
         async with self._engine.begin() as conn:
             await conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _BUDGET_LOCK_KEY})
             spent = Decimal((await conn.execute(_SPENT_SQL)).scalar_one())
-            if spent + worst > budget:
+            guest_limit = purpose == "guest_rerank" and spent >= budget * Decimal("0.8")
+            if guest_limit or spent >= budget or spent + worst > budget:
                 exceeded = True
                 await conn.execute(
                     _INSERT_SQL,
