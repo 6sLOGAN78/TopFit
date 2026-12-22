@@ -268,7 +268,7 @@ Plans:
 
 ### Phase 4: Profiles, Ranking & Personalised Feed
 
-**Goal**: A visitor turns their resume into an editable profile and gets a personalised feed that is ranked and explained. Save/skip changes what they see next, and search keeps working when the LLM is down or over budget.
+**Goal**: As a visitor, I want to turn my resume into an editable profile and save or skip jobs, so that I get a ranked, explained feed that adapts to my choices and search keeps working when the LLM is down or over budget.
 **Mode:** mvp
 **Depends on**: Phase 3
 **Requirements**: SEC-01, SEC-03, SEC-05, SEC-06, PROF-01, PROF-02, PROF-03, PROF-04, PROF-06, FND-08, RANK-01, RANK-02, RANK-03, RANK-04, RANK-05, RANK-06, RANK-07, RANK-08, RANK-11, EVAL-04, UI-02, UI-03, UI-08
