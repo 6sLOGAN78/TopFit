@@ -364,7 +364,50 @@ Keep guest search available during model outages. Use session ownership on all p
      - Production errors reach Sentry with PII scrubbed, and an uptime monitor pings `/healthz`.
      - The README shows the live link, architecture diagram, ablation table, eval method and honest notes on missed targets.
 
-**Plans**: TBD
+**Plans**: 12 plans in 8 waves. Start after Phase 4 verification.
+
+[Research](phases/05-grounded-agent-memory-mvp-launch/05-RESEARCH.md) · [UI contract](phases/05-grounded-agent-memory-mvp-launch/05-UI-SPEC.md)
+
+**Wave 1** *(after Phase 4)*
+
+- [ ] [05-01](phases/05-grounded-agent-memory-mvp-launch/05-01-PLAN.md) — Store owned conversations and reversible preferences
+- [ ] [05-02](phases/05-grounded-agent-memory-mvp-launch/05-02-PLAN.md) — Stream strict tools through the budgeted gateway
+- [ ] [05-03](phases/05-grounded-agent-memory-mvp-launch/05-03-PLAN.md) — Filter citations before displaying job facts
+
+**Wave 2** *(after Wave 1)*
+
+- [ ] [05-04](phases/05-grounded-agent-memory-mvp-launch/05-04-PLAN.md) — Extract memories and compress older turns
+
+**Wave 3** *(after Wave 2)*
+
+- [ ] [05-05](phases/05-grounded-agent-memory-mvp-launch/05-05-PLAN.md) — Run the bounded agent against real services
+
+**Wave 4** *(after Wave 3)*
+
+- [ ] [05-06](phases/05-grounded-agent-memory-mvp-launch/05-06-PLAN.md) — Expose authenticated native SSE through Caddy
+- [ ] [05-07](phases/05-grounded-agent-memory-mvp-launch/05-07-PLAN.md) — Evaluate ten grounded scenarios
+
+**Wave 5** *(after Wave 4)*
+
+- [ ] [05-08](phases/05-grounded-agent-memory-mvp-launch/05-08-PLAN.md) — Build accessible chat with verified job cards
+
+**Wave 6** *(after Wave 5)*
+
+- [ ] [05-09](phases/05-grounded-agent-memory-mvp-launch/05-09-PLAN.md) — Scrub telemetry and monitor uptime
+- [ ] [05-10](phases/05-grounded-agent-memory-mvp-launch/05-10-PLAN.md) — Manage preferences, memories and erasure
+
+**Wave 7** *(after Wave 6)*
+
+- [ ] [05-11](phases/05-grounded-agent-memory-mvp-launch/05-11-PLAN.md) — Verify accessibility and all route states
+
+**Wave 8** *(after Wave 7)*
+
+- [ ] [05-12](phases/05-grounded-agent-memory-mvp-launch/05-12-PLAN.md) — Verify the public MVP and publish launch evidence
+
+**Cross-cutting constraints**
+
+Scope all private data to the session. Use the gateway for every model call. Show only verified job facts. Preserve plain search through outages. Separate live evidence from simulated results.
+
 **UI hint**: yes
 **Research**: Yes. Run `/gsd:plan-phase --research-phase 5`: Anthropic streaming + strict tool use + `between_tools` thinking + prompt caching in one request; verify exact request shapes against live docs.
 
@@ -420,5 +463,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Frontend work 
 | 2. Live Jobs Index | 0/TBD | Not started | - |
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 0/13 | Planned | - |
-| 5. Grounded Agent, Memory & MVP Launch | 0/TBD | Not started | - |
+| 5. Grounded Agent, Memory & MVP Launch | 0/12 | Planned | - |
 | 6. v1 Completion | 0/TBD | Not started | - |
