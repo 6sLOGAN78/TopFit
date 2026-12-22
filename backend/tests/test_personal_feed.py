@@ -37,12 +37,30 @@ async def test_owned_results(client: TestClient, engine: AsyncEngine):
     params = {"cursor": first["next_cursor"]}
     second = client.get(FEED, params=params).json()
     assert second["items"][0]["reasons"]
+    assert client.post(
+        "/api/interactions",
+        headers=headers,
+        json={"job_id": second["items"][0]["id"], "action": "save"},
+    ).is_success
+    replay = client.get(FEED, params=params).json()
+    assert replay["items"][0]["position"] == 22
+    assert client.post(
+        "/api/interactions",
+        headers=headers,
+        json={
+            "job_id": replay["items"][0]["id"],
+            "action": "save",
+            "position": 22,
+            "search_log_id": first["search_log_id"],
+        },
+    ).is_success
     assert len({r["id"] for page in (first, second) for r in page["items"]}) == 40
     assert client.get("/api/jobs/search", params={**params, "q": "backend"}).status_code == 422
     assert client.put(
-        "/api/profile", headers=headers, json={"preferences": {"cities": ["Pune"]}}
+        "/api/profile", headers=headers, json={"preferences": {"cities": ["pune"]}}
     ).is_success
     assert client.get(FEED, params=params).status_code == 422
+    assert client.get(FEED).json()["items"][0]["city"] == "Pune"
     assert all(
         i["city"] == "Bengaluru" for i in client.get(SEARCH + "&city=Bengaluru").json()["items"]
     )

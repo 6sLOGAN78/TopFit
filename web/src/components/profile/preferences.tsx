@@ -40,8 +40,8 @@ export function PreferenceEditor({
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        Separate multiple entries with commas. Leave a field blank for no
-        preference.
+        Enter up to 10 cities. Separate multiple entries with commas. Leave a
+        field blank for no preference.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {Object.entries(fields).map(([k, label]) => (

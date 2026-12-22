@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.embeddings.embedder import Embedder
 from ranker.ingest.normalize.company import normalize_company_name
+from ranker.ingest.normalize.location import normalize_location
 from ranker.ingest.skills import default_matcher
 from ranker.llm.client import LLMGateway
 from ranker.llm.schemas import CandidateProfile
@@ -48,7 +49,7 @@ class Context:
         p = self.prefs
         return f.model_copy(
             update=dict(
-                cities=f.cities or p.cities[:10],
+                cities=f.cities or [normalize_location(c).city or c for c in p.cities],
                 remote_ok=f.remote_ok or (not f.cities and "remote" in p.remote_types),
                 work_modes=f.work_modes or p.remote_types,
                 seniority=f.seniority or p.seniority,
@@ -150,6 +151,7 @@ async def personalize(
         cities=filters.cities,
         remote_types=filters.work_modes,
         min_salary_inr_annual=salary,
+        include_industries=p.include_industries,
         exclude_industries=p.exclude_industries,
         avoid_company_stages=p.avoid_company_stages,
         disliked_companies=[normalize_company_name(name) for name in p.disliked_companies],

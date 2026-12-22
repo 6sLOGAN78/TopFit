@@ -170,3 +170,11 @@ def test_tail_ignores_relevance():
     candidates = [replace(C, id=i, company_key=str(i)) for i in range(1, 22)]
     rows = rank(candidates, replace(U, relevance={21: 3}), ranking_config())
     assert rows[-1].candidate.id == 21 and rows[-1].relevance is None
+
+
+def test_industry_preference_case_and_precedence() -> None:
+    user = replace(U, include_industries=["Fintech"], exclude_industries=["RETAIL"])
+    jobs = [
+        replace(C, id=i, industry=tag) for i, tag in enumerate(["retail", "travel", "fintech"], 1)
+    ]
+    assert [r.candidate.id for r in rank(jobs, user, ranking_config())] == [3, 2, 1]

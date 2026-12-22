@@ -286,6 +286,10 @@ export type JobResult = {
      */
     onsite_days_per_week: number | null;
     /**
+     * Position
+     */
+    position?: number | null;
+    /**
      * Posted At
      */
     posted_at: string | null;
@@ -621,6 +625,10 @@ export type SavedJob = {
      * Onsite Days Per Week
      */
     onsite_days_per_week: number | null;
+    /**
+     * Position
+     */
+    position?: number | null;
     /**
      * Posted At
      */
@@ -1045,6 +1053,10 @@ export type SearchJobsApiJobsSearchGetData = {
 
 export type SearchJobsApiJobsSearchGetErrors = {
     /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1279,9 +1291,21 @@ export type RecommendationsApiRecommendationsGetData = {
 
 export type RecommendationsApiRecommendationsGetErrors = {
     /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
      * Validation Error
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
 };
 
 export type RecommendationsApiRecommendationsGetError = RecommendationsApiRecommendationsGetErrors[keyof RecommendationsApiRecommendationsGetErrors];

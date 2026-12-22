@@ -15,7 +15,7 @@ from ranker.llm.schemas import (
 
 class Preferences(ProfileFields):
     target_roles: list[str] = Field(default_factory=list[str])
-    cities: list[str] = Field(default_factory=list[str])
+    cities: list[str] = Field(default_factory=list[str], max_length=10)
     remote_types: list[Literal["onsite", "hybrid", "remote"]] = Field(
         default_factory=list[Literal["onsite", "hybrid", "remote"]]
     )

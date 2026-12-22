@@ -156,14 +156,12 @@ it.each([
   expect(api.post.mock.calls[0][0].body.reason).toEqual(reason);
 });
 it("retries a failed fetch and rejects untrusted links", async () => {
-  api.feed
-    .mockRejectedValueOnce(new Error())
-    .mockResolvedValue({
-      data: {
-        items: [{ ...job(1), url: "javascript:alert(1)" }],
-        next_cursor: null,
-      },
-    });
+  api.feed.mockRejectedValueOnce(new Error()).mockResolvedValue({
+    data: {
+      items: [{ ...job(1), url: "javascript:alert(1)" }],
+      next_cursor: null,
+    },
+  });
   const u = show();
   await u.click(await screen.findByText("Try again"));
   await screen.findByText("Engineer 1");

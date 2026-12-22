@@ -100,6 +100,7 @@ class JobResult(_Model):
     first_seen_at: datetime
     last_seen_at: datetime
     why_matched: str
+    position: int | None = None
     fit_label: Literal["Strong fit", "Good fit", "Stretch"] | None = None
     reasons: list[str] = []
     missing_skills: list[str] = []

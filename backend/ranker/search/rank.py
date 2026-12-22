@@ -160,6 +160,7 @@ class RankUser:
     cities: Sequence[str] = ()
     remote_types: Sequence[str] = ()
     min_salary_inr_annual: float | None = None
+    include_industries: Sequence[str] = ()
     exclude_industries: Sequence[str] = ()
     avoid_company_stages: Sequence[str] = ()
     disliked_companies: Sequence[str] = ()
@@ -238,9 +239,16 @@ def _salary(c: ProfileCandidate, u: RankUser) -> float:
 def _preference(c: ProfileCandidate, u: RankUser) -> float:
     if c.company_key in u.disliked_companies:
         return 0.0
-    industry = c.industry not in (None, "unknown", "") and c.industry in u.exclude_industries
+    name = (c.industry or "").casefold()
+    known = name not in ("", "unknown")
+    industry = known and name in {v.casefold() for v in u.exclude_industries}
+    other = (
+        known
+        and bool(u.include_industries)
+        and name not in {v.casefold() for v in u.include_industries}
+    )
     stage = c.stage not in ("unknown", "") and c.stage in u.avoid_company_stages
-    return max(0.0, 1.0 - 0.6 * industry - 0.4 * stage)
+    return max(0.0, 1.0 - (0.6 if industry else 0.2 * other) - 0.4 * stage)
 
 
 def _features(

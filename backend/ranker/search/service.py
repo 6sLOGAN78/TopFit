@@ -531,9 +531,10 @@ async def search(
         degraded |= failed
         skills = ctx.profile.skills
         scored: list[Scored] = []
-        for item in ranked:
+        for position, item in enumerate(ranked, 1):
             jid = item.candidate.id
             evidence[jid] = dict(
+                position=position,
                 fit_label=item.fit_label,
                 reasons=item.reasons,
                 missing_skills=item.missing_skills,

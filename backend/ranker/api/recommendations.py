@@ -5,14 +5,18 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from ranker.api.auth import require_user
-from ranker.search.models import SearchResponse
+from ranker.search.models import ErrorResponse, SearchResponse
 from ranker.search.ratelimit import rate_limit_search
 from ranker.search.service import SearchRequest, search
 
 router = APIRouter(tags=["recommendations"])
 
 
-@router.get("/recommendations", dependencies=[Depends(rate_limit_search)])
+@router.get(
+    "/recommendations",
+    dependencies=[Depends(rate_limit_search)],
+    responses={code: {"model": ErrorResponse} for code in (401, 409, 429)},
+)
 async def recommendations(
     request: Request,
     response: Response,

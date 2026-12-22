@@ -147,6 +147,7 @@ export const zJobResult = z.object({
     matched_skills: z.array(z.string()),
     missing_skills: z.array(z.string()).optional().default([]),
     onsite_days_per_week: z.int().nullable(),
+    position: z.int().nullish(),
     posted_at: z.iso.datetime({ offset: true }).nullable(),
     reasons: z.array(z.string()).optional().default([]),
     remote_eligibility: z.enum([
@@ -202,7 +203,7 @@ export const zPreferences = z.object({
         'late',
         'public'
     ])).optional(),
-    cities: z.array(z.string()).optional(),
+    cities: z.array(z.string()).max(10).optional(),
     disliked_companies: z.array(z.string()).optional(),
     employment_types: z.array(z.enum([
         'full_time',
@@ -348,6 +349,7 @@ export const zSavedJob = z.object({
     matched_skills: z.array(z.string()),
     missing_skills: z.array(z.string()).optional().default([]),
     onsite_days_per_week: z.int().nullable(),
+    position: z.int().nullish(),
     posted_at: z.iso.datetime({ offset: true }).nullable(),
     reasons: z.array(z.string()).optional().default([]),
     remote_eligibility: z.enum([
