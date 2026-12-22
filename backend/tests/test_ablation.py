@@ -108,3 +108,23 @@ def test_frozen_grader_coverage():
         pairs,
     )
     assert len(labels) == 12 and len(pairs) == 243
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_changed_salary_rejects_frozen_label(engine):
+    from sqlalchemy import text
+
+    from tests.fixtures.search.jobs_seed import add_job
+
+    job = await add_job(engine, title="Engineer", salary_max_inr=1200000)
+    before = await ablation.input_rows(engine)
+    digest = ablation.input_digest(before)
+    assert await ablation.verified_inputs(engine, digest) == before
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE jobs SET salary_max_inr_annual = 1300000 WHERE id=:id"), {"id": job}
+        )
+    after = await ablation.input_rows(engine)
+    assert [r["id"] for r in before] == [r["id"] for r in after] == [job]
+    with pytest.raises(ValueError, match="differ from the verified frozen snapshot"):
+        await ablation.verified_inputs(engine, digest)

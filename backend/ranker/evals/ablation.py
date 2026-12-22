@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from ranker.db import create_engine_from_settings
 from ranker.embeddings.embedder import build_embedder
 from ranker.evals.ranking_eval import Persona, exact_config, load_personas
+from ranker.evals.snapshot import SNAPSHOT_NAME, verify_hash
 from ranker.evals.tune import Grades, Pool, metrics, order, tune
 from ranker.ingest.skills import extract_skills
 from ranker.llm.client import LLMGateway
@@ -97,6 +98,46 @@ def compare(
     return {name: metrics(orders, grades) for name, orders in results.items()}
 
 
+async def input_rows(engine: AsyncEngine) -> list[dict[str, Any]]:
+    """Project all active candidates, including lexical and hard-filter inputs."""
+    async with engine.connect() as conn:
+        await conn.execute(text("SET LOCAL TIME ZONE 'UTC'"))
+        rows = (
+            (
+                await conn.execute(
+                    text("""
+            SELECT j.id,j.title,c.normalized_name AS company,j.skills,j.city,j.cities,
+              j.remote_type,j.seniority,j.salary_max_inr_annual AS salary,
+              coalesce(j.posted_at,j.first_seen_at) AS posted,j.embedding::text AS vec,
+              j.tsv::text AS lexical, j.skills_tsv::text AS skill_terms,
+              j.salary_min_inr_annual, j.salary_is_estimate, j.country_code,
+              j.remote_eligibility, j.employment_type, j.posted_at, j.first_seen_at
+            FROM jobs j LEFT JOIN companies c ON j.company_id=c.id
+            WHERE j.status='active' AND j.canonical_job_id IS NULL ORDER BY j.id
+        """)
+                )
+            )
+            .mappings()
+            .all()
+        )
+    return [dict(row) for row in rows]
+
+
+def input_digest(rows: list[dict[str, Any]]) -> str:
+    digest = hashlib.sha256()
+    for row in rows:
+        digest.update(json.dumps(row, sort_keys=True, default=str, separators=(",", ":")).encode())
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+async def verified_inputs(engine: AsyncEngine, expected: str) -> list[dict[str, Any]]:
+    rows = await input_rows(engine)
+    if input_digest(rows) != expected:
+        raise ValueError("Evaluation inputs differ from the verified frozen snapshot")
+    return rows
+
+
 async def prepare(
     engine: AsyncEngine,
     settings: Settings,
@@ -106,23 +147,8 @@ async def prepare(
 ) -> tuple[dict[str, Pool], dict[int, dict[str, Any]]]:
     if settings.embedder != "fastembed" or settings.embed_model != meta["embed_model"]:
         raise ValueError("Frozen BGE model required")
+    rows = await verified_inputs(engine, meta["input_sha256"])
     embedder = build_embedder(settings)
-    async with engine.connect() as conn:
-        rows = (
-            (
-                await conn.execute(
-                    text("""
-            SELECT j.id,j.title,c.normalized_name AS company,j.skills,j.city,j.cities,
-              j.remote_type,j.seniority,j.salary_max_inr_annual AS salary,
-              coalesce(j.posted_at,j.first_seen_at) AS posted,j.embedding::text AS vec
-            FROM jobs j LEFT JOIN companies c ON j.company_id=c.id
-            WHERE j.status='active' AND j.canonical_job_id IS NULL ORDER BY j.id
-        """)
-                )
-            )
-            .mappings()
-            .all()
-        )
     if len(rows) != meta["rows"]:
         raise ValueError("Unexpected active snapshot size")
     wanted = {i for _, i in pairs}
@@ -372,6 +398,7 @@ def markdown(report: dict[str, Any]) -> str:
         "# Independent pooled ablation",
         "",
         f"Snapshot `{report['snapshot']['sha256']}`",
+        f"Loaded ranking inputs `{report['snapshot']['input_sha256']}`",
         f"{report['pairs']} blind Codex grades across {len(report['folds'])} personas. "
         f"Skipped {', '.join(report['skipped'])} without pooled jobs.",
         "",
@@ -406,6 +433,9 @@ async def run(out: Path, *, ablate: bool, live: bool = False) -> None:
     meta = json.loads((DATA / "snapshot.meta.json").read_text())
     if meta["sha256"] != (DATA / "snapshot.sha256").read_text().split()[0]:
         raise ValueError("Snapshot metadata does not match manifest")
+    if (DATA / SNAPSHOT_NAME).exists():
+        await asyncio.to_thread(verify_hash, DATA / SNAPSHOT_NAME, DATA / "snapshot.sha256")
+    meta["input_sha256"] = (DATA / "ablation_inputs.sha256").read_text().strip()
     pairs = {(r["persona_id"], r["job_id"]) for r in read(DATA / "pool.jsonl")}
     people = load_personas(DATA / "personas.jsonl")
     grades = labels(read(DATA / "codex_grader.jsonl") + read(DATA / "ablation_grader.jsonl"), pairs)
@@ -416,6 +446,8 @@ async def run(out: Path, *, ablate: bool, live: bool = False) -> None:
             pools, jobs = await prepare(engine, settings, meta, pairs, people)
             if {(p, i) for p, v in pools.items() for i in v.hybrid} != pairs:
                 raise ValueError("Frozen pool and exact retrieval disagree")
+            # Retrieval reads over separate connections. Catch drift during preparation.
+            await verified_inputs(engine, meta["input_sha256"])
             fit = tune(pools, grades, cfg)
             report = dict(
                 snapshot=meta,

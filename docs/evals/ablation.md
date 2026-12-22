@@ -1,6 +1,7 @@
 # Independent pooled ablation
 
 Snapshot `b8426bcfdbd79d0cb2b252a61406b37461eb62124b0ada55bd84933e0d6c3ba9`
+Loaded ranking inputs `59f3bf13040386026bac9ed84f8c848d0a1ec9591070601d6f2b797df4c7610b`
 243 blind Codex grades across 12 personas. Skipped p13 without pooled jobs.
 
 | Stage | nDCG@10 | 95% bootstrap interval | Recall@50 |
@@ -45,3 +46,5 @@ The tuned weights scored below the original feature weights. Keep the defaults. 
 - The timings above cover successful scoring calls. One additional attempt failed after 5,073 ms with zero recorded cost, for 20 total attempts against a cap of 24. The gateway recorded USD 0.004339 against a USD 0.50 cap. Even reserving USD 0.02 for the failed request stays within budget. The latency misses support leaving live reranking disabled.
 
 From `backend`, point `DATABASE_URL` at the checksum-verified Phase 3 evaluation database migrated through 0012. Use the frozen BGE model with `EMBEDDER=fastembed`. Run `uv run ranker eval ablation --out /tmp/ablation` for an offline comparison or `uv run ranker eval tune --out /tmp/tune` for the separate weights. The command emits the table and fold details above. This interpretation records the original collection run.
+
+The snapshot loader checks the compressed archive against its manifest before loading. Replay checks the archive again when present and verifies the ordered ranking inputs from all 1,692 active canonical jobs before and after retrieval. The pinned digest in `evals/data/ablation_inputs.sha256` was computed from the verified evaluation database. Regenerate it only after an intentional snapshot update and a fresh verified load.
