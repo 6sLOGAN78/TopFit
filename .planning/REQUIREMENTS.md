@@ -18,7 +18,7 @@
 - [x] **FND-05** [MVP]: The embedding model is baked into the Docker image (`FASTEMBED_CACHE_PATH`), so startup needs no network download
 - [x] **FND-06** [MVP]: All LLM calls go through one gateway (`ranker/llm/`) with timeout, retry, per-call logging to `llm_calls`, monthly budget check, a fake provider for tests, typed structured outputs (no free-form `dict` fields) and correct pass-through of thinking/tool content blocks
 - [x] **FND-07**: Async background work (memory extraction, feedback-vector updates, embedding backfill) runs through a Postgres `tasks` table using `SKIP LOCKED`, processed by the worker
-- [ ] **FND-08** [MVP]: Route handlers and agent tools both call one `services/` layer; ranking exposes a DB-free `rank(candidates, user, config)` function used by production, evals and weight tuning alike
+- [x] **FND-08** [MVP]: Route handlers and agent tools both call one `services/` layer; ranking exposes a DB-free `rank(candidates, user, config)` function used by production, evals and weight tuning alike
 
 ### Ingestion (ING)
 
@@ -60,26 +60,26 @@
 
 ### Profiles (PROF)
 
-- [ ] **PROF-01** [MVP]: User can upload a resume (PDF via pypdf, DOCX, TXT; ≤ 5 MB, ≤ 10 pages), validated by magic bytes and parsed in a subprocess with a timeout
-- [ ] **PROF-02** [MVP]: Resume is parsed into a typed `CandidateProfile` via structured output; on validation failure, one retry with the error, then a clear message
-- [ ] **PROF-03** [MVP]: User can review and edit every extracted profile field before saving
-- [ ] **PROF-04** [MVP]: Profile embedding is computed from headline, skills and recent roles
+- [x] **PROF-01** [MVP]: User can upload a resume (PDF via pypdf, DOCX, TXT; ≤ 5 MB, ≤ 10 pages), validated by magic bytes and parsed in a subprocess with a timeout
+- [x] **PROF-02** [MVP]: Resume is parsed into a typed `CandidateProfile` via structured output; on validation failure, one retry with the error, then a clear message
+- [x] **PROF-03** [MVP]: User can review and edit every extracted profile field before saving
+- [x] **PROF-04** [MVP]: Profile embedding is computed from headline, skills and recent roles
 - [ ] **PROF-05**: User without a resume can build a profile through chat
-- [ ] **PROF-06** [MVP]: Original resume files are never stored; only extracted text, which the user can delete
+- [x] **PROF-06** [MVP]: Original resume files are never stored; only extracted text, which the user can delete
 
 ### Ranking (RANK)
 
-- [ ] **RANK-01** [MVP]: Results go through retrieval (top 100) → feature scoring (top 50) → LLM rerank (top 20) → per-company cap → final top N; skipped and saved jobs are removed before rerank
-- [ ] **RANK-02** [MVP]: Feature score is a weighted sum of semantic, lexical, skill, role, seniority, location, salary, recency, preference and feedback features, with weights in versioned `config/ranking.yaml`
-- [ ] **RANK-03** [MVP]: LLM rerank scores all top-20 candidates in one fast call (relevance 0–3 only); reasons, missing skills and concerns are generated for the top few or on demand; blending for ranks beyond the reranked set is defined
-- [ ] **RANK-04** [MVP]: Rerank results are cached by profile hash + query/filters hash + job content hash + prompt version
-- [ ] **RANK-05** [MVP]: If rerank fails, times out or the budget is exhausted, results return feature-ranked with `degraded: true`; search never 5xxs because of the LLM
-- [ ] **RANK-06** [MVP]: Each result shows a fit label (strong fit / good fit / stretch) derived from rerank relevance or feature score, not a fake match percentage
-- [ ] **RANK-07** [MVP]: Structured preferences and typed memory effects apply boosts/penalties (excluded industries, avoided company stages, disliked companies)
-- [ ] **RANK-08** [MVP]: User can skip a job with a reason (too senior, wrong location, wrong stack, job closed, not interested); reasons write preference updates through the same merge function the agent uses
+- [x] **RANK-01** [MVP]: Results go through retrieval (top 100) → feature scoring (top 50) → LLM rerank (top 20) → per-company cap → final top N; skipped and saved jobs are removed before rerank
+- [x] **RANK-02** [MVP]: Feature score is a weighted sum of semantic, lexical, skill, role, seniority, location, salary, recency, preference and feedback features, with weights in versioned `config/ranking.yaml`
+- [x] **RANK-03** [MVP]: LLM rerank scores all top-20 candidates in one fast call (relevance 0–3 only); reasons, missing skills and concerns are generated for the top few or on demand; blending for ranks beyond the reranked set is defined
+- [x] **RANK-04** [MVP]: Rerank results are cached by profile hash + query/filters hash + job content hash + prompt version
+- [x] **RANK-05** [MVP]: If rerank fails, times out or the budget is exhausted, results return feature-ranked with `degraded: true`; search never 5xxs because of the LLM
+- [x] **RANK-06** [MVP]: Each result shows a fit label (strong fit / good fit / stretch) derived from rerank relevance or feature score, not a fake match percentage
+- [x] **RANK-07** [MVP]: Structured preferences and typed memory effects apply boosts/penalties (excluded industries, avoided company stages, disliked companies)
+- [x] **RANK-08** [MVP]: User can skip a job with a reason (too senior, wrong location, wrong stack, job closed, not interested); reasons write preference updates through the same merge function the agent uses
 - [ ] **RANK-09**: Saves and skips update a Rocchio feedback vector asynchronously (via FND-07), without double-counting feedback in both retrieval and scoring
 - [ ] **RANK-10**: MMR diversity re-ordering (λ = 0.8) on top of the per-company cap
-- [ ] **RANK-11** [MVP]: Weight-tuning script searches feature weights on the eval set with persona cross-validation and writes the best config with its metrics
+- [x] **RANK-11** [MVP]: Weight-tuning script searches feature weights on the eval set with persona cross-validation and writes the best config with its metrics
 
 ### Agent (AGENT)
 
@@ -107,7 +107,7 @@
 - [x] **EVAL-01** [MVP]: A deduplicated, frozen job-pool snapshot (with precomputed embeddings, kept out of the public repo if source terms require) loads into an eval database
 - [x] **EVAL-02** [MVP]: Personas (10–15 for MVP, ≥ 30 for v1) have pooled candidates graded 0–3, with independent blind AI review of a seeded subset and agreement reported (owner-approved Phase 3 change, 2026-12-21)
 - [x] **EVAL-03** [MVP]: Ranking eval reports nDCG@10, Recall@50, MRR and P@5 with bootstrap confidence intervals
-- [ ] **EVAL-04** [MVP]: One command produces the ablation table (lexical → vector → hybrid → features → tuned → + rerank → + personalisation), using a different model family or human labels to avoid the reranker grading itself
+- [x] **EVAL-04** [MVP]: One command produces the ablation table (lexical → vector → hybrid → features → tuned → + rerank → + personalisation), using a different model family or human labels to avoid the reranker grading itself
 - [ ] **EVAL-05**: Resume-parse eval on ≥ 15 gold resumes reports skills F1 and years-of-experience accuracy
 - [ ] **EVAL-06** [MVP]: Agent scenario eval (10 for MVP, ≥ 25 for v1) checks tool choice, filter extraction, no ungrounded jobs and 100% prompt-injection resistance, plus an LLM judge for faithfulness
 - [ ] **EVAL-07**: Judge scores are calibrated against ≥ 50 human labels and agreement is reported
@@ -118,13 +118,13 @@
 ### Frontend (UI)
 
 - [x] **UI-01** [MVP]: Guest can search from the landing page without signing up
-- [ ] **UI-02** [MVP]: User can onboard: upload resume → review/edit profile → set preferences
-- [ ] **UI-03** [MVP]: Feed shows ranked job cards with fit label, reasons, missing skills, salary, location and eligibility, source attribution, and Save / Skip-with-reason / Open
+- [x] **UI-02** [MVP]: User can onboard: upload resume → review/edit profile → set preferences
+- [x] **UI-03** [MVP]: Feed shows ranked job cards with fit label, reasons, missing skills, salary, location and eligibility, source attribution, and Save / Skip-with-reason / Open
 - [x] **UI-04** [MVP]: Each card shows freshness ("posted Xd ago · checked Yh ago") and links to the original posting
 - [x] **UI-05** [MVP]: Search and chat show editable filter chips reflecting how the query was parsed; empty results offer "relax filter" options
 - [x] **UI-06** [MVP]: Results show "set aside" counts (how many jobs each filter removed)
 - [ ] **UI-07** [MVP]: Chat page shows streaming replies, tool status and job cards side by side (stacked on mobile)
-- [ ] **UI-08** [MVP]: User can view saved jobs
+- [x] **UI-08** [MVP]: User can view saved jobs
 - [ ] **UI-09** [MVP]: Minimal profile page lets the user edit preferences, view/delete memories and delete all their data
 - [ ] **UI-10**: Job detail page shows the full description and a match breakdown of feature contributions
 - [ ] **UI-11**: `/about` explains how ranking works; `/privacy` explains what is stored and how to delete it
@@ -135,12 +135,12 @@
 
 ### Accounts and Security (SEC)
 
-- [ ] **SEC-01** [MVP]: First visit creates a guest user with a signed httpOnly session cookie; web and API share one registrable custom domain so the cookie works in production
+- [x] **SEC-01** [MVP]: First visit creates a guest user with a signed httpOnly session cookie; web and API share one registrable custom domain so the cookie works in production
 - [ ] **SEC-02**: User can register and log in with email + password (argon2id); registering keeps the guest's data
-- [ ] **SEC-03** [MVP]: State-changing requests are CSRF-protected; security headers (CSP, HSTS, etc.) are set; CORS allows only the web origin
+- [x] **SEC-03** [MVP]: State-changing requests are CSRF-protected; security headers (CSP, HSTS, etc.) are set; CORS allows only the web origin
 - [x] **SEC-04** [MVP]: Rate limits (guest: 20 chat messages/day, 60 searches/hour; signed-in: 100/day, 300/hour) are enforced with a Postgres-backed counter and return 429 in the standard error shape
-- [ ] **SEC-05** [MVP]: User can delete all their data; a test verifies zero rows remain in every user-linked table
-- [ ] **SEC-06** [MVP]: Monthly LLM budget cap: at 80% rerank is disabled for guests; at 100% chat pauses and search runs degraded
+- [x] **SEC-05** [MVP]: User can delete all their data; a test verifies zero rows remain in every user-linked table
+- [x] **SEC-06** [MVP]: Monthly LLM budget cap: at 80% rerank is disabled for guests; at 100% chat pauses and search runs degraded
 - [x] **SEC-07** [MVP]: No PII or resume text appears in logs, error tracking or `llm_calls`; secrets live only in env vars with `.env.example` documenting each
 - [ ] **SEC-08**: CI runs `pip-audit` and `npm audit`
 
@@ -209,7 +209,7 @@ Deferred. Tracked but not in the current roadmap.
 | FND-05 | Phase 1 | Complete |
 | FND-06 | Phase 2 | Complete |
 | FND-07 | Phase 2 | Complete |
-| FND-08 | Phase 4 | Pending |
+| FND-08 | Phase 4 | Complete |
 | ING-00 | Phase 2 | Complete |
 | ING-01 | Phase 2 | Complete |
 | ING-02 | Phase 2 | Complete |
@@ -239,23 +239,23 @@ Deferred. Tracked but not in the current roadmap.
 | SRCH-06 | Phase 3 | Verified |
 | SRCH-07 | Phase 3 | Verified |
 | SRCH-08 | Phase 6 | Pending |
-| PROF-01 | Phase 4 | Pending |
-| PROF-02 | Phase 4 | Pending |
-| PROF-03 | Phase 4 | Pending |
-| PROF-04 | Phase 4 | Pending |
+| PROF-01 | Phase 4 | Complete |
+| PROF-02 | Phase 4 | Complete |
+| PROF-03 | Phase 4 | Complete |
+| PROF-04 | Phase 4 | Complete |
 | PROF-05 | Phase 6 | Pending |
-| PROF-06 | Phase 4 | Pending |
-| RANK-01 | Phase 4 | Pending |
-| RANK-02 | Phase 4 | Pending |
-| RANK-03 | Phase 4 | Pending |
-| RANK-04 | Phase 4 | Pending |
-| RANK-05 | Phase 4 | Pending |
-| RANK-06 | Phase 4 | Pending |
-| RANK-07 | Phase 4 | Pending |
-| RANK-08 | Phase 4 | Pending |
+| PROF-06 | Phase 4 | Complete |
+| RANK-01 | Phase 4 | Complete |
+| RANK-02 | Phase 4 | Complete |
+| RANK-03 | Phase 4 | Complete |
+| RANK-04 | Phase 4 | Complete |
+| RANK-05 | Phase 4 | Complete |
+| RANK-06 | Phase 4 | Complete |
+| RANK-07 | Phase 4 | Complete |
+| RANK-08 | Phase 4 | Complete |
 | RANK-09 | Phase 6 | Pending |
 | RANK-10 | Phase 6 | Pending |
-| RANK-11 | Phase 4 | Pending |
+| RANK-11 | Phase 4 | Complete |
 | AGENT-01 | Phase 5 | Pending |
 | AGENT-02 | Phase 5 | Pending |
 | AGENT-03 | Phase 5 | Pending |
@@ -274,7 +274,7 @@ Deferred. Tracked but not in the current roadmap.
 | EVAL-01 | Phase 3 | Verified |
 | EVAL-02 | Phase 3 | Verified |
 | EVAL-03 | Phase 3 | Verified |
-| EVAL-04 | Phase 4 | Pending |
+| EVAL-04 | Phase 4 | Complete |
 | EVAL-05 | Phase 6 | Pending |
 | EVAL-06 | Phase 5 | Pending |
 | EVAL-07 | Phase 6 | Pending |
@@ -282,13 +282,13 @@ Deferred. Tracked but not in the current roadmap.
 | EVAL-09 | Phase 6 | Pending |
 | EVAL-10 | Phase 6 | Pending |
 | UI-01 | Phase 3 | Verified |
-| UI-02 | Phase 4 | Pending |
-| UI-03 | Phase 4 | Pending |
+| UI-02 | Phase 4 | Complete |
+| UI-03 | Phase 4 | Complete |
 | UI-04 | Phase 3 | Verified |
 | UI-05 | Phase 3 | Verified |
 | UI-06 | Phase 3 | Accepted override (below 20 results) |
 | UI-07 | Phase 5 | Pending |
-| UI-08 | Phase 4 | Pending |
+| UI-08 | Phase 4 | Complete |
 | UI-09 | Phase 5 | Pending |
 | UI-10 | Phase 6 | Pending |
 | UI-11 | Phase 6 | Pending |
@@ -296,12 +296,12 @@ Deferred. Tracked but not in the current roadmap.
 | UI-13 | Phase 5 | Pending |
 | UI-14 | Phase 6 | Pending |
 | UI-15 | Phase 6 | Pending |
-| SEC-01 | Phase 4 | Pending |
+| SEC-01 | Phase 4 | Complete |
 | SEC-02 | Phase 6 | Pending |
-| SEC-03 | Phase 4 | Pending |
+| SEC-03 | Phase 4 | Complete |
 | SEC-04 | Phase 3 | Verified |
-| SEC-05 | Phase 4 | Pending |
-| SEC-06 | Phase 4 | Pending |
+| SEC-05 | Phase 4 | Complete |
+| SEC-06 | Phase 4 | Complete |
 | SEC-07 | Phase 1 | Complete |
 | SEC-08 | Phase 6 | Pending |
 | OPS-01 | Phase 1 | Complete |

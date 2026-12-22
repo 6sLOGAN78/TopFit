@@ -33,3 +33,21 @@ Production checklist for a disposable guest only
 - Use a narrow viewport and keyboard navigation to save a synthetic profile and open the feed.
 - Save one result, skip another with a reason and check Saved.
 - Confirm deletion and check that the former session is invalid.
+
+## Production check (2026-12-22)
+
+This check ran against https://topfit.duckdns.org after main CI run 51034481189 passed every job, including deploy, for commit a649bf7. It used the app's built-in Chromium pane at a 375×812 mobile viewport with a mobile user agent. It was not a physical phone. It used one disposable guest with synthetic profile data, which was deleted at the end. Evidence is redacted: no cookie or token values are recorded.
+
+| Check | Result |
+|---|---|
+| Security headers | CSP with a per-request nonce and `strict-dynamic`, HSTS `max-age=31536000`, and `strict-origin-when-cross-origin` referrer policy. There were no CSP or console errors during normal use. |
+| Session cookie | The cookie is not readable from JavaScript (HttpOnly). The guest, profile and feed survived a full reload. |
+| Origin and CSRF | Same-origin `POST /api/interactions` returned 403 with no token and 403 with a forged token. `POST /api/auth/guest` returned 403 from `https://evil.example` and with no Origin header, even with `X-Guest-Bootstrap: 1`. |
+| Onboarding | "Continue without a resume" led to manual profile entry, with fields filled by keyboard (Tab between fields). The preferences step and "Save and view jobs" opened a ranked feed of Bengaluru backend roles with fit labels, reasons, missing skills, source and freshness. Before a profile existed, `GET /api/recommendations` returned 409 `profile_required`, and the UI showed "Create your profile" as designed. |
+| Save | "Job saved." appeared, the job left the feed and stayed out after reload, and it appeared on the Saved page. |
+| Skip | The reason sheet worked by keyboard alone: arrow keys chose "Wrong stack", Tab moved to "Skip job" and Enter confirmed. "Job skipped." appeared, focus moved to the next card, and the job stayed out after reload. |
+| Deletion | Settings → "Delete all my data" requires typing DELETE. `DELETE /api/auth/account` returned 204 and the app went back to home. The former session then got 401 on `/api/profile` and `/api/saved`. |
+
+Mouse clicks still opened the onboarding entry point, the settings sheet and the first Save. Text entry and the skip dialog used the keyboard.
+
+Still open (not blocking this phase): live cold-path reranking misses the 3 s target, so it stays off by default. Feed cards list long "Missing skills" runs (40+ tags on some jobs), which is noisy on mobile.

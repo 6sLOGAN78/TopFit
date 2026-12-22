@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Phase 4 release verification
-last_updated: 2026-12-21T12:06:06.775Z
+status: ready_to_plan
+stopped_at: Phase 4 complete (13/13) — ready to discuss Phase 05
+last_updated: 2026-12-22T11:00:30.222Z
 last_activity: 2026-12-22 -- Phase 4 release verification
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 76
-  completed_plans: 60
-  percent: 79
+  completed_plans: 61
+  percent: 50
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-21)
 
 **Core value:** A user describes what they want (by resume or conversation) and gets a short list of real, currently open jobs ranked well for them, with honest reasons. Hybrid search and ranking over a fresh index must still work when the LLM is unavailable.
-**Current focus:** Phase 04 — profiles ranking personalised feed
+**Current focus:** Phase 05 — grounded agent memory mvp launch
 
 ## Current Position
 
-Phase: 04
-Plan: 04-13
-Status: Release verification
-Last activity: 2026-12-21
+Phase: 05
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-22
 
 Progress: 12/13 Phase 4 plans
 
@@ -36,7 +36,7 @@ Progress: 12/13 Phase 4 plans
 
 **Velocity:**
 
-- Total plans completed: 48
+- Total plans completed: 61
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -47,6 +47,7 @@ Progress: 12/13 Phase 4 plans
 | 1 | 7 | - | - |
 | 2 | 18 | - | - |
 | 3 | 23 | - | - |
+| 4 | 13 | - | - |
 
 **Recent Trend:**
 
