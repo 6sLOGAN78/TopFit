@@ -381,8 +381,8 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 3** *(after Wave 2)*
 
-- [ ] [05-13](phases/05-grounded-agent-memory-mvp-launch/05-13-PLAN.md) — Reversible memory effects over all preference fields and memory API
-- [ ] [05-15](phases/05-grounded-agent-memory-mvp-launch/05-15-PLAN.md) — Scrubbed web Sentry via same-origin tunnel
+- [x] [05-13](phases/05-grounded-agent-memory-mvp-launch/05-13-PLAN.md) — Reversible memory effects over all preference fields and memory API
+- [x] [05-15](phases/05-grounded-agent-memory-mvp-launch/05-15-PLAN.md) — Scrubbed web Sentry via same-origin tunnel
 
 **Wave 4** *(after Wave 3)*
 
