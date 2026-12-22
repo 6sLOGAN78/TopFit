@@ -1,9 +1,12 @@
 """Public profile contracts. PUT replaces only explicitly supplied fields."""
 
+import hashlib
+import json
 from typing import Literal
 
 from pydantic import Field
 
+from ranker.ingest.skills import default_matcher
 from ranker.llm.schemas import (
     CandidateProfile,
     Education,
@@ -62,3 +65,23 @@ class ProfileView(ProfileFields):
     profile_hash: str | None = None
     has_resume: bool = False
     skills_unmapped: list[str] = Field(default_factory=list[str])
+
+
+def canonical_skills(skills: list[str], unmapped: list[str]) -> list[str]:
+    matcher = default_matcher()
+    normalized: list[str] = []
+    for raw in skills:
+        matches = matcher.extract_query(raw)
+        if not matches and raw not in unmapped:
+            unmapped.append(raw)
+        normalized.extend(matches)
+    return list(dict.fromkeys(normalized))
+
+
+def profile_hash(view: ProfileView, model: str) -> str:
+    canonical = json.dumps(
+        [model, view.model_dump(exclude={"has_resume", "profile_hash"})],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()

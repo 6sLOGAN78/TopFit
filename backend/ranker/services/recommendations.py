@@ -24,6 +24,7 @@ from ranker.search.models import SearchFilters
 from ranker.search.rank import ProfileCandidate, Ranked, RankUser, apply_company_cap, rank
 from ranker.services.company_tags import company_tags
 from ranker.services.interactions import load_feedback
+from ranker.services.memory import effective_preferences
 from ranker.services.preferences import FeedbackState
 from ranker.services.profile_models import Preferences
 from ranker.services.rerank import rerank
@@ -77,10 +78,12 @@ async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
             .first()
         )
         state = await load_feedback(conn, owner)
+        stored = Preferences.model_validate(row["preferences"]) if row else Preferences()
+        prefs = await effective_preferences(conn, owner, stored)
     return Context(
         owner,
         CandidateProfile.model_validate(row["profile"]) if row and row["profile"] else None,
-        Preferences.model_validate(row["preferences"]) if row else Preferences(),
+        prefs,
         json.loads(row["vec"]) if row and row["vec"] and row["embedding_model"] == model else [],
         row["profile_hash"] if row else None,
         state,

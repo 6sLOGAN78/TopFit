@@ -223,6 +223,45 @@ export const zConversationDetail = z.object({
 });
 
 /**
+ * MemoryEffectView
+ */
+export const zMemoryEffectView = z.object({
+    field: z.enum([
+        'target_roles',
+        'cities',
+        'remote_types',
+        'employment_types',
+        'min_salary_inr_annual',
+        'seniority',
+        'include_industries',
+        'exclude_industries',
+        'avoid_company_stages',
+        'must_have_skills',
+        'disliked_companies'
+    ]),
+    value: z.union([
+        z.string(),
+        z.int()
+    ])
+});
+
+/**
+ * MemoryView
+ */
+export const zMemoryView = z.object({
+    content: z.string(),
+    created_at: z.iso.datetime({ offset: true }),
+    effects: z.array(zMemoryEffectView),
+    id: z.int(),
+    kind: z.enum([
+        'preference',
+        'dislike',
+        'fact',
+        'goal'
+    ])
+});
+
+/**
  * MetaResponse
  */
 export const zMetaResponse = z.object({
@@ -644,6 +683,22 @@ export const zSearchJobsApiJobsSearchGetQuery = z.object({
  * Successful Response
  */
 export const zSearchJobsApiJobsSearchGetResponse = zSearchResponse;
+
+/**
+ * Response List Memories Api Memory Get
+ *
+ * Successful Response
+ */
+export const zListMemoriesApiMemoryGetResponse = z.array(zMemoryView);
+
+export const zDeleteMemoryApiMemoryMemoryIdDeletePath = z.object({
+    memory_id: z.int().gt(0).lte(9223372036854776000)
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteMemoryApiMemoryMemoryIdDeleteResponse = z.void();
 
 /**
  * Successful Response

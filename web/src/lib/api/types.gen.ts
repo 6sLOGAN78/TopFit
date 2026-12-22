@@ -430,6 +430,46 @@ export type JobResult = {
 };
 
 /**
+ * MemoryEffectView
+ */
+export type MemoryEffectView = {
+    /**
+     * Field
+     */
+    field: 'target_roles' | 'cities' | 'remote_types' | 'employment_types' | 'min_salary_inr_annual' | 'seniority' | 'include_industries' | 'exclude_industries' | 'avoid_company_stages' | 'must_have_skills' | 'disliked_companies';
+    /**
+     * Value
+     */
+    value: string | number;
+};
+
+/**
+ * MemoryView
+ */
+export type MemoryView = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Effects
+     */
+    effects: Array<MemoryEffectView>;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Kind
+     */
+    kind: 'preference' | 'dislike' | 'fact' | 'goal';
+};
+
+/**
  * MetaResponse
  */
 export type MetaResponse = {
@@ -1277,6 +1317,75 @@ export type SearchJobsApiJobsSearchGetResponses = {
 };
 
 export type SearchJobsApiJobsSearchGetResponse = SearchJobsApiJobsSearchGetResponses[keyof SearchJobsApiJobsSearchGetResponses];
+
+export type ListMemoriesApiMemoryGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/memory';
+};
+
+export type ListMemoriesApiMemoryGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+};
+
+export type ListMemoriesApiMemoryGetError = ListMemoriesApiMemoryGetErrors[keyof ListMemoriesApiMemoryGetErrors];
+
+export type ListMemoriesApiMemoryGetResponses = {
+    /**
+     * Response List Memories Api Memory Get
+     *
+     * Successful Response
+     */
+    200: Array<MemoryView>;
+};
+
+export type ListMemoriesApiMemoryGetResponse = ListMemoriesApiMemoryGetResponses[keyof ListMemoriesApiMemoryGetResponses];
+
+export type DeleteMemoryApiMemoryMemoryIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Memory Id
+         */
+        memory_id: number;
+    };
+    query?: never;
+    url: '/api/memory/{memory_id}';
+};
+
+export type DeleteMemoryApiMemoryMemoryIdDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type DeleteMemoryApiMemoryMemoryIdDeleteError = DeleteMemoryApiMemoryMemoryIdDeleteErrors[keyof DeleteMemoryApiMemoryMemoryIdDeleteErrors];
+
+export type DeleteMemoryApiMemoryMemoryIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteMemoryApiMemoryMemoryIdDeleteResponse = DeleteMemoryApiMemoryMemoryIdDeleteResponses[keyof DeleteMemoryApiMemoryMemoryIdDeleteResponses];
 
 export type MetaApiMetaGetData = {
     body?: never;
