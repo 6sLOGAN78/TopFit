@@ -55,7 +55,9 @@ class Projection:
     estimated: Mask
     posted: Scores
 
-    def eligible(self, f: SearchFilters, since: datetime | None) -> Mask:
+    def eligible(
+        self, f: SearchFilters, since: datetime | None, min_salary_inr: int | None = None
+    ) -> Mask:
         def union(field: str, values: list[str]) -> Mask:
             mask = np.zeros(len(self.ids), dtype=np.bool_)
             for value in values:
@@ -74,8 +76,12 @@ class Projection:
             keep &= union("level", [*f.seniority, "unknown"])
         if f.employment_types:
             keep &= union("job", [*f.employment_types, "unknown"])
-        if f.min_salary_lpa is not None:
-            keep &= self.salary >= f.min_salary_lpa * 100000
+        # An exact annual floor (profile preference) wins over whole-lakh chips, matching SQL.
+        floor = min_salary_inr
+        if floor is None and f.min_salary_lpa is not None:
+            floor = f.min_salary_lpa * 100000
+        if floor is not None:
+            keep &= self.salary >= floor
             if f.exclude_estimates:
                 keep &= ~self.estimated
         if since:
@@ -92,9 +98,12 @@ class Projection:
         ret: Retrieval,
         *,
         unfiltered: bool = False,
+        min_salary_inr: int | None = None,
     ) -> dict[str, list[int]]:
         keep = (
-            np.ones(len(self.ids), dtype=np.bool_) if unfiltered else self.eligible(filters, since)
+            np.ones(len(self.ids), dtype=np.bool_)
+            if unfiltered
+            else self.eligible(filters, since, min_salary_inr)
         )
         lex_k = ret.set_aside_universe_k if unfiltered else ret.lexical_k
         vec_k = ret.set_aside_universe_k if unfiltered else ret.vector_k

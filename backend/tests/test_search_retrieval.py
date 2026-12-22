@@ -136,3 +136,30 @@ async def test_workers_recheck_generation(engine: AsyncEngine, monkeypatch: pyte
         assert jid in await _compare(peer, "zircon")
     finally:
         await peer.dispose()
+
+
+def test_exact_salary_floor_prunes_like_sql():
+    """Profile salary floors are exact INR; the in-memory prune must not round them to lakhs."""
+    import uuid
+
+    import numpy as np
+
+    from ranker.search.retrieval import Projection
+
+    n = 3
+    proj = Projection(
+        revision=uuid.uuid4(),
+        ids=np.array([1, 2, 3], dtype=np.int64),
+        vectors=np.zeros((n, 384), dtype=np.float32),
+        norms=np.ones(n),
+        postings=None,  # pyright: ignore[reportArgumentType]
+        groups={},
+        geo=np.ones(n, dtype=np.bool_),
+        remote=np.zeros(n, dtype=np.bool_),
+        salary=np.array([1_000_000.0, 1_040_000.0, 1_060_000.0]),
+        estimated=np.zeros(n, dtype=np.bool_),
+        posted=np.zeros(n),
+    )
+    f = SearchFilters(min_salary_lpa=10)
+    assert proj.eligible(f, None).tolist() == [True, True, True]
+    assert proj.eligible(f, None, min_salary_inr=1_050_000).tolist() == [False, False, True]

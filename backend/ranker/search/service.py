@@ -454,6 +454,7 @@ async def search(
                     qvec if legs != "lex" else None,
                     ret,
                     unfiltered=unfiltered,
+                    min_salary_inr=salary,
                 )
             except Exception as exc:
                 log.warning("projection_prune_failed", error_type=type(exc).__name__)
