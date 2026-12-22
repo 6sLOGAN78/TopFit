@@ -105,6 +105,12 @@ class OpenRouterProvider:
     def available(self) -> bool:
         return self._api_key is not None and self._api_key.get_secret_value() != ""
 
+    def supports_agent_stream(self, model: str) -> bool:
+        return False
+
+    def stream_round(self, **_kwargs: Any) -> Any:
+        raise LLMUnavailable("agent tool streaming is not supported by this provider")
+
     async def _post(self, payload: dict[str, Any]) -> httpx.Response:
         if self._api_key is None:
             raise LLMUnavailable("OPENROUTER_API_KEY not set")

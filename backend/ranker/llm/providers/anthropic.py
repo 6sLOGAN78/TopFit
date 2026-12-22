@@ -7,12 +7,22 @@ The SDK uses ``httpx2``, so the timeout object is ``anthropic.Timeout``, not ``h
 No sampling parameters are ever sent.
 """
 
+from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import Any
 
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from ranker.llm.errors import LLMOutputInvalid, LLMUnavailable
-from ranker.llm.providers import MessageParam, ParsedResult
+from ranker.llm.providers import (
+    BlockDelta,
+    BlockStart,
+    BlockStop,
+    MessageEnd,
+    MessageParam,
+    ParsedResult,
+    StreamEvent,
+    UsageEvent,
+)
 
 
 class AnthropicProvider:
@@ -83,3 +93,84 @@ class AnthropicProvider:
             model=str(resp.model),
             stop_reason=resp.stop_reason,
         )
+
+    def supports_agent_stream(self, model: str) -> bool:
+        return model.startswith("claude-")
+
+    async def stream_round(
+        self,
+        *,
+        model: str,
+        system: Sequence[Mapping[str, Any]],
+        tools: Sequence[Mapping[str, Any]],
+        messages: list[MessageParam],
+        max_tokens: int,
+    ) -> AsyncIterator[StreamEvent]:
+        """One streamed model round, normalised to provider-neutral events.
+
+        Request shape: stream, between_tools thinking, medium effort, strict tools, and system
+        blocks whose last static block carries cache_control. No sampling parameters.
+        """
+        if not self.available():
+            raise LLMUnavailable("ANTHROPIC_API_KEY not set")
+        import anthropic
+
+        client = self._get_client()
+        usage = [0, 0, 0, 0]  # input, output, cache read, cache write
+
+        def snapshot() -> UsageEvent:
+            return UsageEvent(usage[0], usage[1], usage[2], usage[3])
+
+        try:
+            stream = await client.messages.create(
+                model=model,
+                max_tokens=max_tokens,
+                system=list(system),
+                tools=list(tools),
+                messages=messages,
+                stream=True,
+                thinking={"type": "between_tools"},
+                output_config={"effort": "medium"},
+            )
+            async for ev in stream:
+                kind = ev.type
+                if kind == "message_start":
+                    u = ev.message.usage
+                    usage[0] = int(u.input_tokens or 0)
+                    usage[1] = int(u.output_tokens or 0)
+                    usage[2] = int(u.cache_read_input_tokens or 0)
+                    usage[3] = int(u.cache_creation_input_tokens or 0)
+                    yield snapshot()
+                elif kind == "content_block_start":
+                    yield BlockStart(ev.index, ev.content_block.model_dump())
+                elif kind == "content_block_delta":
+                    d = ev.delta
+                    if d.type == "text_delta":
+                        yield BlockDelta(ev.index, "text", d.text)
+                    elif d.type == "input_json_delta":
+                        yield BlockDelta(ev.index, "input_json", d.partial_json)
+                    elif d.type == "thinking_delta":
+                        yield BlockDelta(ev.index, "thinking", d.thinking)
+                    elif d.type == "signature_delta":
+                        yield BlockDelta(ev.index, "signature", d.signature)
+                    else:
+                        yield BlockDelta(ev.index, "other", "")
+                elif kind == "content_block_stop":
+                    yield BlockStop(ev.index)
+                elif kind == "message_delta":
+                    u = ev.usage
+                    usage[1] = int(u.output_tokens or usage[1])
+                    for slot, name in (
+                        (0, "input_tokens"),
+                        (2, "cache_read_input_tokens"),
+                        (3, "cache_creation_input_tokens"),
+                    ):
+                        val = getattr(u, name, None)
+                        if val:
+                            usage[slot] = int(val)
+                    yield snapshot()
+                    yield MessageEnd(ev.delta.stop_reason)
+        except anthropic.BadRequestError as exc:
+            raise LLMOutputInvalid("bad request") from exc
+        except (anthropic.APIConnectionError, anthropic.APIStatusError) as exc:
+            raise LLMUnavailable(type(exc).__name__) from exc
