@@ -1,7 +1,7 @@
 import asyncio
 import json
 from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
@@ -36,12 +36,19 @@ def respond(messages: list[MessageParam]) -> ScoreBatch:
     return ScoreBatch(scores=[JobScore(job_id=j["job_id"], relevance=2) for j in payload["jobs"]])
 
 
+async def guest(engine: AsyncEngine) -> UUID:
+    async with engine.begin() as conn:
+        return (
+            await conn.execute(text("INSERT INTO users DEFAULT VALUES RETURNING id"))
+        ).scalar_one()
+
+
 class Scenario:
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(self, engine: AsyncEngine, owner: UUID) -> None:
         self.provider = FakeProvider({"ScoreBatch": respond})
         self.gateway = LLMGateway(engine, get_settings(), self.provider)
         self.cache = Cache()
-        self.owner = uuid4()
+        self.owner = owner
         self.jobs: dict[int, dict[str, object]] = {i: {"title": "Python"} for i in range(1, 22)}
         self.filters: dict[str, object] = {"cities": ["Delhi", "Pune"]}
         self.config = RerankConfig(enabled=True)
@@ -61,7 +68,7 @@ class Scenario:
 
 
 async def test_cold_warm_and_isolation(engine: AsyncEngine) -> None:
-    s = Scenario(engine)
+    s = Scenario(engine, await guest(engine))
     cold = await s.run()
     assert cold.scores == dict.fromkeys(range(1, 21), 2)
     s.filters["cities"] = ["Pune", "Delhi"]
@@ -71,7 +78,7 @@ async def test_cold_warm_and_isolation(engine: AsyncEngine) -> None:
     assert await s.run() == cold
     assert len(s.provider.calls) == 2
     assert len(json.loads(s.provider.calls[-1]["messages"][0]["content"])["jobs"]) == 1
-    s.owner = uuid4()
+    s.owner = await guest(engine)
     assert await s.run() == cold
     assert len(s.provider.calls) == 3
     assert "Python" not in str(s.cache.entries)
@@ -87,7 +94,7 @@ async def test_budget(engine: AsyncEngine, amount: str, denied: bool) -> None:
             ),
             {"amount": Decimal(amount)},
         )
-    s = Scenario(engine)
+    s = Scenario(engine, await guest(engine))
     result = await s.run()
     assert result.degraded is denied
     assert len(s.provider.calls) == int(not denied)
@@ -132,7 +139,7 @@ async def test_concurrent_pending(engine: AsyncEngine) -> None:
                 model=model, schema=schema, system=system, messages=messages, max_tokens=max_tokens
             )
 
-    s = Scenario(engine)
+    s = Scenario(engine, await guest(engine))
     provider = WaitingProvider({"ScoreBatch": respond})
     s.gateway = LLMGateway(engine, get_settings(), provider)
     first = asyncio.create_task(s.run())
@@ -146,7 +153,7 @@ async def test_concurrent_pending(engine: AsyncEngine) -> None:
 
 
 async def test_failures(engine: AsyncEngine) -> None:
-    s = Scenario(engine)
+    s = Scenario(engine, await guest(engine))
     s.config = RerankConfig()
     assert not (await s.run()).scores
     assert not s.provider.calls
@@ -167,7 +174,7 @@ async def test_deadline(engine: AsyncEngine) -> None:
             await asyncio.sleep(1)
             return {}
 
-    s = Scenario(engine)
+    s = Scenario(engine, await guest(engine))
     s.cache = Slow()
     s.config = RerankConfig(enabled=True, timeout_s=0.01)
     assert (await s.run()).reason == "timeout"
