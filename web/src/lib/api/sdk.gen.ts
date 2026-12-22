@@ -2,8 +2,8 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostErrors, BootstrapGuestApiAuthGuestPostResponses, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostErrors, CreateInteractionApiInteractionsPostResponses, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteErrors, DeleteAccountApiAuthAccountDeleteResponses, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteErrors, DeleteResumeApiProfileResumeDeleteResponses, GetMeApiAuthMeGetData, GetMeApiAuthMeGetErrors, GetMeApiAuthMeGetResponses, GetProfileApiProfileGetData, GetProfileApiProfileGetErrors, GetProfileApiProfileGetResponses, HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetErrors, RecommendationsApiRecommendationsGetResponses, SavedJobsApiSavedGetData, SavedJobsApiSavedGetErrors, SavedJobsApiSavedGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutErrors, UpdateProfileApiProfilePutResponses, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostErrors, UploadResumeApiProfileResumePostResponses } from './types.gen';
-import { zBootstrapGuestApiAuthGuestPostResponse, zCreateInteractionApiInteractionsPostResponse, zDeleteAccountApiAuthAccountDeleteResponse, zDeleteResumeApiProfileResumeDeleteResponse, zGetMeApiAuthMeGetResponse, zGetProfileApiProfileGetResponse, zHealthzApiHealthzGetResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zRecommendationsApiRecommendationsGetResponse, zSavedJobsApiSavedGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse, zUpdateProfileApiProfilePutResponse, zUploadResumeApiProfileResumePostResponse } from './zod.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostErrors, BootstrapGuestApiAuthGuestPostResponses, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostErrors, CreateInteractionApiInteractionsPostResponses, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteErrors, DeleteAccountApiAuthAccountDeleteResponses, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteErrors, DeleteConversationApiConversationsConversationIdDeleteResponses, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteErrors, DeleteResumeApiProfileResumeDeleteResponses, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetErrors, GetConversationApiConversationsConversationIdGetResponses, GetMeApiAuthMeGetData, GetMeApiAuthMeGetErrors, GetMeApiAuthMeGetResponses, GetProfileApiProfileGetData, GetProfileApiProfileGetErrors, GetProfileApiProfileGetResponses, HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetErrors, ListConversationsApiConversationsGetResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetErrors, RecommendationsApiRecommendationsGetResponses, SavedJobsApiSavedGetData, SavedJobsApiSavedGetErrors, SavedJobsApiSavedGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutErrors, UpdateProfileApiProfilePutResponses, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostErrors, UploadResumeApiProfileResumePostResponses } from './types.gen';
+import { zBootstrapGuestApiAuthGuestPostResponse, zCreateInteractionApiInteractionsPostResponse, zDeleteAccountApiAuthAccountDeleteResponse, zDeleteConversationApiConversationsConversationIdDeleteResponse, zDeleteResumeApiProfileResumeDeleteResponse, zGetConversationApiConversationsConversationIdGetResponse, zGetMeApiAuthMeGetResponse, zGetProfileApiProfileGetResponse, zHealthzApiHealthzGetResponse, zListConversationsApiConversationsGetResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zRecommendationsApiRecommendationsGetResponse, zSavedJobsApiSavedGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse, zUpdateProfileApiProfilePutResponse, zUploadResumeApiProfileResumePostResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -58,6 +58,33 @@ export const bootstrapGuestApiAuthGuestPost = <ThrowOnError extends boolean = fa
 export const getMeApiAuthMeGet = <ThrowOnError extends boolean = false>(options?: Options<GetMeApiAuthMeGetData, ThrowOnError>): RequestResult<GetMeApiAuthMeGetResponses, GetMeApiAuthMeGetErrors, ThrowOnError> => (options?.client ?? client).get<GetMeApiAuthMeGetResponses, GetMeApiAuthMeGetErrors, ThrowOnError>({
     responseValidator: async (data) => await zGetMeApiAuthMeGetResponse.parseAsync(data),
     url: '/api/auth/me',
+    ...options
+});
+
+/**
+ * List Conversations
+ */
+export const listConversationsApiConversationsGet = <ThrowOnError extends boolean = false>(options?: Options<ListConversationsApiConversationsGetData, ThrowOnError>): RequestResult<ListConversationsApiConversationsGetResponses, ListConversationsApiConversationsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListConversationsApiConversationsGetResponses, ListConversationsApiConversationsGetErrors, ThrowOnError>({
+    responseValidator: async (data) => await zListConversationsApiConversationsGetResponse.parseAsync(data),
+    url: '/api/conversations',
+    ...options
+});
+
+/**
+ * Delete Conversation
+ */
+export const deleteConversationApiConversationsConversationIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteConversationApiConversationsConversationIdDeleteData, ThrowOnError>): RequestResult<DeleteConversationApiConversationsConversationIdDeleteResponses, DeleteConversationApiConversationsConversationIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteConversationApiConversationsConversationIdDeleteResponses, DeleteConversationApiConversationsConversationIdDeleteErrors, ThrowOnError>({
+    responseValidator: async (data) => await zDeleteConversationApiConversationsConversationIdDeleteResponse.parseAsync(data),
+    url: '/api/conversations/{conversation_id}',
+    ...options
+});
+
+/**
+ * Get Conversation
+ */
+export const getConversationApiConversationsConversationIdGet = <ThrowOnError extends boolean = false>(options: Options<GetConversationApiConversationsConversationIdGetData, ThrowOnError>): RequestResult<GetConversationApiConversationsConversationIdGetResponses, GetConversationApiConversationsConversationIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetConversationApiConversationsConversationIdGetResponses, GetConversationApiConversationsConversationIdGetErrors, ThrowOnError>({
+    responseValidator: async (data) => await zGetConversationApiConversationsConversationIdGetResponse.parseAsync(data),
+    url: '/api/conversations/{conversation_id}',
     ...options
 });
 

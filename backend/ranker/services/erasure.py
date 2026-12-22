@@ -20,6 +20,11 @@ OWNED_TABLES = frozenset(
         "tasks",
         "search_logs",
         "llm_calls",
+        "conversations",
+        "messages",
+        "user_memories",
+        "memory_effects",
+        "memory_source_guards",
     }
 )
 

@@ -51,6 +51,36 @@ export type CandidateProfile = {
 };
 
 /**
+ * ChatMessageView
+ */
+export type ChatMessageView = {
+    /**
+     * Cited Job Ids
+     */
+    cited_job_ids: Array<number>;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant';
+    /**
+     * Status
+     */
+    status: 'complete' | 'interrupted' | 'failed';
+};
+
+/**
  * Chip
  */
 export type Chip = {
@@ -70,6 +100,58 @@ export type Chip = {
      * Value
      */
     value: string;
+};
+
+/**
+ * ConversationDetail
+ */
+export type ConversationDetail = {
+    /**
+     * Closed Job Ids
+     */
+    closed_job_ids: Array<number>;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jobs
+     */
+    jobs: Array<JobResult>;
+    /**
+     * Messages
+     */
+    messages: Array<ChatMessageView>;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * ConversationSummary
+ */
+export type ConversationSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
 };
 
 /**
@@ -941,6 +1023,125 @@ export type GetMeApiAuthMeGetResponses = {
 };
 
 export type GetMeApiAuthMeGetResponse = GetMeApiAuthMeGetResponses[keyof GetMeApiAuthMeGetResponses];
+
+export type ListConversationsApiConversationsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/conversations';
+};
+
+export type ListConversationsApiConversationsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+};
+
+export type ListConversationsApiConversationsGetError = ListConversationsApiConversationsGetErrors[keyof ListConversationsApiConversationsGetErrors];
+
+export type ListConversationsApiConversationsGetResponses = {
+    /**
+     * Response List Conversations Api Conversations Get
+     *
+     * Successful Response
+     */
+    200: Array<ConversationSummary>;
+};
+
+export type ListConversationsApiConversationsGetResponse = ListConversationsApiConversationsGetResponses[keyof ListConversationsApiConversationsGetResponses];
+
+export type DeleteConversationApiConversationsConversationIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/conversations/{conversation_id}';
+};
+
+export type DeleteConversationApiConversationsConversationIdDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type DeleteConversationApiConversationsConversationIdDeleteError = DeleteConversationApiConversationsConversationIdDeleteErrors[keyof DeleteConversationApiConversationsConversationIdDeleteErrors];
+
+export type DeleteConversationApiConversationsConversationIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteConversationApiConversationsConversationIdDeleteResponse = DeleteConversationApiConversationsConversationIdDeleteResponses[keyof DeleteConversationApiConversationsConversationIdDeleteResponses];
+
+export type GetConversationApiConversationsConversationIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/conversations/{conversation_id}';
+};
+
+export type GetConversationApiConversationsConversationIdGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type GetConversationApiConversationsConversationIdGetError = GetConversationApiConversationsConversationIdGetErrors[keyof GetConversationApiConversationsConversationIdGetErrors];
+
+export type GetConversationApiConversationsConversationIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationDetail;
+};
+
+export type GetConversationApiConversationsConversationIdGetResponse = GetConversationApiConversationsConversationIdGetResponses[keyof GetConversationApiConversationsConversationIdGetResponses];
 
 export type HealthzApiHealthzGetData = {
     body?: never;
