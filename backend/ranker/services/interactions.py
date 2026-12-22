@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from ranker.services import memory
 from ranker.services.preferences import FeedbackState, SkipReason, merge_preferences
 from ranker.services.profile_models import Preferences
 
@@ -54,6 +55,7 @@ async def load_feedback(conn: AsyncConnection, owner: UUID) -> FeedbackState:
             saved.add(row.job_id)
         elif row.action == "skip":
             skipped[row.job_id] = (row.reason, row.observed)
+    explicit = await memory.effective_preferences(conn, owner, explicit)
     return merge_preferences(explicit, skills, saved, skipped)
 
 

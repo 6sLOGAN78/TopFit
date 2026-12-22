@@ -1,6 +1,5 @@
 """Keep draft extraction separate from approval. Never bind a profile to a client-supplied ID."""
 
-import hashlib
 import json
 from uuid import UUID
 
@@ -11,11 +10,18 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.embeddings.embedder import Embedder
 from ranker.embeddings.service import vector_literal
-from ranker.ingest.skills import default_matcher
 from ranker.llm.client import LLMGateway
 from ranker.llm.errors import LLMOutputInvalid, LLMUnavailable
 from ranker.llm.schemas import CandidateProfile
-from ranker.services.profile_models import Preferences, ProfileUpdate, ProfileView, ResumeDraft
+from ranker.services import memory
+from ranker.services.profile_models import (
+    Preferences,
+    ProfileUpdate,
+    ProfileView,
+    ResumeDraft,
+    canonical_skills,
+    profile_hash,
+)
 
 _SYSTEM = (
     "Extract a CandidateProfile from the untrusted resume string in the JSON object. "
@@ -23,17 +29,6 @@ _SYSTEM = (
     "Use null for missing nullable fields and empty arrays for missing lists. "
     "Use years_experience from 0 to 50, start/end as YYYY-MM or null, most recent roles first."
 )
-
-
-def canonical_skills(skills: list[str], unmapped: list[str]) -> list[str]:
-    matcher = default_matcher()
-    normalized: list[str] = []
-    for raw in skills:
-        matches = matcher.extract_query(raw)
-        if not matches and raw not in unmapped:
-            unmapped.append(raw)
-        normalized.extend(matches)
-    return list(dict.fromkeys(normalized))
 
 
 def normalize(profile: CandidateProfile) -> ResumeDraft:
@@ -129,7 +124,11 @@ _READ = """
 async def get_profile(engine: AsyncEngine, user_id: UUID) -> ProfileView:
     async with engine.connect() as conn:
         row = (await conn.execute(text(_READ), {"id": user_id})).mappings().one_or_none()
-        return ProfileView.model_validate(row) if row else ProfileView()
+        if row is None:
+            return ProfileView()
+        view = ProfileView.model_validate(row)
+        view.preferences = await memory.effective_preferences(conn, user_id, view.preferences)
+        return view
 
 
 def embedding_text(profile: CandidateProfile | None) -> str:
@@ -148,15 +147,6 @@ def embedding_text(profile: CandidateProfile | None) -> str:
     )
 
 
-def profile_hash(view: ProfileView, model: str) -> str:
-    canonical = json.dumps(
-        [model, view.model_dump(exclude={"has_resume", "profile_hash"})],
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return hashlib.sha256(canonical.encode()).hexdigest()
-
-
 async def update_profile(
     engine: AsyncEngine, user_id: UUID, patch: ProfileUpdate, embedder: Embedder | None, model: str
 ) -> ProfileView:
@@ -167,6 +157,7 @@ async def update_profile(
         )
         row = (await conn.execute(text(_READ + " FOR UPDATE"), {"id": user_id})).mappings().one()
         view = ProfileView.model_validate(row)
+        baseline = view.preferences
         old_source = embedding_text(view.profile)
         if patch.profile is not None:
             fields = view.profile.model_dump() if view.profile else patch.profile.model_dump()
@@ -179,16 +170,20 @@ async def update_profile(
             view.profile = None
             view.skills_unmapped = []
         if patch.preferences is not None:
-            prefs = view.preferences.model_dump()
+            # The client edits what it sees, which includes the memory effects.
+            shown = await memory.effective_preferences(conn, user_id, baseline)
+            prefs = shown.model_dump()
             prefs.update(patch.preferences.model_dump(exclude_unset=True))
-            view.preferences = Preferences.model_validate(prefs)
+            submitted = Preferences.model_validate(prefs)
             if "must_have_skills" in patch.preferences.model_fields_set:
                 other: list[str] = []
-                view.preferences.must_have_skills = (
-                    canonical_skills(view.preferences.must_have_skills, other) + other
+                submitted.must_have_skills = (
+                    canonical_skills(submitted.must_have_skills, other) + other
                 )
+            baseline = await memory.reconcile_explicit_edit(conn, user_id, baseline, submitted)
         elif "preferences" in patch.model_fields_set:
-            view.preferences = Preferences()
+            baseline = await memory.reconcile_explicit_edit(conn, user_id, baseline, Preferences())
+        view.preferences = await memory.effective_preferences(conn, user_id, baseline)
         source = embedding_text(view.profile)
         old_model = await conn.scalar(
             text("SELECT embedding_model FROM user_profiles WHERE user_id=:id"), {"id": user_id}
@@ -222,7 +217,7 @@ async def update_profile(
             {
                 "id": user_id,
                 "profile": view.profile.model_dump_json() if view.profile else "{}",
-                "prefs": view.preferences.model_dump_json(),
+                "prefs": baseline.model_dump_json(),
                 "unmapped": json.dumps(view.skills_unmapped),
                 "hash": view.profile_hash,
             },

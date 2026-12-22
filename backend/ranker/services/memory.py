@@ -1,0 +1,352 @@
+"""Typed, reversible memory effects over the approved preferences.
+
+``user_profiles.preferences`` stays the user's explicit baseline. Memory effects are layered
+on at read time, so deleting a memory restores the baseline without having to undo anything.
+Every writer locks the owner's profile row and refreshes ``profile_hash`` in the same
+transaction, because feed cursors and the rerank cache are keyed on it.
+
+Every query filters by ``user_id`` so a foreign memory looks exactly like a missing one.
+"""
+
+import hashlib
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Literal, cast, get_args
+from uuid import UUID
+
+import structlog
+from pydantic import BaseModel, ConfigDict, ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from ranker.llm.schemas import StructuredPref
+from ranker.services.profile_models import (
+    Preferences,
+    ProfileView,
+    canonical_skills,
+    profile_hash,
+)
+from ranker.settings import get_settings
+
+log = structlog.get_logger("ranker.services.memory")
+
+PrefField = Literal[
+    "target_roles",
+    "cities",
+    "remote_types",
+    "employment_types",
+    "min_salary_inr_annual",
+    "seniority",
+    "include_industries",
+    "exclude_industries",
+    "avoid_company_stages",
+    "must_have_skills",
+    "disliked_companies",
+]
+MemoryKind = Literal["preference", "dislike", "fact", "goal"]
+_FIELDS: tuple[str, ...] = get_args(PrefField)
+_SALARY = "min_salary_inr_annual"
+_MAX_CITIES = 10  # Preferences.cities max_length
+
+
+@dataclass(frozen=True)
+class PreferenceEffect:
+    field: PrefField
+    value: str | int
+
+
+class MemoryEffectView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: PrefField
+    value: str | int
+
+
+class MemoryView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    kind: MemoryKind
+    content: str
+    created_at: datetime
+    effects: list[MemoryEffectView]
+
+
+def structured_to_effects(sp: StructuredPref) -> list[PreferenceEffect]:
+    """One effect per list item plus one for the salary."""
+    out: list[PreferenceEffect] = []
+    for name, value in sp.model_dump().items():
+        if value is None:
+            continue
+        items = cast("list[str | int]", value if isinstance(value, list) else [value])
+        out.extend(PreferenceEffect(cast(PrefField, name), item) for item in items)
+    return out
+
+
+def _checked(effect: PreferenceEffect) -> list[str | int]:
+    """Re-validate untrusted model output through ``Preferences``; invalid values are dropped."""
+    raw = effect.value if effect.field == _SALARY else [effect.value]
+    try:
+        value = getattr(Preferences.model_validate({effect.field: raw}), effect.field)
+    except ValidationError:
+        log.warning("memory_effect_dropped")
+        return []
+    if effect.field == _SALARY:
+        return [] if value is None else [value]
+    if effect.field == "must_have_skills":
+        unmapped: list[str] = []
+        return [*canonical_skills(value, unmapped), *unmapped]
+    return value
+
+
+async def _lock_profile(conn: AsyncConnection, owner: UUID) -> bool:
+    return bool(
+        await conn.scalar(
+            text("SELECT user_id FROM user_profiles WHERE user_id=:owner FOR UPDATE"),
+            {"owner": owner},
+        )
+    )
+
+
+async def _refresh_hash(
+    conn: AsyncConnection, owner: UUID, baseline: Preferences | None = None
+) -> None:
+    row = (
+        (
+            await conn.execute(
+                text("""
+            SELECT NULLIF(profile,'{}'::jsonb) AS profile,preferences,skills_unmapped,
+                   embedding_model
+            FROM user_profiles WHERE user_id=:owner
+        """),
+                {"owner": owner},
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return
+    if baseline is None:
+        baseline = Preferences.model_validate(row["preferences"])
+    view = ProfileView(
+        profile=row["profile"],
+        preferences=await effective_preferences(conn, owner, baseline),
+        skills_unmapped=row["skills_unmapped"],
+    )
+    await conn.execute(
+        text("""
+        UPDATE user_profiles SET profile_hash=:hash,updated_at=now() WHERE user_id=:owner
+    """),
+        {
+            "owner": owner,
+            "hash": profile_hash(view, row["embedding_model"] or get_settings().embed_model),
+        },
+    )
+
+
+async def add_memory(
+    conn: AsyncConnection,
+    owner: UUID,
+    *,
+    kind: MemoryKind,
+    content: str,
+    source_message_id: int | None,
+    source_key: str,
+    effects: Sequence[PreferenceEffect],
+) -> int | None:
+    """Store a memory once per ``source_key``, even after it was deleted."""
+    guarded = await conn.scalar(
+        text("""
+        INSERT INTO memory_source_guards(user_id,source_key) VALUES (:owner,:key)
+        ON CONFLICT DO NOTHING RETURNING true
+    """),
+        {"owner": owner, "key": hashlib.sha256(source_key.encode()).hexdigest()},
+    )
+    if not guarded:
+        return None
+    await conn.execute(
+        text("INSERT INTO user_profiles(user_id) VALUES (:owner) ON CONFLICT DO NOTHING"),
+        {"owner": owner},
+    )
+    await _lock_profile(conn, owner)
+    memory_id = cast(
+        int,
+        await conn.scalar(
+            text("""
+            INSERT INTO user_memories(user_id,kind,content,source_message_id)
+            VALUES (:owner,:kind,:content,
+                    (SELECT id FROM messages WHERE id=:message AND user_id=:owner))
+            RETURNING id
+        """),
+            {"owner": owner, "kind": kind, "content": content, "message": source_message_id},
+        ),
+    )
+    rows: list[dict[str, Any]] = [
+        {
+            "memory": memory_id,
+            "owner": owner,
+            "field": effect.field,
+            "text": None if isinstance(value, int) else value,
+            "int": value if isinstance(value, int) else None,
+            "key": str(value).casefold(),
+        }
+        for effect in effects
+        for value in _checked(effect)
+    ]
+    if rows:
+        await conn.execute(
+            text("""
+            INSERT INTO memory_effects(memory_id,user_id,field,value_text,value_int,value_key)
+            VALUES (:memory,:owner,:field,:text,:int,:key)
+            ON CONFLICT (memory_id,field,value_key) DO NOTHING
+        """),
+            rows,
+        )
+    await _refresh_hash(conn, owner)
+    return memory_id
+
+
+async def list_memories(
+    conn: AsyncConnection, owner: UUID, limit: int | None = None
+) -> list[MemoryView]:
+    """Active memories, newest first, with the effects that still apply."""
+    rows = await conn.execute(
+        text("""
+        SELECT m.id,m.kind,m.content,m.created_at,
+               COALESCE(jsonb_agg(jsonb_build_object(
+                   'field',e.field,'value',COALESCE(to_jsonb(e.value_text),to_jsonb(e.value_int))
+               ) ORDER BY e.id) FILTER (WHERE e.id IS NOT NULL),'[]'::jsonb) AS effects
+        FROM user_memories m
+        LEFT JOIN memory_effects e
+          ON e.memory_id=m.id AND e.user_id=m.user_id AND e.overridden_at IS NULL
+        WHERE m.user_id=:owner AND m.superseded_by IS NULL
+        GROUP BY m.id ORDER BY m.created_at DESC,m.id DESC
+        LIMIT CAST(:limit AS bigint)
+    """),
+        {"owner": owner, "limit": limit},
+    )
+    return [MemoryView.model_validate(dict(row)) for row in rows.mappings()]
+
+
+async def delete_memory(conn: AsyncConnection, owner: UUID, memory_id: int) -> bool:
+    """Delete an active memory and everything it superseded. False if it is not the owner's."""
+    await _lock_profile(conn, owner)
+    deleted = (
+        await conn.execute(
+            text("""
+            WITH RECURSIVE chain AS (
+                SELECT id FROM user_memories
+                WHERE id=:id AND user_id=:owner AND superseded_by IS NULL
+                UNION
+                SELECT m.id FROM user_memories m JOIN chain c ON m.superseded_by=c.id
+                WHERE m.user_id=:owner
+            )
+            DELETE FROM user_memories WHERE id IN (SELECT id FROM chain) RETURNING id
+        """),
+            {"id": memory_id, "owner": owner},
+        )
+    ).first()
+    if deleted is None:
+        return False
+    # The rolling summaries may repeat the deleted fact, so they are rebuilt from scratch.
+    await conn.execute(
+        text("""
+        UPDATE conversations SET summary=NULL,summary_through_message_id=NULL
+        WHERE user_id=:owner
+    """),
+        {"owner": owner},
+    )
+    await _refresh_hash(conn, owner)
+    return True
+
+
+async def _active_effects(conn: AsyncConnection, owner: UUID) -> dict[str, list[Any]]:
+    """Values per field from active, non-overridden effects, oldest first."""
+    rows = await conn.execute(
+        text("""
+        SELECT e.field,e.value_text,e.value_int FROM memory_effects e
+        JOIN user_memories m ON m.id=e.memory_id AND m.user_id=e.user_id
+        WHERE e.user_id=:owner AND e.overridden_at IS NULL AND m.superseded_by IS NULL
+        ORDER BY e.created_at,e.id
+    """),
+        {"owner": owner},
+    )
+    out: dict[str, list[Any]] = {}
+    for row in rows:
+        value = row.value_int if row.field == _SALARY else row.value_text
+        out.setdefault(row.field, []).append(value)
+    return out
+
+
+async def effective_preferences(
+    conn: AsyncConnection, owner: UUID, baseline: Preferences
+) -> Preferences:
+    """The baseline plus active effects. The newest salary effect wins over the baseline."""
+    effects = await _active_effects(conn, owner)
+    if not effects:
+        return baseline
+    data = baseline.model_dump()
+    for name, values in effects.items():
+        if name == _SALARY:
+            data[name] = values[-1]
+            continue
+        merged: list[str] = data[name]
+        seen = {v.casefold() for v in merged}
+        for value in values:
+            if value.casefold() not in seen:
+                seen.add(value.casefold())
+                merged.append(value)
+    data["cities"] = data["cities"][:_MAX_CITIES]
+    return Preferences.model_validate(data)
+
+
+async def _override(
+    conn: AsyncConnection, owner: UUID, field: str, keys: list[str] | None = None
+) -> None:
+    """Mark the field's effects (all of them, or those with ``keys``) as overridden."""
+    await conn.execute(
+        text("""
+        UPDATE memory_effects SET overridden_at=now()
+        WHERE user_id=:owner AND field=:field AND overridden_at IS NULL
+          AND (CAST(:keys AS text[]) IS NULL OR value_key=ANY(CAST(:keys AS text[])))
+    """),
+        {"owner": owner, "field": field, "keys": keys},
+    )
+
+
+async def reconcile_explicit_edit(
+    conn: AsyncConnection, owner: UUID, prev_baseline: Preferences, submitted: Preferences
+) -> Preferences:
+    """Split an explicit edit of the effective view back into the baseline to store.
+
+    ``submitted`` is what the user now wants to see. Values that only a memory supplied stay
+    owned by the memory. Values the user removed override the memory for good.
+    """
+    await _lock_profile(conn, owner)
+    shown = (await effective_preferences(conn, owner, prev_baseline)).model_dump()
+    effects = await _active_effects(conn, owner)
+    previous = prev_baseline.model_dump()
+    data = submitted.model_dump()
+    for name in _FIELDS:
+        values = effects.get(name)
+        if not values:
+            continue
+        if name == _SALARY:
+            if data[name] == shown[name]:
+                data[name] = previous[name]
+            else:
+                # All of them, or an older memory would take over from the newest one.
+                await _override(conn, owner, name)
+            continue
+        from_memory = {v.casefold() for v in values}
+        wanted = {v.casefold() for v in data[name]}
+        removed = ({v.casefold() for v in shown[name]} - wanted) & from_memory
+        if removed:
+            await _override(conn, owner, name, sorted(removed))
+        owned = from_memory - {v.casefold() for v in previous[name]}
+        data[name] = [v for v in data[name] if v.casefold() not in owned]
+    baseline = Preferences.model_validate(data)
+    await _refresh_hash(conn, owner, baseline)
+    return baseline

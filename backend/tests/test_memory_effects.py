@@ -145,9 +145,9 @@ async def test_memory_applies_to_owner_without_profile_row(
 ) -> None:
     client.cookies.clear()
     owner = UUID(
-        client.post(
-            "/api/auth/guest", headers={"Origin": ORIGIN, "X-Guest-Bootstrap": "1"}
-        ).json()["user"]["id"]
+        client.post("/api/auth/guest", headers={"Origin": ORIGIN, "X-Guest-Bootstrap": "1"}).json()[
+            "user"
+        ]["id"]
     )
     await add(engine, owner, ("cities", "Pune"))
     assert prefs(client).cities == ["Pune"]
@@ -220,9 +220,7 @@ async def test_no_early_stage_memory_delete_restores_order(
 
 
 @pytest.mark.usefixtures("clean_db")
-async def test_later_explicit_edit_survives_delete(
-    client: TestClient, engine: AsyncEngine
-) -> None:
+async def test_later_explicit_edit_survives_delete(client: TestClient, engine: AsyncEngine) -> None:
     owner, headers = approve(client)
     mid = await add(engine, owner, ("exclude_industries", "fintech"))
     view = put(client, headers, preferences={"cities": ["Pune"]})
@@ -291,9 +289,7 @@ async def test_reconcile_updates_stored_hash(client: TestClient, engine: AsyncEn
 
 
 @pytest.mark.usefixtures("clean_db")
-async def test_replayed_source_key_writes_nothing(
-    client: TestClient, engine: AsyncEngine
-) -> None:
+async def test_replayed_source_key_writes_nothing(client: TestClient, engine: AsyncEngine) -> None:
     owner, _ = approve(client)
     mid = await add(engine, owner, ("cities", "Pune"), key="same")
     assert mid is not None
@@ -386,9 +382,7 @@ async def test_list_and_delete_are_owner_scoped(client: TestClient, engine: Asyn
     async with engine.connect() as conn:
         row = (
             await conn.execute(
-                text(
-                    "SELECT summary,summary_through_message_id FROM conversations WHERE id=:i"
-                ),
+                text("SELECT summary,summary_through_message_id FROM conversations WHERE id=:i"),
                 {"i": cid},
             )
         ).one()
