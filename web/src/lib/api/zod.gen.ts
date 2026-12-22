@@ -3,6 +3,22 @@
 import * as z from 'zod';
 
 /**
+ * ChatMessageView
+ */
+export const zChatMessageView = z.object({
+    cited_job_ids: z.array(z.int()),
+    content: z.string(),
+    created_at: z.iso.datetime({ offset: true }),
+    id: z.int(),
+    role: z.enum(['user', 'assistant']),
+    status: z.enum([
+        'complete',
+        'interrupted',
+        'failed'
+    ])
+});
+
+/**
  * Chip
  */
 export const zChip = z.object({
@@ -22,6 +38,15 @@ export const zChip = z.object({
         'user'
     ]),
     value: z.string()
+});
+
+/**
+ * ConversationSummary
+ */
+export const zConversationSummary = z.object({
+    id: z.uuid(),
+    title: z.string().nullable(),
+    updated_at: z.iso.datetime({ offset: true })
 });
 
 /**
@@ -182,6 +207,19 @@ export const zJobResult = z.object({
     title: z.string(),
     url: z.string(),
     why_matched: z.string()
+});
+
+/**
+ * ConversationDetail
+ */
+export const zConversationDetail = z.object({
+    closed_job_ids: z.array(z.int()),
+    created_at: z.iso.datetime({ offset: true }),
+    id: z.uuid(),
+    jobs: z.array(zJobResult),
+    messages: z.array(zChatMessageView),
+    title: z.string().nullable(),
+    updated_at: z.iso.datetime({ offset: true })
 });
 
 /**
@@ -534,6 +572,31 @@ export const zBootstrapGuestApiAuthGuestPostResponse = zGuestSession;
  * Successful Response
  */
 export const zGetMeApiAuthMeGetResponse = zGuestSession;
+
+/**
+ * Response List Conversations Api Conversations Get
+ *
+ * Successful Response
+ */
+export const zListConversationsApiConversationsGetResponse = z.array(zConversationSummary);
+
+export const zDeleteConversationApiConversationsConversationIdDeletePath = z.object({
+    conversation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteConversationApiConversationsConversationIdDeleteResponse = z.void();
+
+export const zGetConversationApiConversationsConversationIdGetPath = z.object({
+    conversation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetConversationApiConversationsConversationIdGetResponse = zConversationDetail;
 
 /**
  * Successful Response

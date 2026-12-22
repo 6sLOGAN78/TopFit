@@ -21,7 +21,7 @@ import structlog
 from fastapi import HTTPException
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ranker.embeddings.embedder import Embedder
 from ranker.embeddings.service import vector_literal
@@ -179,6 +179,38 @@ def _job_result(row: Any, query_skills: Sequence[str]) -> JobResult:
             "why_matched": "",
         }
     )
+
+
+async def job_cards(conn: AsyncConnection, ids: Sequence[int]) -> tuple[list[JobResult], set[int]]:
+    """Cards for the given job IDs in input order, whatever their status.
+
+    Returns the cards plus the IDs whose job is no longer active. Unknown IDs are skipped.
+    """
+    unique = list(dict.fromkeys(ids))
+    if not unique:
+        return [], set()
+    rows = (
+        (
+            await conn.execute(
+                text("""
+        SELECT j.status, j.id,j.title,c.name AS company,j.source,j.url,j.city,j.cities,
+            j.country_code,j.remote_type,j.remote_eligibility,j.onsite_days_per_week,
+            j.seniority,j.employment_type,j.salary_min_inr_annual,j.salary_max_inr_annual,
+            j.salary_is_estimate,j.skills,j.ghost_reasons,j.posted_at,j.first_seen_at,
+            j.last_seen_at
+        FROM jobs j LEFT JOIN companies c ON c.id=j.company_id
+        WHERE j.id = ANY(CAST(:ids AS bigint[]))
+    """),
+                {"ids": unique},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    by_id = {r["id"]: r for r in rows}
+    cards = [_job_result(by_id[i], ()) for i in unique if i in by_id]
+    closed = {i for i, r in by_id.items() if r["status"] != "active"}
+    return cards, closed
 
 
 def _query_terms(q: str) -> list[str]:

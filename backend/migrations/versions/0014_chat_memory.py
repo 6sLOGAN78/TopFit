@@ -26,7 +26,9 @@ def upgrade() -> None:
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )
     """)
-    op.execute("CREATE INDEX ix_conversations_user_updated ON conversations (user_id, updated_at DESC)")
+    op.execute(
+        "CREATE INDEX ix_conversations_user_updated ON conversations (user_id, updated_at DESC)"
+    )
     op.execute("""
         CREATE TABLE messages (
             id BIGSERIAL PRIMARY KEY,
@@ -64,6 +66,7 @@ def upgrade() -> None:
         CREATE INDEX ix_user_memories_live ON user_memories (user_id, created_at DESC)
         WHERE superseded_by IS NULL
     """)
+    # nosemgrep: _FIELDS is a module-level constant of column names, not user input.
     op.execute(f"""
         CREATE TABLE memory_effects (
             id BIGSERIAL PRIMARY KEY,
@@ -98,4 +101,5 @@ def downgrade() -> None:
         "messages",
         "conversations",
     ):
+        # nosemgrep: table comes from the fixed literal tuple above, not input.
         op.execute(f"DROP TABLE {table}")

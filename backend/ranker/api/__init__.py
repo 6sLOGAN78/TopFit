@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from ranker.api import (
     admin,
     auth,
+    conversations,
     health,
     interactions,
     meta,
@@ -24,3 +25,4 @@ api_router.include_router(meta.router)
 api_router.include_router(profile.router)
 api_router.include_router(interactions.router)
 api_router.include_router(recommendations.router)
+api_router.include_router(conversations.router)
