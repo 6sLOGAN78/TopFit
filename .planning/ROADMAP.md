@@ -364,45 +364,62 @@ Keep guest search available during model outages. Use session ownership on all p
      - Production errors reach Sentry with PII scrubbed, and an uptime monitor pings `/healthz`.
      - The README shows the live link, architecture diagram, ablation table, eval method and honest notes on missed targets.
 
-**Plans**: 12 plans in 8 waves. Start after Phase 4 verification.
+**Plans**: 17 plans in 12 waves. 05-00 gates on Phase 4 closure (verification passed, 04-13 summary, single Alembic head).
 
-[Research](phases/05-grounded-agent-memory-mvp-launch/05-RESEARCH.md) · [UI contract](phases/05-grounded-agent-memory-mvp-launch/05-UI-SPEC.md)
+[Research](phases/05-grounded-agent-memory-mvp-launch/05-RESEARCH.md) · [UI contract](phases/05-grounded-agent-memory-mvp-launch/05-UI-SPEC.md) · [Plan audit](phases/05-grounded-agent-memory-mvp-launch/05-PLAN-AUDIT.md)
 
-**Wave 1** *(after Phase 4)*
+**Wave 1** *(gate)*
 
-- [ ] [05-01](phases/05-grounded-agent-memory-mvp-launch/05-01-PLAN.md) — Store owned conversations and reversible preferences
-- [ ] [05-02](phases/05-grounded-agent-memory-mvp-launch/05-02-PLAN.md) — Stream strict tools through the budgeted gateway
-- [ ] [05-03](phases/05-grounded-agent-memory-mvp-launch/05-03-PLAN.md) — Filter citations before displaying job facts
+- [ ] [05-00](phases/05-grounded-agent-memory-mvp-launch/05-00-PLAN.md) — Phase 4 closure and single Alembic head gate
 
 **Wave 2** *(after Wave 1)*
 
-- [ ] [05-04](phases/05-grounded-agent-memory-mvp-launch/05-04-PLAN.md) — Extract memories and compress older turns
+- [ ] [05-01](phases/05-grounded-agent-memory-mvp-launch/05-01-PLAN.md) — Chat and memory schema (0014), owned conversations API with job cards
+- [ ] [05-02](phases/05-grounded-agent-memory-mvp-launch/05-02-PLAN.md) — Strict tools, StructuredPref, cached prefix and budgeted run_tools
+- [ ] [05-03](phases/05-grounded-agent-memory-mvp-launch/05-03-PLAN.md) — Filter citations before displaying job facts
+- [ ] [05-09](phases/05-grounded-agent-memory-mvp-launch/05-09-PLAN.md) — Scrubbed backend Sentry and monitoring runbook
 
 **Wave 3** *(after Wave 2)*
 
-- [ ] [05-05](phases/05-grounded-agent-memory-mvp-launch/05-05-PLAN.md) — Run the bounded agent against real services
+- [ ] [05-13](phases/05-grounded-agent-memory-mvp-launch/05-13-PLAN.md) — Reversible memory effects over all preference fields and memory API
+- [ ] [05-15](phases/05-grounded-agent-memory-mvp-launch/05-15-PLAN.md) — Scrubbed web Sentry via same-origin tunnel
 
 **Wave 4** *(after Wave 3)*
 
-- [ ] [05-06](phases/05-grounded-agent-memory-mvp-launch/05-06-PLAN.md) — Expose authenticated native SSE through Caddy
-- [ ] [05-07](phases/05-grounded-agent-memory-mvp-launch/05-07-PLAN.md) — Evaluate ten grounded scenarios
+- [ ] [05-04](phases/05-grounded-agent-memory-mvp-launch/05-04-PLAN.md) — Typed memory extraction and bounded context
 
 **Wave 5** *(after Wave 4)*
 
-- [ ] [05-08](phases/05-grounded-agent-memory-mvp-launch/05-08-PLAN.md) — Build accessible chat with verified job cards
+- [ ] [05-05](phases/05-grounded-agent-memory-mvp-launch/05-05-PLAN.md) — Run the bounded agent against real services
 
 **Wave 6** *(after Wave 5)*
 
-- [ ] [05-09](phases/05-grounded-agent-memory-mvp-launch/05-09-PLAN.md) — Scrub telemetry and monitor uptime
-- [ ] [05-10](phases/05-grounded-agent-memory-mvp-launch/05-10-PLAN.md) — Manage preferences, memories and erasure
+- [ ] [05-06](phases/05-grounded-agent-memory-mvp-launch/05-06-PLAN.md) — Native SSE chat with rate limits and message bounds
+- [ ] [05-07](phases/05-grounded-agent-memory-mvp-launch/05-07-PLAN.md) — Evaluate ten grounded scenarios
 
 **Wave 7** *(after Wave 6)*
 
-- [ ] [05-11](phases/05-grounded-agent-memory-mvp-launch/05-11-PLAN.md) — Verify accessibility and all route states
+- [ ] [05-08](phases/05-grounded-agent-memory-mvp-launch/05-08-PLAN.md) — Build accessible chat with verified job cards
 
 **Wave 8** *(after Wave 7)*
 
-- [ ] [05-12](phases/05-grounded-agent-memory-mvp-launch/05-12-PLAN.md) — Verify the public MVP and publish launch evidence
+- [ ] [05-10](phases/05-grounded-agent-memory-mvp-launch/05-10-PLAN.md) — Manage preferences, memories and erasure
+
+**Wave 9** *(after Wave 8)*
+
+- [ ] [05-11](phases/05-grounded-agent-memory-mvp-launch/05-11-PLAN.md) — Theme and focus tokens across all routes
+
+**Wave 10** *(after Wave 9)*
+
+- [ ] [05-14](phases/05-grounded-agent-memory-mvp-launch/05-14-PLAN.md) — Playwright + axe accessibility audit across the route matrix
+
+**Wave 11** *(after Wave 10)*
+
+- [ ] [05-12](phases/05-grounded-agent-memory-mvp-launch/05-12-PLAN.md) — Local rehearsal, owner setup checkpoint, live production evidence
+
+**Wave 12** *(after Wave 11)*
+
+- [ ] [05-16](phases/05-grounded-agent-memory-mvp-launch/05-16-PLAN.md) — Launch README and owner review of production evidence
 
 **Cross-cutting constraints**
 
@@ -462,6 +479,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Frontend work 
 | 1. Foundations & Walking-Skeleton Deploy | 0/7 | Planned | - |
 | 2. Live Jobs Index | 0/TBD | Not started | - |
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
-| 4. Profiles, Ranking & Personalised Feed | 12/13 | In progress | - |
-| 5. Grounded Agent, Memory & MVP Launch | 0/12 | Planned | - |
+| 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
+| 5. Grounded Agent, Memory & MVP Launch | 0/17 | Planned | - |
 | 6. v1 Completion | 0/TBD | Not started | - |
