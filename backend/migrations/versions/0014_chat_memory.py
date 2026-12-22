@@ -7,12 +7,6 @@ down_revision = "0013"
 branch_labels = None
 depends_on = None
 
-_FIELDS = (
-    "'target_roles','cities','remote_types','employment_types','min_salary_inr_annual',"
-    "'seniority','include_industries','exclude_industries','avoid_company_stages',"
-    "'must_have_skills','disliked_companies'"
-)
-
 
 def upgrade() -> None:
     op.execute("""
@@ -66,14 +60,17 @@ def upgrade() -> None:
         CREATE INDEX ix_user_memories_live ON user_memories (user_id, created_at DESC)
         WHERE superseded_by IS NULL
     """)
-    # Safe: _FIELDS is a module-level constant of column names, not user input.
-    # nosemgrep
-    op.execute(f"""
+    op.execute("""
         CREATE TABLE memory_effects (
             id BIGSERIAL PRIMARY KEY,
             memory_id BIGINT NOT NULL REFERENCES user_memories(id) ON DELETE CASCADE,
             user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            field TEXT NOT NULL CHECK (field IN ({_FIELDS})),
+            field TEXT NOT NULL CHECK (field IN (
+                'target_roles','cities','remote_types','employment_types',
+                'min_salary_inr_annual','seniority','include_industries',
+                'exclude_industries','avoid_company_stages','must_have_skills',
+                'disliked_companies'
+            )),
             value_text TEXT,
             value_int BIGINT,
             value_key TEXT NOT NULL,
@@ -95,13 +92,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for table in (
-        "memory_source_guards",
-        "memory_effects",
-        "user_memories",
-        "messages",
-        "conversations",
-    ):
-        # Safe: table comes from the fixed literal tuple above, not input.
-        # nosemgrep
-        op.execute(f"DROP TABLE {table}")
+    op.execute("DROP TABLE memory_source_guards")
+    op.execute("DROP TABLE memory_effects")
+    op.execute("DROP TABLE user_memories")
+    op.execute("DROP TABLE messages")
+    op.execute("DROP TABLE conversations")
