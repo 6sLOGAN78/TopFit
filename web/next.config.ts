@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // Dev-only proxy target. In production there are no rewrites: Caddy routes
@@ -32,4 +33,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// No source map upload, so the build needs no auth token. The /monitoring tunnel is
+// app/monitoring/route.ts, not the SDK's `tunnelRoute` option.
+export const sentryBuildOptions = {
+  silent: true,
+  sourcemaps: { disable: true },
+  telemetry: false,
+};
+
+export default withSentryConfig(nextConfig, sentryBuildOptions);

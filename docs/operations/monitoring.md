@@ -32,7 +32,9 @@ docker compose -f compose.prod.yaml exec api python -c "import sentry_sdk; from 
 It prints `True` when a DSN is configured. The event shows type `RuntimeError` with no message text.
 Also set `SENTRY_ENVIRONMENT=production` in that `.env`, since the default is `development`.
 
-Web: use the web test page from 05-15. Confirm the event shows in Sentry with no cookies, headers or body.
+Web: open the deployed site, run `setTimeout(() => { throw new Error("sentry web test") })` in the
+browser console and check for a `POST /monitoring`. The event shows type `Error` with no message text,
+cookies, headers or body. The secret is read at image build time, so rebuild the web image after setting it.
 
 ## Uptime
 

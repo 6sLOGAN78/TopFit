@@ -336,6 +336,7 @@ jobs:
         with:
           context: web
           push: ${{ steps.vars.outputs.push == 'true' }}
+          build-args: NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
           platforms: ${{ vars.PLATFORMS || 'linux/amd64' }}
           tags: |
             ghcr.io/${{ steps.vars.outputs.owner }}/ranker-web:${{ steps.vars.outputs.tag }}

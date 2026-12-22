@@ -10,6 +10,9 @@ FROM deps AS builder
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # API_PROXY_TARGET intentionally unset: production routes /api via Caddy.
+# Public browser DSN, inlined at build time. Empty (the default) keeps Sentry inactive.
+ARG NEXT_PUBLIC_SENTRY_DSN=""
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 RUN npm run build
 
 FROM node:24.22.3-trixie-slim AS runner
