@@ -446,7 +446,50 @@ Scope all private data to the session. Use the gateway for every model call. Sho
   4. Impressions are recorded in batches when cards become visible.
   5. Daily backups run off the server and a restore has been performed and documented; `search_logs` stays within the storage budget; k6 shows 20 rps with p95 < 300 ms; CI runs `pip-audit` and `npm audit`.
 
-**Plans**: TBD
+**Plans**: 13 plans in 9 waves
+
+Plans:
+
+**Wave 1**
+
+- [ ] [06-00](phases/06-better-results-launch-readiness/06-00-PLAN.md) — Gate on Phase 5, assign migration numbers, record drift
+
+**Wave 2** *(after Wave 1)*
+
+- [ ] [06-01](phases/06-better-results-launch-readiness/06-01-PLAN.md) — Promote duplicates on every expiry path; report merges and misses
+- [ ] [06-08](phases/06-better-results-launch-readiness/06-08-PLAN.md) — pip-audit and npm audit in CI with dated ignores
+
+**Wave 3** *(after Wave 2)*
+
+- [ ] [06-02](phases/06-better-results-launch-readiness/06-02-PLAN.md) — HN "Who is hiring" source, cached and off by default
+- [ ] [06-03](phases/06-better-results-launch-readiness/06-03-PLAN.md) — Rocchio feedback vector with undo
+- [ ] [06-09](phases/06-better-results-launch-readiness/06-09-PLAN.md) — Encrypted off-site backups, restore drill script, runbook
+
+**Wave 4** *(after Wave 3)*
+
+- [ ] [06-04](phases/06-better-results-launch-readiness/06-04-PLAN.md) — MMR before the company cap; offline evaluation decides defaults
+- [ ] [06-06](phases/06-better-results-launch-readiness/06-06-PLAN.md) — Job page with full description and match breakdown
+
+**Wave 5** *(after Wave 4)*
+
+- [ ] [06-05](phases/06-better-results-launch-readiness/06-05-PLAN.md) — Prove cursor stability; recover from expired lists
+
+**Wave 6** *(after Wave 5)*
+
+- [ ] [06-07](phases/06-better-results-launch-readiness/06-07-PLAN.md) — Batched impressions and click events for CTR@10
+
+**Wave 7** *(after Wave 6)*
+
+- [ ] [06-10](phases/06-better-results-launch-readiness/06-10-PLAN.md) — Search log budget; load test with an ingest window
+
+**Wave 8** *(after Wave 7)*
+
+- [ ] [06-11](phases/06-better-results-launch-readiness/06-11-PLAN.md) — /about and /privacy, checked against code
+
+**Wave 9** *(after Wave 8)*
+
+- [ ] [06-12](phases/06-better-results-launch-readiness/06-12-PLAN.md) — Owner checkpoint, then live HN, restore drill and target load test
+
 **UI hint**: yes
 
 ### Phase 7: Accounts, Chat Extras & Memory
