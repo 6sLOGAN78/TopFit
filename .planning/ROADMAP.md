@@ -370,14 +370,14 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 1** *(gate)*
 
-- [ ] [05-00](phases/05-grounded-agent-memory-mvp-launch/05-00-PLAN.md) — Phase 4 closure and single Alembic head gate
+- [x] [05-00](phases/05-grounded-agent-memory-mvp-launch/05-00-PLAN.md) — Phase 4 closure and single Alembic head gate
 
 **Wave 2** *(after Wave 1)*
 
-- [ ] [05-01](phases/05-grounded-agent-memory-mvp-launch/05-01-PLAN.md) — Chat and memory schema (0014), owned conversations API with job cards
-- [ ] [05-02](phases/05-grounded-agent-memory-mvp-launch/05-02-PLAN.md) — Strict tools, StructuredPref, cached prefix and budgeted run_tools
-- [ ] [05-03](phases/05-grounded-agent-memory-mvp-launch/05-03-PLAN.md) — Filter citations before displaying job facts
-- [ ] [05-09](phases/05-grounded-agent-memory-mvp-launch/05-09-PLAN.md) — Scrubbed backend Sentry and monitoring runbook
+- [x] [05-01](phases/05-grounded-agent-memory-mvp-launch/05-01-PLAN.md) — Chat and memory schema (0014), owned conversations API with job cards
+- [x] [05-02](phases/05-grounded-agent-memory-mvp-launch/05-02-PLAN.md) — Strict tools, StructuredPref, cached prefix and budgeted run_tools
+- [x] [05-03](phases/05-grounded-agent-memory-mvp-launch/05-03-PLAN.md) — Filter citations before displaying job facts
+- [x] [05-09](phases/05-grounded-agent-memory-mvp-launch/05-09-PLAN.md) — Scrubbed backend Sentry and monitoring runbook
 
 **Wave 3** *(after Wave 2)*
 
