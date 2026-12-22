@@ -1,9 +1,22 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sentryBuildOptions } from "../../next.config";
-import { initClientSentry, initOptions, scrubEvent } from "@/instrumentation-client";
+import { POST } from "@/app/monitoring/route";
+import {
+  initClientSentry,
+  initOptions,
+  scrubEvent,
+} from "@/instrumentation-client";
 import { proxy } from "@/proxy";
+
+vi.mock("@sentry/nextjs", () => ({
+  init: vi.fn(),
+  getClient: vi.fn(),
+  handleTunnelRequest: vi.fn(async () => new Response("{}")),
+  captureRequestError: vi.fn(),
+}));
 
 const TOKEN = "CANARY_TOKEN_eyJhbGciOiJIUzI1NiJ9.c2VjcmV0";
 const EMAIL = "canary.person@example.com";
@@ -41,7 +54,7 @@ function seeded(): Event {
     user: { email: EMAIL, ip_address: "203.0.113.9" },
     breadcrumbs: [{ message: MESSAGE, data: { url: `/x?q=${QUERY}` } }],
     extra: { resume: RESUME },
-    contexts: { state: { token: TOKEN } },
+    contexts: { custom: { token: TOKEN } },
     tags: { email: EMAIL },
     fingerprint: [EMAIL],
     exception: {
@@ -62,7 +75,11 @@ function seeded(): Event {
                 context_line: RESUME,
               },
               { filename: EMAIL, function: RESUME },
-              { filename: `https://x.test/${TOKEN}.js`, function: "canary", lineno: 1 },
+              {
+                filename: `https://x.test/${TOKEN}.js`,
+                function: "canary",
+                lineno: 1,
+              },
               { filename: `/jobs?q=${QUERY}`, function: "inline", lineno: 1 },
             ],
           },
@@ -113,9 +130,35 @@ describe("scrubEvent", () => {
     expect(text).not.toContain("CANARY");
   });
 
+  it("drops forged frames whose URL the SDK rewrote before beforeSend", () => {
+    const event: Event = {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value:
+              "x\n    at f (https://x.test/_next/static/CANARY_FILE.js:1:1)",
+            stacktrace: {
+              frames: [
+                { filename: "app:///_next/static/CANARY_FILE.js", lineno: 1 },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    expect(JSON.stringify(scrubEvent(event, {}))).not.toContain("CANARY");
+  });
+
   it("replaces a type that is not an identifier", () => {
-    const event: Event = { type: undefined, exception: { values: [{ type: EMAIL }] } };
-    expect(scrubEvent(event, {}).exception).toEqual({ values: [{ type: "Error" }] });
+    const event: Event = {
+      type: undefined,
+      exception: { values: [{ type: EMAIL }] },
+    };
+    expect(scrubEvent(event, {}).exception).toEqual({
+      values: [{ type: "Error" }],
+    });
   });
 });
 
@@ -133,7 +176,13 @@ describe("initOptions", () => {
       urlQueryParams: false,
     });
     expect(options).not.toHaveProperty("tracesSampleRate");
-    const names = ["GlobalHandlers", "Replay", "Breadcrumbs", "BrowserSession", "BrowserTracing"];
+    const names = [
+      "GlobalHandlers",
+      "Replay",
+      "Breadcrumbs",
+      "BrowserSession",
+      "BrowserTracing",
+    ];
     expect(options.integrations(names.map((name) => ({ name })))).toEqual([
       { name: "GlobalHandlers" },
     ]);
@@ -148,14 +197,65 @@ describe("wiring", () => {
     expect(initClientSentry()).toBe(false);
   });
 
-  it("tunnels through the same origin", () => {
-    expect(sentryBuildOptions.tunnelRoute).toBe("/monitoring");
+  it("tunnels through the same origin, not the SDK's header-forwarding route", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "http://key@localhost:9999/1");
+    expect(initClientSentry()).toBe(true);
+    expect(Sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({ tunnel: "/monitoring" }),
+    );
+    expect(sentryBuildOptions).not.toHaveProperty("tunnelRoute");
   });
 
   it("keeps the production CSP connect-src at 'self'", () => {
     vi.stubEnv("NODE_ENV", "production");
     const response = proxy(new NextRequest("https://app.test/"));
-    const directives = response.headers.get("Content-Security-Policy")!.split("; ");
-    expect(directives.filter((d) => d.startsWith("connect-src"))).toEqual(["connect-src 'self'"]);
+    const directives = response.headers
+      .get("Content-Security-Policy")!
+      .split("; ");
+    expect(directives.filter((d) => d.startsWith("connect-src"))).toEqual([
+      "connect-src 'self'",
+    ]);
+  });
+});
+
+describe("POST /monitoring", () => {
+  const request = (body: string) =>
+    new Request("https://app.test/monitoring", {
+      method: "POST",
+      body,
+      headers: {
+        "x-forwarded-for": "203.0.113.9",
+        "user-agent": COOKIE,
+        referer: `https://app.test/?q=${QUERY}`,
+        cookie: COOKIE,
+        authorization: `Bearer ${TOKEN}`,
+      },
+    });
+
+  afterEach(() => vi.clearAllMocks());
+
+  it("forwards the envelope and no visitor header", async () => {
+    vi.mocked(Sentry.getClient).mockReturnValue(
+      {} as ReturnType<typeof Sentry.getClient>,
+    );
+    expect((await POST(request("envelope"))).status).toBe(200);
+    const [forwarded] = vi.mocked(Sentry.handleTunnelRequest).mock
+      .calls[0] as unknown as [Request];
+    expect([...forwarded.headers.keys()].sort()).toEqual([
+      "content-length",
+      "content-type",
+    ]);
+    expect(JSON.stringify([...forwarded.headers])).not.toContain("CANARY");
+    expect(await forwarded.text()).toBe("envelope");
+  });
+
+  it("is absent without a DSN and rejects oversized bodies", async () => {
+    vi.mocked(Sentry.getClient).mockReturnValue(undefined);
+    expect((await POST(request("envelope"))).status).toBe(404);
+    vi.mocked(Sentry.getClient).mockReturnValue(
+      {} as ReturnType<typeof Sentry.getClient>,
+    );
+    expect((await POST(request("x".repeat(200_001)))).status).toBe(413);
+    expect(Sentry.handleTunnelRequest).not.toHaveBeenCalled();
   });
 });
