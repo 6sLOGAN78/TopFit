@@ -44,7 +44,7 @@ Design:
 4. **Untrusted text.** Typed output only. Company and title words must occur in the comment, and salary text must occur verbatim, or the role is dropped. The model never supplies a URL or a description.
 5. **No usable apply URL:** index it anyway. `jobs.url` is always the comment permalink `https://news.ycombinator.com/item?id=<id>`, which always works, gives attribution, and holds the poster's own apply instructions. 38 of 228 comments have no link and would otherwise be lost. A model-supplied link would be a phishing route.
 6. **Eligibility (D-09):** region and location text go through `normalize_job`, so ADR 0002 applies unchanged. On-site jobs outside India are dropped and US-only remote jobs are stored as `us_only`.
-7. **Expiry:** 45 days after the *thread* date needs its own field, since `_expire_ttl` uses `posted_at`. Add an optional `RawJob.expires_at`, stored in the existing `jobs.expires_at` column. `posted_at` stays the comment time. All threads younger than 45 days are read daily (at most two), and `unseen_days: 7` removes deleted comments.
+7. **Expiry:** 45 days after the *thread* date needs its own field, since `_expire_ttl` uses `posted_at`. Add an optional `RawJob.expires_at`, stored in the existing `jobs.expires_at` column. Once `expires_at` decides expiry, changing `ttl_days` does not affect rows that already have it. `posted_at` stays the comment time. All threads younger than 45 days are read daily (at most two), and `unseen_days: 7` removes deleted comments.
 8. **Switch:** `HN_ENABLED=false` by default, so a deploy cannot start spending.
 
 **Backfill cost estimate** (Haiku 5.5 at $0.10 in / $0.50 out per MTok, `config/llm_prices.yaml`; 3 characters per token; 900 prompt tokens per call; about 250 output tokens):
@@ -80,13 +80,13 @@ Decisions:
 |---|---|
 | Where it acts | **Scoring only**, as the existing `feedback` feature (weight 0.05). The retrieval vector stays the query or profile embedding |
 | Formula | `normalize(0.6 · wmean(saved) − 0.3 · wmean(skipped))`, newest 50 of each, weight `0.97^days` |
-| Deviation from SPEC 10.4 | The profile vector u₀ is left out. The `sem` feature already scores it, so adding it would count the profile twice |
-| Which skips | Only `not_interested`. The three attribute reasons already act through avoid sets, and `job_closed` says nothing about taste |
+| Deviation from SPEC 10.4 | The profile vector u₀ is left out. On the feed, `sem` already scores it (`search/service.py:402`), so it would count twice. On a typed search `sem` scores the query instead, so there it is not double counting; u₀ is left out because `feedback` would become a profile-similarity signal, no longer neutral before any save or skip |
+| Which skips | Only `not_interested`. The three attribute reasons act through avoid sets, and `job_closed` says nothing about taste. Limit: an attribute skip on a job with an unknown level, no city or no skills records nothing (`services/interactions.py` `observed`), so it only hides that job |
 | Undo | Computed from `job_state` (current state), never the event log, so an undo leaves no trace. Needs a new `unskip` action |
 | Decay over time | Ageing multiplies every weight equally, so a weighted mean does not change between recomputes. No refresh job is needed |
 | Thumbs | Not used: no UI sends them and there is no undo |
 
-**Debounce without lost updates.** `enqueue` ignores a duplicate key while a task is *queued or running*, so a key per user would drop an event that lands while the task runs. Instead use key `feedback:<user>:<feedback_version>`, a 30 s delay, and a handler that exits if the stored vector already covers the current version. Recomputes are then at least 30 s apart, and the last event always counts.
+**Debounce without lost updates.** `enqueue` ignores a duplicate key while a task is *queued or running*, so a key per user would drop an event that lands while the task runs. Instead use key `feedback:<user>:<feedback_version>`, a 30 s delay, and a handler that exits if the stored vector already covers the version in its own payload. Recomputes are then at least 30 s apart, and the last event always counts.
 
 **Queue delay.** `tasks/consumer.py` runs one task at a time, so an ingest run or thousands of enrichment calls can hold up feedback for a long time. Add a second consumer lane for user-facing kinds.
 
@@ -98,7 +98,7 @@ Decisions:
 - `mmr = λ · score_scaled − (1 − λ) · max cosine to jobs already chosen`, with scores min-max scaled within the window. λ = 1 means off.
 - Guest search needs embeddings at hydration (`PERSONAL_HYDRATE_SQL` already returns them).
 - nDCG does not reward diversity, so MMR may lower it. **Ships on only if** the nDCG@10 drop is ≤ 0.02 on both the guest gate and the personal pools, **and** mean pairwise similarity in the top 10 falls. `evals/baseline.json` is not edited, so small drops cannot build up.
-- If it fails, λ stays 1.0 and RANK-10 is reported as built but off.
+- If it fails, λ stays 1.0, and RANK-10 and roadmap criterion 2 stay open for the owner to decide.
 
 ## 6. Pagination contract
 
@@ -127,7 +127,11 @@ CTR@10 (Phase 8) = distinct clicked (log, job) pairs at position ≤ 10 divided 
 **Python**, `pip-audit` 2.10.1 on the exported lock:
 
 - `filelock` 4.2.12: 30 advisories, fixed in 4.3.0 (latest 4.7.0). Upgrade.
-- `pillow` 13.0.0: **one** advisory, GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940, an **ImageMath integer-division crash**, published 2026-12-22, no fixed release. PyPI and OSV agree. **The brief called it a Brotli advisory; neither source shows one for this version.** Our code never uses ImageMath or opens images, so a dated ignore is justified.
+- `pillow` 13.0.0 (latest release) has two separate problems:
+  1. **Listed:** GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940, an ImageMath integer-division crash, published 2026-12-22, no fixed release. Our code never uses ImageMath, so a dated ignore is justified.
+  2. **Not listed, so invisible to pip-audit:** the cp314 x86_64 wheel bundles `libbrotlidec` 1.2.0 (checked in the wheel; Pillow's own SBOM omits it). CVE-2026-111497 is an out-of-bounds write in the Brotli decoder, 1.0.3 to 1.2.0, fixed in 1.2.1. OSV maps it to the PyPI packages `brotli` and `brotlicffi`, not Pillow. **An earlier draft of this file wrongly said there was no Brotli problem.**
+  - Exposure: in the wheel, only FreeType links `libbrotlidec`, and only `PIL._imagingft` (ImageFont) links FreeType. fastembed imports `PIL.Image` alone; pypdf imports PIL for its version and for `.images`, while we call only `extract_text()` (`services/resume_worker.py:157`). No font or untrusted image reaches Pillow. Tracked as a dated bundled-library entry (06-08).
+  - The same CVE affected Node; our web image uses 24.22.3 and the fix was in 24.22.1.
 - The default PyPI service timed out once here; `--timeout 60` with OSV worked.
 
 **npm:** 10 findings (2 critical, 3 high, 5 moderate). `shadcn` sits in `dependencies` though only a CSS import is used at build time. In a scratch copy, moving it to `devDependencies` gave **0 findings with `--omit=dev`**. The rest are dev tools; some need `overrides` (`cross-spawn` ≥ 7.1.1, `js-yaml` ≥ 4.3.2).
@@ -147,10 +151,10 @@ Neither tool has an expiring ignore list, so a small wrapper reads one file of d
 | Backblaze B2 | Not stated in the docs | Unverified; would allow a write-only key and is the better store if no card is needed |
 | Azure Blob | n/a | Rejected: dies with the credit |
 
-Known weakness: the token on the VM can also delete backups. GitHub may throttle "significantly excessive" use; about 30 small files is unlikely to qualify.
+Known weakness: the token on the VM can also delete backups (GitHub's permission data lists release deletion under Contents: write). A 30-day copy as an Actions artifact would resist that, because deleting artifacts or runs needs Actions: write. **Not done:** the free plan includes 500 MB of artifact storage, so 30 copies fit only if a dump is under about 16 MB, and the dump size is unmeasured. 06-12 records the size. GitHub may throttle "significantly excessive" use; about 30 small files is unlikely to qualify.
 
-- **Retention 30 days.** Azure credit ends around late February 2027, and 14 days would leave little time to notice. A scheduled workflow in the private repository deletes old backups and fails when the newest is over 36 h old, so both keep working if the VM dies. Consequence: if nobody acts for 30 days after the VM dies, the last backup is deleted. That keeps the privacy promise.
-- Deleted accounts stay in backups up to 31 days. Restoring can bring back a deletion made since that backup (up to 24 h with the newest).
+- **Retention 30 days, but never the newest complete backup.** Azure credit ends around late February 2027, and 14 days would leave little time to notice. A scheduled workflow in the private repository deletes old backups and fails when the newest is over 36 h old, so both keep working if the VM dies. If backups stop, the most recent one is kept until the service is restored or shut down, and `/privacy` says so.
+- Deleted accounts normally leave the backups within 31 days. Restoring can bring back a deletion made since that backup (up to 24 h with the newest).
 - `SESSION_SECRET` must be backed up too. Without it every guest cookie is invalid and guests lose their data.
 
 ## 11. Search log budget
@@ -172,7 +176,7 @@ The limiter is off only inside the bench container, which listens on 127.0.0.1. 
 
 - HN Algolia rate limit.
 - Whether Backblaze B2 needs a card.
-- GitHub: that fine-grained "Contents: write" covers releases, and the rules for schedules in private repositories (docs could not be fetched). 06-12 tests both for real.
+- GitHub: how schedules behave in private repositories. 06-12 tests it. (That Contents: write covers creating and deleting releases is confirmed from GitHub's published permission data.)
 - B2ls_v2 CPU credit behaviour, and whether the student quota allows a second VM.
 - Actual production LLM provider and model. Earlier evidence points to OpenRouter; `/privacy` must check.
 - All Phase 5 behaviour.
