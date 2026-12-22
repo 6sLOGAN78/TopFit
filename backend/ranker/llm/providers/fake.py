@@ -63,6 +63,7 @@ class FakeProvider:
         system: str,
         messages: list[MessageParam],
         max_tokens: int,
+        private: bool = False,
     ) -> ParsedResult[T]:
         self.calls.append(
             {
@@ -71,6 +72,7 @@ class FakeProvider:
                 "system": system,
                 "messages": messages,
                 "max_tokens": max_tokens,
+                "private": private,
             }
         )
         responder = self.responses.get(schema.__name__)
