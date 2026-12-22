@@ -15,8 +15,8 @@ Three DSNs or projects: API, worker and web.
 With `SENTRY_DSN` empty the backend never initialises Sentry and starts normally.
 
 Scrubbing guarantees (`ranker/observability.py`, `scrub_event`): `send_default_pii=False`, no local
-variables, no request bodies, no breadcrumbs. Each event is rebuilt from an allow-list: exception type,
-message (emails and key=value secrets masked, 200 characters max), frames (filename, function, line),
+variables, no request bodies, no breadcrumbs. Each event is rebuilt from an allow-list: exception type and module (never the message),
+frames (filename, function, line),
 route template, request path and method, environment, release and the `component` tag. Cookies, headers,
 query strings, user fields, prompts and resume text are never copied. Canary tests prove it
 (`backend/tests/test_monitoring.py`).

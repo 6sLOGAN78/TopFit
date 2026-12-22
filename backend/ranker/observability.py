@@ -143,20 +143,11 @@ def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None
     _forward_loguru()
 
 
-_MESSAGE_LIMIT = 200
-
-
-def _clean_message(value: Any) -> str:
-    text = _scrub(str(value))
-    for key in REDACT_KEYS:
-        text = re.sub(rf"(?i)\b{re.escape(key)}\b\s*[=:]\s*\S+", f"{key}={MASK}", text)
-    return text[:_MESSAGE_LIMIT]
-
-
 def _clean_exception(value: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"type": str(value.get("type", ""))[:100]}
-    if value.get("value") is not None:
-        out["value"] = _clean_message(value["value"])
+    # The message is never sent: exceptions embed raw input (resume text, emails, tokens).
+    if value.get("module"):
+        out["module"] = str(value["module"])[:200]
     trace = cast("dict[str, Any]", value.get("stacktrace") or {})
     frames = cast("list[dict[str, Any]]", trace.get("frames") or [])
     if frames:
@@ -212,7 +203,6 @@ def init_sentry(
     if not dsn:
         return False
     import sentry_sdk
-    from sentry_sdk.integrations.fastapi import FastApiIntegration
     from sentry_sdk.integrations.logging import LoggingIntegration
     from sentry_sdk.integrations.starlette import StarletteIntegration
 
@@ -220,6 +210,7 @@ def init_sentry(
         dsn=dsn,
         environment=settings.sentry_environment,
         release=settings.sentry_release,
+        auto_enabling_integrations=False,  # explicit, minimal integration set
         send_default_pii=False,
         include_local_variables=False,
         max_request_body_size="never",
@@ -228,7 +219,6 @@ def init_sentry(
         before_breadcrumb=_drop_breadcrumb,
         integrations=[
             StarletteIntegration(transaction_style="url"),
-            FastApiIntegration(transaction_style="url"),
             LoggingIntegration(level=None, event_level=None),
         ],
         transport=transport,

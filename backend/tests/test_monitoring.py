@@ -9,6 +9,7 @@ import pytest
 import sentry_sdk
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from sentry_sdk.transport import Transport
 
 from ranker.observability import init_sentry, scrub_event
@@ -45,7 +46,9 @@ def transport() -> Iterator[CapturingTransport]:
     assert init_sentry(_settings("https://key@o0.ingest.sentry.io/1"), "api", transport=t)
     yield t
     sentry_sdk.get_client().close()
-    sentry_sdk.init()  # reset to the inert client
+    # reset to an inert client; bare init() would auto-enable FastApiIntegration, which leaks
+    # multipart spools into later tests
+    sentry_sdk.init(default_integrations=False, auto_enabling_integrations=False)
 
 
 def test_inert_without_dsn() -> None:
@@ -110,34 +113,68 @@ def test_worker_event_is_scrubbed(transport: CapturingTransport) -> None:
     assert all(set(f) <= {"filename", "function", "lineno"} for f in frames)
 
 
-def test_scrub_event_allow_list_and_message_limit() -> None:
-    event = {
-        "message": "CANARY",
-        "user": {"email": "a@b.co"},
-        "extra": {"x": 1},
-        "contexts": {"c": 1},
-        "environment": "production",
+def _exc_event(message: str, exc_type: str = "ValueError") -> dict[str, Any]:
+    return {
         "exception": {
             "values": [
                 {
-                    "type": "KeyError",
-                    "value": "mail a@b.co " + "x" * 500,
+                    "type": exc_type,
+                    "module": "pkg.mod",
+                    "value": message,
                     "stacktrace": {
                         "frames": [
-                            {"filename": "a.py", "function": "f", "lineno": 3, "vars": {"k": 1}}
+                            {
+                                "filename": "a.py",
+                                "function": "f",
+                                "lineno": 3,
+                                "vars": {"k": message},
+                            }
                         ]
                     },
                 }
             ]
         },
+        "logentry": {"message": message},
+        "message": message,
+        "user": {"email": "canary@example.com"},
+        "extra": {"x": message},
     }
-    out = scrub_event(event, {})  # pyright: ignore[reportArgumentType]
+
+
+def _validation_error_message() -> str:
+    from pydantic import BaseModel
+
+    class Profile(BaseModel):
+        skills: list[str]
+
+    try:
+        Profile.model_validate({"skills": "CANARY resume: Jane Doe, canary@example.com"})
+    except ValidationError as exc:
+        return str(exc)
+    raise AssertionError("expected ValidationError")
+
+
+SECRET_MESSAGES = [
+    "auth failed Bearer sk-test-CANARY",
+    'bad payload {"api_key": "CANARY"}',
+    _validation_error_message(),
+    "DETAIL:  Key (email)=(canary@example.com) already exists.",
+]
+
+
+@pytest.mark.parametrize("message", SECRET_MESSAGES)
+def test_exception_messages_never_reach_sentry(message: str) -> None:
+    out = scrub_event(_exc_event(message), {})  # pyright: ignore[reportArgumentType]
     assert out is not None
-    assert set(out) <= {"environment", "release", "transaction", "tags", "exception", "request"}
+    blob = json.dumps(out)
+    assert "CANARY" not in blob
+    assert "canary@example.com" not in blob
+    assert "Jane Doe" not in blob
     value = out["exception"]["values"][0]
-    assert len(value["value"]) <= 200
-    assert "a@b.co" not in value["value"]
+    assert value["type"] == "ValueError"
+    assert "value" not in value
     assert value["stacktrace"]["frames"] == [{"filename": "a.py", "function": "f", "lineno": 3}]
+    assert set(out) <= {"environment", "release", "transaction", "tags", "exception", "request"}
 
 
 def test_healthz_survives_llm_down_and_budget_exhausted(
