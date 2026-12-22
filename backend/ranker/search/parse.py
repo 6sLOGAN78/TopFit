@@ -17,6 +17,7 @@ import re
 from dataclasses import dataclass, replace
 from functools import cache, lru_cache
 from typing import Literal
+from uuid import UUID
 
 import structlog
 from pydantic import BaseModel
@@ -720,6 +721,7 @@ async def _model_fallback(
     gateway: LLMGateway | None,
     parse_model: ParseModel,
     settings: Settings,
+    user_id: UUID | None = None,
     force_fallback: bool = False,
 ) -> QueryParse | None:
     """Fill still-unset filters from a model when the residue looks like an unparsed filter.
@@ -744,7 +746,7 @@ async def _model_fallback(
     answer: QueryParseFallback | None = None
     cached = False
     try:
-        if engine is not None and not force_fallback:
+        if engine is not None and user_id is None and not force_fallback:
             async with engine.connect() as conn:
                 hit = (await conn.execute(_CACHE_GET, cache_params)).scalar_one_or_none()
             if hit is not None:
@@ -754,6 +756,7 @@ async def _model_fallback(
             async with asyncio.timeout(settings.parse_fallback_timeout_seconds):
                 answer = await gateway.structured(
                     purpose=PURPOSE,
+                    user_id=user_id,
                     tier="fast",
                     schema=QueryParseFallback,
                     system=SYSTEM_PROMPT,
@@ -762,7 +765,7 @@ async def _model_fallback(
                     est_input_tokens=_FALLBACK_EST_INPUT_TOKENS,
                     provider=provider,
                 )
-            if engine is not None and not force_fallback:
+            if engine is not None and user_id is None and not force_fallback:
                 async with engine.begin() as conn:
                     await conn.execute(
                         _CACHE_PUT, {**cache_params, "r": json.dumps(answer.model_dump())}
@@ -791,6 +794,7 @@ async def parse_query(
     gateway: LLMGateway | None,
     parse_model: ParseModel,
     settings: Settings,
+    user_id: UUID | None = None,
     force_fallback: bool = False,
 ) -> QueryParse:
     """Rules parse of ``q`` merged with explicit filters.
@@ -818,6 +822,7 @@ async def parse_query(
         parse_model=parse_model,
         settings=settings,
         force_fallback=force_fallback,
+        user_id=user_id,
     )
     return refined or base
 

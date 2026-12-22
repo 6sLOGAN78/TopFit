@@ -1,0 +1,214 @@
+"""Resolve owner-scoped inputs and batch scoring for search and the feed."""
+
+import json
+import struct
+from collections import OrderedDict
+from dataclasses import dataclass, replace
+from datetime import datetime
+from functools import lru_cache
+from typing import Any
+from uuid import UUID
+
+import anyio.to_thread
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from ranker.embeddings.embedder import Embedder
+from ranker.ingest.normalize.company import normalize_company_name
+from ranker.ingest.skills import default_matcher
+from ranker.llm.client import LLMGateway
+from ranker.llm.schemas import CandidateProfile
+from ranker.search.config import RankingConfig
+from ranker.search.models import SearchFilters
+from ranker.search.rank import ProfileCandidate, Ranked, RankUser, apply_company_cap, rank
+from ranker.services.company_tags import company_tags
+from ranker.services.interactions import load_feedback
+from ranker.services.preferences import FeedbackState
+from ranker.services.profile_models import Preferences
+from ranker.services.rerank import rerank
+from ranker.services.rerank_cache import PostgresRerankCache
+
+
+@dataclass(frozen=True)
+class Context:
+    owner: UUID
+    profile: CandidateProfile | None
+    prefs: Preferences
+    vector: list[float]
+    version: str | None
+    feedback: FeedbackState
+
+    def query(self) -> str:
+        if not self.profile:
+            return ""
+        roles = self.prefs.target_roles or self.profile.primary_roles
+        return " ".join([*roles, *self.profile.skills[:8]]) or self.profile.headline or "jobs"
+
+    def filters(self, f: SearchFilters) -> SearchFilters:
+        p = self.prefs
+        return f.model_copy(
+            update=dict(
+                cities=f.cities or p.cities[:10],
+                remote_ok=f.remote_ok or (not f.cities and "remote" in p.remote_types),
+                work_modes=f.work_modes or p.remote_types,
+                seniority=f.seniority or p.seniority,
+                employment_types=f.employment_types or p.employment_types,
+                min_salary_lpa=f.min_salary_lpa
+                if f.min_salary_lpa is not None
+                else p.min_salary_inr_annual // 100000
+                if p.min_salary_inr_annual
+                else None,
+            )
+        )
+
+
+async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
+    async with engine.connect() as conn:
+        row = (
+            (
+                await conn.execute(
+                    text("""SELECT profile,preferences,profile_hash,embedding_model,
+        embedding::text AS vec FROM user_profiles WHERE user_id=:owner"""),
+                    {"owner": owner},
+                )
+            )
+            .mappings()
+            .first()
+        )
+        state = await load_feedback(conn, owner)
+    return Context(
+        owner,
+        CandidateProfile.model_validate(row["profile"]) if row and row["profile"] else None,
+        Preferences.model_validate(row["preferences"]) if row else Preferences(),
+        json.loads(row["vec"]) if row and row["vec"] and row["embedding_model"] == model else [],
+        row["profile_hash"] if row else None,
+        state,
+    )
+
+
+_titles: OrderedDict[tuple[str, str], list[float]] = OrderedDict()
+
+
+@lru_cache(maxsize=4096)
+def title_skills(title: str) -> tuple[str, ...]:
+    return tuple(default_matcher().extract(title))
+
+
+async def vectors(
+    embedder: Embedder, model: str, titles: list[str], roles: list[str]
+) -> dict[str, list[float]]:
+    # Cache only public titles. User-written roles stay local to this request.
+    found = {t: _titles[model, t] for t in titles if (model, t) in _titles}
+    missing = list(dict.fromkeys(t for t in titles + roles if t not in found))
+    if missing:
+        result = await anyio.to_thread.run_sync(embedder.embed, missing)
+        found.update(zip(missing, result, strict=True))
+    for title in titles:
+        _titles[model, title] = found[title]
+        _titles.move_to_end((model, title))
+    while len(_titles) > 4096:
+        _titles.popitem(last=False)
+    return found
+
+
+async def personalize(
+    engine: AsyncEngine,
+    embedder: Embedder | None,
+    model: str,
+    gateway: LLMGateway | None,
+    ctx: Context,
+    cfg: RankingConfig,
+    now: datetime,
+    q: str,
+    qvec: list[float] | None,
+    filters: SearchFilters,
+    rows: dict[int, Any],
+    hits: dict[int, Any],
+    feed: bool,
+    query_skills: list[str],
+    salary: int | None,
+) -> tuple[list[Ranked], bool]:
+    p, profile, fb = ctx.prefs, ctx.profile, ctx.feedback
+    if profile is None:
+        raise ValueError("approved profile required")
+    roles = p.target_roles or profile.primary_roles
+    ids = [i for i in hits if i not in fb.saved_ids and i not in fb.skipped_ids][:100]
+    degraded = False
+    vecs: dict[str, list[float]] = {}
+    if embedder:
+        try:
+            vecs = await vectors(embedder, model, [rows[i]["title"] for i in ids], roles)
+        except Exception:
+            degraded = True
+    user = RankUser(
+        now=now,
+        query_vector=qvec or [],
+        role_vectors=[vecs[r] for r in roles if r in vecs],
+        skills=profile.skills,
+        must_have_skills=p.must_have_skills,
+        seniority=filters.seniority or [profile.seniority],
+        cities=filters.cities,
+        remote_types=filters.work_modes,
+        min_salary_inr_annual=salary,
+        exclude_industries=p.exclude_industries,
+        avoid_company_stages=p.avoid_company_stages,
+        disliked_companies=[normalize_company_name(name) for name in p.disliked_companies],
+        avoided_skills=fb.avoided_skills.difference(query_skills),
+        avoided_cities=fb.avoided_cities.difference(filters.cities),
+        avoided_seniority=fb.avoided_seniority.difference(filters.seniority),
+        feed=feed,
+    )
+    tags = company_tags().companies
+    candidates: list[ProfileCandidate] = []
+    for i in ids:
+        r = rows[i]
+        key = r["company_key"] or f"job-{i}"
+        tag = tags.get(key)
+        candidates.append(
+            ProfileCandidate(
+                id=i,
+                company_key=key,
+                posted_or_first_seen=r["posted_at"] or r["first_seen_at"],
+                lex_rank=hits[i].lex_rank,
+                embedding=struct.unpack_from(">384f", r["vec"], 4) if r["vec"] else (),
+                title_embedding=vecs.get(r["title"], []),
+                skills=r["skills"] or [],
+                title_skills=title_skills(r["title"]),
+                seniority=r["seniority"],
+                cities=r["cities"] or ([r["city"]] if r["city"] else []),
+                remote_type=r["remote_type"],
+                salary_max_inr_annual=r["salary_max_inr_annual"],
+                industry=tag.industry if tag else None,
+                stage=tag.stage if tag else "unknown",
+            )
+        )
+    shortlist = rank(candidates, user, cfg, diversify=False)
+    if cfg.rerank.enabled and shortlist:
+        if gateway is None:
+            degraded = True
+        else:
+            jobs: dict[int, dict[str, object]] = {}
+            for ranked in shortlist[: cfg.rerank.top_n]:
+                c = ranked.candidate
+                jobs[c.id] = {
+                    "title": rows[c.id]["title"],
+                    "skills": c.skills,
+                    "cities": c.cities,
+                    "content_hash": rows[c.id]["content_hash"],
+                    "seniority": c.seniority,
+                }
+            outcome = await rerank(
+                gateway=gateway,
+                cache=PostgresRerankCache(engine),
+                config=cfg.rerank,
+                owner=ctx.owner,
+                profile_hash=f"{ctx.version}:{fb.preference_hash}",
+                profile={"skills": profile.skills, "roles": roles, "seniority": profile.seniority},
+                query=q,
+                filters=filters.model_dump(),
+                jobs=jobs,
+            )
+            degraded |= outcome.degraded
+            if outcome.scores:
+                return rank(candidates, replace(user, relevance=outcome.scores), cfg), degraded
+    return apply_company_cap(shortlist, cfg.diversity.max_per_company_top10), degraded

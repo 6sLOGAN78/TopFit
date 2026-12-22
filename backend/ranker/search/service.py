@@ -42,6 +42,7 @@ from ranker.search.parse import lex_text_for, parse_query
 from ranker.search.rank import Candidate, Scored, apply_company_cap, score_candidates, why_matched
 from ranker.search.sql import (
     HYDRATE_SQL,
+    PERSONAL_HYDRATE_SQL,
     Legs,
     apply_vector_mode,
     build_hybrid_sql,
@@ -50,6 +51,7 @@ from ranker.search.sql import (
     resolve_tsqueries,
     skill_tokens,
 )
+from ranker.services.recommendations import Context, load_context, personalize
 from ranker.settings import Settings
 
 log = structlog.get_logger("ranker.search")
@@ -74,9 +76,10 @@ SOURCE_DISPLAY_NAMES = {
 }
 
 _INSERT_LOG = text(
-    "INSERT INTO search_logs (guest_id, surface, query_text, filters, parse, pipeline_version, "
+    "INSERT INTO search_logs (guest_id, user_id, surface, query_text, filters, parse, "
+    "pipeline_version, "
     "results, ranked_ids, set_aside, lex_hits, vec_hits, degraded, latency_ms) "
-    "VALUES (:guest_id, 'search', :q, CAST(:filters AS jsonb), CAST(:parse AS jsonb), :pv, "
+    "VALUES (:guest_id, :owner, :surface, :q, CAST(:filters AS jsonb), CAST(:parse AS jsonb), :pv, "
     "CAST(:results AS jsonb), CAST(:ranked AS bigint[]), CAST(:set_aside AS jsonb), "
     ":lex_hits, :vec_hits, :degraded, :latency_ms) RETURNING id"
 )
@@ -90,6 +93,8 @@ class SearchRequest:
     parse_model: ParseModel = "haiku"
     cursor: str | None = None
     guest_id: UUID | None = None
+    user_id: UUID | None = None
+    feed: bool = False
 
 
 @dataclass(frozen=True)
@@ -246,13 +251,20 @@ def _read_cursor(secret: str, cursor: str) -> tuple[UUID, int]:
 
 
 _LOAD_LOG = text(
-    "SELECT query_text, filters, parse, ranked_ids, pipeline_version, degraded "
+    "SELECT user_id,surface,results,query_text, filters, parse, ranked_ids, pipeline_version, "
+    "degraded "
     "FROM search_logs WHERE id = :id"
 )
 
 
 async def _cursor_page(
-    engine: AsyncEngine, settings: Settings, cursor: str, cfg: RankingConfig, now: datetime
+    engine: AsyncEngine,
+    settings: Settings,
+    cursor: str,
+    cfg: RankingConfig,
+    now: datetime,
+    req: SearchRequest,
+    ctx: Context | None,
 ) -> SearchResponse:
     """Hydrate the next page of a stored ranking; no retrieval and no new search_logs row."""
     secret = settings.session_secret.get_secret_value()
@@ -260,11 +272,23 @@ async def _cursor_page(
     size = cfg.page_size
     async with engine.connect() as conn:
         row = (await conn.execute(_LOAD_LOG, {"id": sid})).mappings().first()
-        if row is None:
+        if (
+            row is None
+            or row["user_id"] != req.user_id
+            or row["surface"] != ("feed" if req.feed else "search")
+            or (ctx and row["parse"].get("profile_hash") != ctx.version)
+        ):
             raise HTTPException(status_code=422, detail="invalid_cursor")
         ranked_raw: list[Any] = list(row["ranked_ids"] or [])
         ranked = [int(i) for i in ranked_raw]
         page_ids = ranked[off : off + size]
+        evidence = {r["job_id"]: r.get("evidence", {}) for r in row["results"]}
+        if ctx:
+            page_ids = [
+                i
+                for i in page_ids
+                if i not in ctx.feedback.saved_ids and i not in ctx.feedback.skipped_ids
+            ]
         hydrated: dict[int, Any] = {}
         if page_ids:
             rows = (await conn.execute(HYDRATE_SQL, {"ids": page_ids})).mappings().all()
@@ -288,7 +312,7 @@ async def _cursor_page(
             posted=r["posted_at"] or r["first_seen_at"],
             now=now,
         )
-        items.append(job)
+        items.append(job.model_copy(update=evidence.get(jid, {})))
     nxt = off + size
     return SearchResponse(
         items=items,
@@ -334,13 +358,16 @@ async def search(
     started = time.perf_counter()
     cfg = ranking_config()
     now = options.now or datetime.now(UTC)
+    ctx = await load_context(engine, req.user_id, settings.embed_model) if req.user_id else None
     if req.cursor:
-        return await _cursor_page(engine, settings, req.cursor, cfg, now)
+        return await _cursor_page(engine, settings, req.cursor, cfg, now, req, ctx)
     page_size = options.page_size or cfg.page_size
     ret = cfg.retrieval
     pv = pipeline_version(PROMPT_VERSION)
     filters = req.filters or SearchFilters()
-    q = req.q.strip()
+    if req.feed and (not ctx or not ctx.profile):
+        raise HTTPException(409, "profile_required")
+    q = ctx.query() if ctx and req.feed else req.q.strip()
     if not q:
         return _empty_response(filters, cfg, pv)
 
@@ -352,19 +379,34 @@ async def search(
         engine=engine,
         gateway=gateway,
         parse_model=req.parse_model,
+        user_id=req.user_id,
         settings=settings,
     )
     parse_ms = int((time.perf_counter() - parse_started) * 1000)
-    filters = parse.filters
+    filters = ctx.filters(parse.filters) if ctx and ctx.profile else parse.filters
     skills = parse.skills
     tokens = skill_tokens(skills, default_matcher())
     compiled = compile_filters(filters, now=now)
 
+    # Keep the exact annual floor, even though public chips use whole lakhs.
+    salary = filters.min_salary_lpa * 100000 if filters.min_salary_lpa is not None else None
+    if (
+        ctx
+        and ctx.profile
+        and parse.filters.min_salary_lpa is None
+        and ctx.prefs.min_salary_inr_annual
+    ):
+        salary = ctx.prefs.min_salary_inr_annual
+        compiled.params["f_min_inr"] = salary
     degraded = parse.degraded
-    qvec: list[float] | None = None
-    if embedder is not None:
+    qvec: list[float] | None = ctx.vector if req.feed and ctx and ctx.vector else None
+    if qvec is None and embedder is not None:
         try:
-            qvec = await _embed(embedder, settings.embed_model, parse.embed_text or q)
+            qvec = (
+                (await anyio.to_thread.run_sync(embedder.embed, [parse.embed_text or q]))[0]
+                if ctx
+                else await _embed(embedder, settings.embed_model, parse.embed_text or q)
+            )
         except Exception as exc:  # LLM/embedding trouble must never break search
             log.error("query_embed_failed", error_type=type(exc).__name__)
     if qvec is None:
@@ -455,9 +497,53 @@ async def search(
         fused_ids = [int(r.id) for r in fused]
         hydrated: dict[int, Any] = {}
         if fused_ids:
-            rows = (await conn.execute(HYDRATE_SQL, {"ids": fused_ids})).mappings().all()
+            rows = (
+                (
+                    await conn.execute(
+                        PERSONAL_HYDRATE_SQL if ctx and ctx.profile else HYDRATE_SQL,
+                        {"ids": fused_ids},
+                    )
+                )
+                .mappings()
+                .all()
+            )
             hydrated = {int(r["id"]): r for r in rows}
-        hits = {int(r.id): r for r in fused if int(r.id) in hydrated}
+    hits = {int(r.id): r for r in fused if int(r.id) in hydrated}
+    evidence: dict[int, dict[str, Any]] = {}
+    if ctx and ctx.profile:
+        ranked, failed = await personalize(
+            engine,
+            embedder,
+            settings.embed_model,
+            gateway,
+            ctx,
+            cfg,
+            now,
+            q,
+            qvec,
+            filters,
+            hydrated,
+            hits,
+            req.feed,
+            skills,
+            salary,
+        )
+        degraded |= failed
+        skills = ctx.profile.skills
+        scored: list[Scored] = []
+        for item in ranked:
+            jid = item.candidate.id
+            evidence[jid] = dict(
+                fit_label=item.fit_label,
+                reasons=item.reasons,
+                missing_skills=item.missing_skills,
+                concerns=item.concerns,
+                feature_contributions=item.feature_contributions,
+            )
+            scored.append(
+                Scored(_candidate(hydrated[jid], hits[jid]), item.score, dict(item.features))
+            )
+    else:
         cands = [_candidate(hydrated[i], hits[i]) for i in fused_ids if i in hydrated]
         if options.apply_signals:
             scored = score_candidates(
@@ -486,46 +572,55 @@ async def search(
                 )
                 for c in cands
             ]
-        ranked_ids = [sc.candidate.id for sc in scored]
-        q_terms = _query_terms(q)
-        items: list[JobResult] = []
-        results: list[dict[str, Any]] = []
-        for rank, sc in enumerate(scored[:page_size], start=1):
-            row = hydrated[sc.candidate.id]
-            job = _job_result(row, skills)
-            job.why_matched = why_matched(
-                matched_terms=_matched_terms(row, job, q_terms),
-                place=_place(row),
-                posted=row["posted_at"] or row["first_seen_at"],
-                now=now,
-            )
-            items.append(job)
-            results.append(
-                {
-                    "job_id": sc.candidate.id,
-                    "rank": rank,
-                    "score": sc.score,
-                    "features": sc.features,
-                }
-            )
-        lex_hits = sum(1 for r in fused if r.lex_rank is not None)
-        vec_hits = sum(1 for r in fused if r.vec_rank is not None)
-        latency_ms = int((time.perf_counter() - started) * 1000)
-        parsed = ParsedSummary(
-            chips=parse.chips,
-            parse_source=parse.parse_source,
-            skills=skills,
-            filters=filters,
-            cached=parse.cached,
+    ranked_ids = [sc.candidate.id for sc in scored]
+    q_terms = _query_terms(q)
+    items: list[JobResult] = []
+    results: list[dict[str, Any]] = []
+    for rank, sc in enumerate(scored if evidence else scored[:page_size], start=1):
+        row = hydrated[sc.candidate.id]
+        job = _job_result(row, skills)
+        job.why_matched = why_matched(
+            matched_terms=_matched_terms(row, job, q_terms),
+            place=_place(row),
+            posted=row["posted_at"] or row["first_seen_at"],
+            now=now,
         )
-        log_id: UUID | None = None
-        if options.log:
+        if rank <= page_size:
+            items.append(job.model_copy(update=evidence.get(job.id, {})))
+        results.append(
+            {
+                "job_id": sc.candidate.id,
+                "rank": rank,
+                "score": sc.score,
+                "features": sc.features,
+                **({"evidence": evidence[job.id]} if evidence else {}),
+            }
+        )
+    lex_hits = sum(1 for r in fused if r.lex_rank is not None)
+    vec_hits = sum(1 for r in fused if r.vec_rank is not None)
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    parsed = ParsedSummary(
+        chips=parse.chips,
+        parse_source=parse.parse_source,
+        skills=skills,
+        filters=filters,
+        cached=parse.cached,
+    )
+    log_id: UUID | None = None
+    if options.log:
+        async with engine.begin() as conn:
+            if req.user_id and not await conn.scalar(
+                text("SELECT id FROM users WHERE id=:id FOR KEY SHARE"), {"id": req.user_id}
+            ):
+                raise HTTPException(401, "session_required")
             log_id = (
                 await conn.execute(
                     _INSERT_LOG,
                     {
                         "guest_id": req.guest_id,
-                        "q": q[:MAX_LOGGED_QUERY_CHARS],
+                        "owner": req.user_id,
+                        "surface": "feed" if req.feed else "search",
+                        "q": "" if req.feed else q[:MAX_LOGGED_QUERY_CHARS],
                         "filters": json.dumps(
                             {
                                 **filters.model_dump(),
@@ -535,6 +630,7 @@ async def search(
                         "parse": json.dumps(
                             {
                                 "source": parsed.parse_source,
+                                **({"profile_hash": ctx.version} if ctx else {}),
                                 "provider": None,
                                 "cached": parse.cached,
                                 "fallback": parse.fallback,

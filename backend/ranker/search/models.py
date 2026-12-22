@@ -100,6 +100,11 @@ class JobResult(_Model):
     first_seen_at: datetime
     last_seen_at: datetime
     why_matched: str
+    fit_label: Literal["Strong fit", "Good fit", "Stretch"] | None = None
+    reasons: list[str] = []
+    missing_skills: list[str] = []
+    concerns: list[str] = []
+    feature_contributions: dict[str, float] = {}
 
 
 class SetAsideCount(_Model):

@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import StringConstraints
 
+from ranker.api.auth import optional_user
 from ranker.search.config import pipeline_version, ranking_config
 from ranker.search.models import (
     MAX_QUERY_CHARS,
@@ -94,6 +95,7 @@ async def search_jobs(
             pipeline_version=pipeline_version(PROMPT_VERSION),
         )
     req = SearchRequest(
+        user_id=await optional_user(request),
         q=cleaned,
         filters=filters,
         auto_filters=auto,

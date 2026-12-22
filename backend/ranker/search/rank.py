@@ -163,6 +163,9 @@ class RankUser:
     exclude_industries: Sequence[str] = ()
     avoid_company_stages: Sequence[str] = ()
     disliked_companies: Sequence[str] = ()
+    avoided_cities: frozenset[str] = frozenset()
+    avoided_skills: frozenset[str] = frozenset()
+    avoided_seniority: frozenset[str] = frozenset()
     feedback_vector: Vector = ()
     skipped_ids: frozenset[int] = frozenset()
     saved_ids: frozenset[int] = frozenset()
@@ -194,6 +197,10 @@ def _cos(a: Vector, b: Vector) -> float | None:
         raise ValueError("non-finite vector")
     if not x or not y:
         return None
+    # Normalized model outputs permit a fast dot product. Keep the scaled
+    # path for extremely large or small inputs where norms can overflow.
+    if 1e-100 < x < 1e100 and 1e-100 < y < 1e100:
+        return max(-1.0, min(1.0, math.sumprod(a, b) / (x * y)))
     return max(-1.0, min(1.0, math.fsum((i / x) * (j / y) for i, j in zip(a, b, strict=True))))
 
 
@@ -244,6 +251,12 @@ def _features(
     overlap = sum(w for s, w in weights.items() if s in u.skills)
     roles = [v for role in u.role_vectors if (v := _cos(role, c.title_embedding)) is not None]
     age = max(0.0, (u.now - c.posted_or_first_seen).total_seconds() / SECONDS_PER_DAY)
+    if (
+        u.avoided_cities.intersection(c.cities)
+        or u.avoided_skills.intersection(c.skills)
+        or c.seniority in u.avoided_seniority
+    ):
+        feedback = 0.0
     return dict(
         sem=sem,
         lex=lex,

@@ -73,6 +73,16 @@ export type Chip = {
 };
 
 /**
+ * DeleteAccount
+ */
+export type DeleteAccount = {
+    /**
+     * Confirm
+     */
+    confirm: 'DELETE';
+};
+
+/**
  * Education
  */
 export type Education = {
@@ -226,6 +236,10 @@ export type JobResult = {
      */
     company: string | null;
     /**
+     * Concerns
+     */
+    concerns?: Array<string>;
+    /**
      * Country Code
      */
     country_code: string | null;
@@ -234,9 +248,19 @@ export type JobResult = {
      */
     employment_type: 'full_time' | 'part_time' | 'contract' | 'internship' | 'unknown';
     /**
+     * Feature Contributions
+     */
+    feature_contributions?: {
+        [key: string]: number;
+    };
+    /**
      * First Seen At
      */
     first_seen_at: string;
+    /**
+     * Fit Label
+     */
+    fit_label?: 'Strong fit' | 'Good fit' | 'Stretch' | null;
     /**
      * Ghost Reasons
      */
@@ -254,6 +278,10 @@ export type JobResult = {
      */
     matched_skills: Array<string>;
     /**
+     * Missing Skills
+     */
+    missing_skills?: Array<string>;
+    /**
      * Onsite Days Per Week
      */
     onsite_days_per_week: number | null;
@@ -261,6 +289,10 @@ export type JobResult = {
      * Posted At
      */
     posted_at: string | null;
+    /**
+     * Reasons
+     */
+    reasons?: Array<string>;
     /**
      * Remote Eligibility
      */
@@ -540,6 +572,10 @@ export type SavedJob = {
      */
     company: string | null;
     /**
+     * Concerns
+     */
+    concerns?: Array<string>;
+    /**
      * Country Code
      */
     country_code: string | null;
@@ -548,9 +584,19 @@ export type SavedJob = {
      */
     employment_type: 'full_time' | 'part_time' | 'contract' | 'internship' | 'unknown';
     /**
+     * Feature Contributions
+     */
+    feature_contributions?: {
+        [key: string]: number;
+    };
+    /**
      * First Seen At
      */
     first_seen_at: string;
+    /**
+     * Fit Label
+     */
+    fit_label?: 'Strong fit' | 'Good fit' | 'Stretch' | null;
     /**
      * Ghost Reasons
      */
@@ -568,6 +614,10 @@ export type SavedJob = {
      */
     matched_skills: Array<string>;
     /**
+     * Missing Skills
+     */
+    missing_skills?: Array<string>;
+    /**
      * Onsite Days Per Week
      */
     onsite_days_per_week: number | null;
@@ -575,6 +625,10 @@ export type SavedJob = {
      * Posted At
      */
     posted_at: string | null;
+    /**
+     * Reasons
+     */
+    reasons?: Array<string>;
     /**
      * Remote Eligibility
      */
@@ -792,6 +846,43 @@ export type TriggerIngestApiAdminIngestSourcePostResponses = {
 };
 
 export type TriggerIngestApiAdminIngestSourcePostResponse = TriggerIngestApiAdminIngestSourcePostResponses[keyof TriggerIngestApiAdminIngestSourcePostResponses];
+
+export type DeleteAccountApiAuthAccountDeleteData = {
+    body: DeleteAccount;
+    path?: never;
+    query?: never;
+    url: '/api/auth/account';
+};
+
+export type DeleteAccountApiAuthAccountDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Origin or CSRF verification failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteAccountApiAuthAccountDeleteError = DeleteAccountApiAuthAccountDeleteErrors[keyof DeleteAccountApiAuthAccountDeleteErrors];
+
+export type DeleteAccountApiAuthAccountDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAccountApiAuthAccountDeleteResponse = DeleteAccountApiAuthAccountDeleteResponses[keyof DeleteAccountApiAuthAccountDeleteResponses];
 
 export type BootstrapGuestApiAuthGuestPostData = {
     body?: never;
@@ -1173,6 +1264,36 @@ export type ReadyzApiReadyzGetResponses = {
 };
 
 export type ReadyzApiReadyzGetResponse = ReadyzApiReadyzGetResponses[keyof ReadyzApiReadyzGetResponses];
+
+export type RecommendationsApiRecommendationsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
+    url: '/api/recommendations';
+};
+
+export type RecommendationsApiRecommendationsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type RecommendationsApiRecommendationsGetError = RecommendationsApiRecommendationsGetErrors[keyof RecommendationsApiRecommendationsGetErrors];
+
+export type RecommendationsApiRecommendationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchResponse;
+};
+
+export type RecommendationsApiRecommendationsGetResponse = RecommendationsApiRecommendationsGetResponses[keyof RecommendationsApiRecommendationsGetResponses];
 
 export type SavedJobsApiSavedGetData = {
     body?: never;

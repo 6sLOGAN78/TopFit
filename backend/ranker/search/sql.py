@@ -289,3 +289,10 @@ HYDRATE_SQL = text(
     "FROM jobs j LEFT JOIN companies c ON c.id = j.company_id "
     "WHERE j.id = ANY(CAST(:ids AS bigint[])) AND j.status = 'active'"
 )
+
+
+PERSONAL_HYDRATE_SQL = text(
+    HYDRATE_SQL.text.replace(
+        "SELECT j.id,", "SELECT j.id, vector_send(j.embedding) AS vec, j.content_hash,", 1
+    )
+)

@@ -143,6 +143,20 @@
         "title": "Chip",
         "type": "object"
       },
+      "DeleteAccount": {
+        "properties": {
+          "confirm": {
+            "const": "DELETE",
+            "title": "Confirm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "DeleteAccount",
+        "type": "object"
+      },
       "Education": {
         "additionalProperties": false,
         "properties": {
@@ -436,6 +450,14 @@
             ],
             "title": "Company"
           },
+          "concerns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Concerns",
+            "type": "array"
+          },
           "country_code": {
             "anyOf": [
               {
@@ -458,10 +480,34 @@
             "title": "Employment Type",
             "type": "string"
           },
+          "feature_contributions": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Feature Contributions",
+            "type": "object"
+          },
           "first_seen_at": {
             "format": "date-time",
             "title": "First Seen At",
             "type": "string"
+          },
+          "fit_label": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Strong fit",
+                  "Good fit",
+                  "Stretch"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Label"
           },
           "ghost_reasons": {
             "items": {
@@ -491,6 +537,14 @@
             "title": "Matched Skills",
             "type": "array"
           },
+          "missing_skills": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Skills",
+            "type": "array"
+          },
           "onsite_days_per_week": {
             "anyOf": [
               {
@@ -513,6 +567,14 @@
               }
             ],
             "title": "Posted At"
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
           },
           "remote_eligibility": {
             "enum": [
@@ -1114,6 +1176,14 @@
             ],
             "title": "Company"
           },
+          "concerns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Concerns",
+            "type": "array"
+          },
           "country_code": {
             "anyOf": [
               {
@@ -1136,10 +1206,34 @@
             "title": "Employment Type",
             "type": "string"
           },
+          "feature_contributions": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Feature Contributions",
+            "type": "object"
+          },
           "first_seen_at": {
             "format": "date-time",
             "title": "First Seen At",
             "type": "string"
+          },
+          "fit_label": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Strong fit",
+                  "Good fit",
+                  "Stretch"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Label"
           },
           "ghost_reasons": {
             "items": {
@@ -1169,6 +1263,14 @@
             "title": "Matched Skills",
             "type": "array"
           },
+          "missing_skills": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Skills",
+            "type": "array"
+          },
           "onsite_days_per_week": {
             "anyOf": [
               {
@@ -1191,6 +1293,14 @@
               }
             ],
             "title": "Posted At"
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
           },
           "remote_eligibility": {
             "enum": [
@@ -1664,6 +1774,70 @@
         "summary": "Trigger Ingest",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/auth/account": {
+      "delete": {
+        "operationId": "delete_account_api_auth_account_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Origin or CSRF verification failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete Account",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -2386,6 +2560,56 @@
           }
         },
         "summary": "Readyz"
+      }
+    },
+    "/api/recommendations": {
+      "get": {
+        "operationId": "recommendations_api_recommendations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recommendations",
+        "tags": [
+          "recommendations"
+        ]
       }
     },
     "/api/saved": {

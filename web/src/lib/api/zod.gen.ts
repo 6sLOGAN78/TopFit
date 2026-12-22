@@ -25,6 +25,13 @@ export const zChip = z.object({
 });
 
 /**
+ * DeleteAccount
+ */
+export const zDeleteAccount = z.object({
+    confirm: z.literal('DELETE')
+});
+
+/**
  * Education
  */
 export const zEducation = z.object({
@@ -114,6 +121,7 @@ export const zJobResult = z.object({
     cities: z.array(z.string()),
     city: z.string().nullable(),
     company: z.string().nullable(),
+    concerns: z.array(z.string()).optional().default([]),
     country_code: z.string().nullable(),
     employment_type: z.enum([
         'full_time',
@@ -122,7 +130,13 @@ export const zJobResult = z.object({
         'internship',
         'unknown'
     ]),
+    feature_contributions: z.record(z.string(), z.number()).optional().default({}),
     first_seen_at: z.iso.datetime({ offset: true }),
+    fit_label: z.enum([
+        'Strong fit',
+        'Good fit',
+        'Stretch'
+    ]).nullish(),
     ghost_reasons: z.array(z.enum([
         'stale_60d',
         'reposted_3x',
@@ -131,8 +145,10 @@ export const zJobResult = z.object({
     id: z.int(),
     last_seen_at: z.iso.datetime({ offset: true }),
     matched_skills: z.array(z.string()),
+    missing_skills: z.array(z.string()).optional().default([]),
     onsite_days_per_week: z.int().nullable(),
     posted_at: z.iso.datetime({ offset: true }).nullable(),
+    reasons: z.array(z.string()).optional().default([]),
     remote_eligibility: z.enum([
         'worldwide',
         'india',
@@ -306,6 +322,7 @@ export const zSavedJob = z.object({
     city: z.string().nullable(),
     closed: z.boolean(),
     company: z.string().nullable(),
+    concerns: z.array(z.string()).optional().default([]),
     country_code: z.string().nullable(),
     employment_type: z.enum([
         'full_time',
@@ -314,7 +331,13 @@ export const zSavedJob = z.object({
         'internship',
         'unknown'
     ]),
+    feature_contributions: z.record(z.string(), z.number()).optional().default({}),
     first_seen_at: z.iso.datetime({ offset: true }),
+    fit_label: z.enum([
+        'Strong fit',
+        'Good fit',
+        'Stretch'
+    ]).nullish(),
     ghost_reasons: z.array(z.enum([
         'stale_60d',
         'reposted_3x',
@@ -323,8 +346,10 @@ export const zSavedJob = z.object({
     id: z.int(),
     last_seen_at: z.iso.datetime({ offset: true }),
     matched_skills: z.array(z.string()),
+    missing_skills: z.array(z.string()).optional().default([]),
     onsite_days_per_week: z.int().nullable(),
     posted_at: z.iso.datetime({ offset: true }).nullable(),
+    reasons: z.array(z.string()).optional().default([]),
     remote_eligibility: z.enum([
         'worldwide',
         'india',
@@ -491,6 +516,13 @@ export const zTriggerIngestApiAdminIngestSourcePostQuery = z.object({
  */
 export const zTriggerIngestApiAdminIngestSourcePostResponse = z.record(z.string(), z.int());
 
+export const zDeleteAccountApiAuthAccountDeleteBody = zDeleteAccount;
+
+/**
+ * Successful Response
+ */
+export const zDeleteAccountApiAuthAccountDeleteResponse = z.void();
+
 /**
  * Successful Response
  */
@@ -583,6 +615,15 @@ export const zUploadResumeApiProfileResumePostResponse = zResumeDraft;
  * Successful Response
  */
 export const zReadyzApiReadyzGetResponse = zReadyzResponse;
+
+export const zRecommendationsApiRecommendationsGetQuery = z.object({
+    cursor: z.string().max(300).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zRecommendationsApiRecommendationsGetResponse = zSearchResponse;
 
 export const zSavedJobsApiSavedGetQuery = z.object({
     cursor: z.int().gt(0).lte(9223372036854776000).nullish(),

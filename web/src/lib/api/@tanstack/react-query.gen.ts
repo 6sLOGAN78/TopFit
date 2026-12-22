@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { bootstrapGuestApiAuthGuestPost, createInteractionApiInteractionsPost, deleteResumeApiProfileResumeDelete, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
+import { bootstrapGuestApiAuthGuestPost, createInteractionApiInteractionsPost, deleteAccountApiAuthAccountDelete, deleteResumeApiProfileResumeDelete, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, metaApiMetaGet, type Options, readyzApiReadyzGet, recommendationsApiRecommendationsGet, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteError, DeleteAccountApiAuthAccountDeleteResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
 
 /**
  * Trigger Ingest
@@ -13,6 +13,23 @@ export const triggerIngestApiAdminIngestSourcePostMutation = (options?: Partial<
     const mutationOptions: UseMutationOptions<TriggerIngestApiAdminIngestSourcePostResponse, TriggerIngestApiAdminIngestSourcePostError, Options<TriggerIngestApiAdminIngestSourcePostData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await triggerIngestApiAdminIngestSourcePost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Account
+ */
+export const deleteAccountApiAuthAccountDeleteMutation = (options?: Partial<Options<DeleteAccountApiAuthAccountDeleteData>>): UseMutationOptions<DeleteAccountApiAuthAccountDeleteResponse, DeleteAccountApiAuthAccountDeleteError, Options<DeleteAccountApiAuthAccountDeleteData>> => {
+    const mutationOptions: UseMutationOptions<DeleteAccountApiAuthAccountDeleteResponse, DeleteAccountApiAuthAccountDeleteError, Options<DeleteAccountApiAuthAccountDeleteData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAccountApiAuthAccountDelete({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -311,6 +328,54 @@ export const readyzApiReadyzGetOptions = (options?: Options<ReadyzApiReadyzGetDa
     },
     queryKey: readyzApiReadyzGetQueryKey(options)
 });
+
+export const recommendationsApiRecommendationsGetQueryKey = (options?: Options<RecommendationsApiRecommendationsGetData>) => createQueryKey('recommendationsApiRecommendationsGet', options);
+
+/**
+ * Recommendations
+ */
+export const recommendationsApiRecommendationsGetOptions = (options?: Options<RecommendationsApiRecommendationsGetData>) => queryOptions<RecommendationsApiRecommendationsGetResponse, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, ReturnType<typeof recommendationsApiRecommendationsGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await recommendationsApiRecommendationsGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: recommendationsApiRecommendationsGetQueryKey(options)
+});
+
+export const recommendationsApiRecommendationsGetInfiniteQueryKey = (options?: Options<RecommendationsApiRecommendationsGetData>): QueryKey<Options<RecommendationsApiRecommendationsGetData>> => createQueryKey('recommendationsApiRecommendationsGet', options, true);
+
+/**
+ * Recommendations
+ */
+export const recommendationsApiRecommendationsGetInfiniteOptions = (options?: Options<RecommendationsApiRecommendationsGetData>) => {
+    const opts = infiniteQueryOptions<RecommendationsApiRecommendationsGetResponse, RecommendationsApiRecommendationsGetError, InfiniteData<RecommendationsApiRecommendationsGetResponse>, QueryKey<Options<RecommendationsApiRecommendationsGetData>>, string | null | Pick<QueryKey<Options<RecommendationsApiRecommendationsGetData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<RecommendationsApiRecommendationsGetData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await recommendationsApiRecommendationsGet({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: recommendationsApiRecommendationsGetInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 export const savedJobsApiSavedGetQueryKey = (options?: Options<SavedJobsApiSavedGetData>) => createQueryKey('savedJobsApiSavedGet', options);
 
