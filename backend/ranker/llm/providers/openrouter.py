@@ -5,6 +5,8 @@ ever placed in the Authorization header; prompts, responses and the key are neve
 """
 
 import asyncio
+import json
+from collections.abc import AsyncIterator, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any, cast
 
@@ -13,7 +15,16 @@ import structlog
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from ranker.llm.errors import LLMAuthError, LLMOutputInvalid, LLMUnavailable
-from ranker.llm.providers import MessageParam, ParsedResult
+from ranker.llm.providers import (
+    BlockDelta,
+    BlockStart,
+    BlockStop,
+    MessageEnd,
+    MessageParam,
+    ParsedResult,
+    StreamEvent,
+    UsageEvent,
+)
 
 log = structlog.get_logger("ranker.llm.openrouter")
 
@@ -86,6 +97,85 @@ def _billed_usage(usage: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _raise_stream_error(err: Any) -> None:
+    """Map an in-stream ``error`` event to the gateway errors."""
+    info: dict[str, Any] = cast(dict[str, Any], err) if isinstance(err, dict) else {}
+    kind = str(info.get("error_type") or info.get("type") or "")
+    if kind in ("authentication", "permission_denied", "authentication_error"):
+        raise LLMAuthError("openrouter auth failed")
+    if kind in ("invalid_request", "invalid_request_error"):
+        raise LLMOutputInvalid("openrouter bad request")
+    # Overloaded, rate limited, provider disconnects and anything unrecognised: retryable.
+    raise LLMUnavailable(f"openrouter stream error: {kind or 'unknown'}")
+
+
+class _MessagesStreamMapper:
+    """Maps Anthropic-format SSE events (as OpenRouter ``/messages`` sends) to StreamEvents."""
+
+    def __init__(self) -> None:
+        self.started = False
+        self._usage = [0, 0, 0, 0]  # input, output, cache read, cache write
+        self._cost: Decimal | None = None
+
+    def _snapshot(self) -> UsageEvent:
+        u = self._usage
+        return UsageEvent(u[0], u[1], u[2], u[3], self._cost)
+
+    def _absorb(self, usage: Any, *, full: bool) -> None:
+        if not isinstance(usage, dict):
+            return
+        u = cast(dict[str, Any], usage)
+        for slot, name in (
+            (0, "input_tokens"),
+            (1, "output_tokens"),
+            (2, "cache_read_input_tokens"),
+            (3, "cache_creation_input_tokens"),
+        ):
+            val = _int_or_none(u.get(name))
+            if val is not None and (full or val > 0):
+                self._usage[slot] = val
+        cost = _cost_of(u)
+        if cost is not None:
+            self._cost = cost
+
+    def feed(self, ev: dict[str, Any]) -> list[StreamEvent]:
+        self.started = True
+        kind = ev.get("type")
+        index = _int_or_none(ev.get("index")) or 0
+        if kind == "error" or "error" in ev:
+            _raise_stream_error(ev.get("error"))
+        if kind == "message_start":
+            msg = ev.get("message")
+            self._absorb(msg.get("usage") if isinstance(msg, dict) else None, full=True)  # pyright: ignore[reportUnknownMemberType]
+            return [self._snapshot()]
+        if kind == "content_block_start":
+            block = ev.get("content_block")
+            return [
+                BlockStart(index, cast(dict[str, Any], block) if isinstance(block, dict) else {})
+            ]
+        if kind == "content_block_delta":
+            d = ev.get("delta")
+            delta: dict[str, Any] = cast(dict[str, Any], d) if isinstance(d, dict) else {}
+            dt = delta.get("type")
+            if dt == "text_delta":
+                return [BlockDelta(index, "text", str(delta.get("text", "")))]
+            if dt == "input_json_delta":
+                return [BlockDelta(index, "input_json", str(delta.get("partial_json", "")))]
+            if dt == "thinking_delta":
+                return [BlockDelta(index, "thinking", str(delta.get("thinking", "")))]
+            if dt == "signature_delta":
+                return [BlockDelta(index, "signature", str(delta.get("signature", "")))]
+            return [BlockDelta(index, "other", "")]
+        if kind == "content_block_stop":
+            return [BlockStop(index)]
+        if kind == "message_delta":
+            self._absorb(ev.get("usage"), full=False)
+            d = ev.get("delta")
+            reason = cast(dict[str, Any], d).get("stop_reason") if isinstance(d, dict) else None
+            return [self._snapshot(), MessageEnd(str(reason) if reason else None)]
+        return []  # ping, message_stop, unknown
+
+
 class OpenRouterProvider:
     def __init__(
         self,
@@ -99,11 +189,100 @@ class OpenRouterProvider:
         self._api_key = api_key
         self._timeout_s = timeout_s
         self._url = base_url.rstrip("/") + "/chat/completions"
+        self._messages_url = base_url.rstrip("/") + "/messages"
         self._client = client
         self._retries = retries
 
     def available(self) -> bool:
         return self._api_key is not None and self._api_key.get_secret_value() != ""
+
+    def supports_agent_stream(self, model: str) -> bool:
+        # Agent chat carries personal data: free models may log or train on prompts.
+        return bool(model) and ":free" not in model and model != "openrouter/free"
+
+    async def stream_round(
+        self,
+        *,
+        model: str,
+        system: Sequence[Mapping[str, Any]],
+        tools: Sequence[Mapping[str, Any]],
+        messages: list[MessageParam],
+        max_tokens: int,
+    ) -> AsyncIterator[StreamEvent]:
+        """One streamed agent round over OpenRouter's Anthropic-compatible ``/messages``.
+
+        That endpoint takes and returns Anthropic content blocks, so thinking blocks (with
+        signatures), tool_use blocks and per-block ``cache_control`` pass through unchanged and
+        the event stream matches the Anthropic provider's. Privacy: ``:free`` models are refused
+        and ``provider.data_collection`` is ``deny``. Message content is never logged.
+        """
+        if self._api_key is None or not self.available():
+            raise LLMUnavailable("OPENROUTER_API_KEY not set")
+        if not self.supports_agent_stream(model):
+            raise LLMUnavailable("agent chat refuses free or unknown models")
+        payload: dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "stream": True,
+            "system": list(system),
+            "tools": list(tools),
+            "messages": messages,
+            "thinking": {"type": "between_tools"},
+            "output_config": {"effort": "medium"},
+            "provider": {"data_collection": "deny"},
+        }
+        headers = {
+            **_APP_HEADERS,
+            "Authorization": f"Bearer {self._api_key.get_secret_value()}",
+            "Accept": "text/event-stream",
+        }
+        timeout = httpx.Timeout(self._timeout_s, connect=5.0)
+        owns = self._client is None
+        client = self._client or httpx.AsyncClient(timeout=timeout)
+        mapper = _MessagesStreamMapper()
+        try:
+            for attempt in range(self._retries + 1):
+                try:
+                    async with client.stream(
+                        "POST", self._messages_url, json=payload, headers=headers, timeout=timeout
+                    ) as resp:
+                        code = resp.status_code
+                        if code in (401, 403):
+                            raise LLMAuthError(f"openrouter auth failed ({code})")
+                        if code in (402, 408):  # out of credits, request timeout
+                            raise LLMUnavailable(f"openrouter status {code}")
+                        if code == 429 or code >= 500:
+                            if attempt == self._retries:
+                                raise LLMUnavailable(f"openrouter status {code}")
+                            delay = _retry_delay(resp, attempt)
+                        elif code >= 400:
+                            raise LLMOutputInvalid(f"openrouter bad request ({code})")
+                        else:
+                            async for line in resp.aiter_lines():
+                                if not line.startswith("data:"):
+                                    continue  # SSE comments (keep-alive), event names, blanks
+                                data = line[5:].strip()
+                                if data == "[DONE]":
+                                    return
+                                try:
+                                    obj = json.loads(data)
+                                except ValueError:
+                                    # A lost delta could leave tool JSON valid but wrong.
+                                    raise LLMOutputInvalid("malformed stream event") from None
+                                if isinstance(obj, dict):
+                                    for ev in mapper.feed(cast(dict[str, Any], obj)):
+                                        yield ev
+                            return
+                except (httpx.RequestError, httpx.StreamError) as exc:
+                    # Before any event this is safe to retry; after one it is a truncation.
+                    if mapper.started or attempt == self._retries:
+                        raise LLMUnavailable(type(exc).__name__) from exc
+                    delay = _retry_delay(None, attempt)
+                await asyncio.sleep(delay)
+            raise LLMUnavailable("openrouter retries exhausted")  # pragma: no cover
+        finally:
+            if owns:
+                await client.aclose()
 
     async def _post(self, payload: dict[str, Any]) -> httpx.Response:
         if self._api_key is None:

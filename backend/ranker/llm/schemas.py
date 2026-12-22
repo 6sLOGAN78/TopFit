@@ -129,6 +129,7 @@ __all__ = [
     "QueryParseFallback",
     "RemoteEligibility",
     "Seniority",
+    "StructuredPref",
     "lint_schema",
 ]
 
@@ -232,3 +233,27 @@ class CandidateProfile(ProfileFields):
         if not 0 <= value <= 50:
             raise ValueError("Experience must be between 0 and 50 years")
         return value
+
+
+class StructuredPref(BaseModel):
+    """Typed preference patch for ``update_preferences`` and memory extraction.
+
+    Typed replacement for SPEC 9.4 ``structured: dict | None`` (Claude can only return ``{}``
+    for a dict field). Every field is required but nullable so strict tool schemas stay valid.
+    List fields are additions to the stored preferences, ``min_salary_inr_annual`` is a set,
+    and an empty list or null means no change.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_roles: list[str]
+    cities: list[str]
+    remote_types: list[Literal["onsite", "hybrid", "remote"]]
+    employment_types: list[Literal["full_time", "internship", "contract", "part_time"]]
+    min_salary_inr_annual: int | None
+    seniority: list[ProfileSeniority]
+    include_industries: list[str]
+    exclude_industries: list[str]
+    avoid_company_stages: list[Literal["early", "growth", "late", "public"]]
+    must_have_skills: list[str]
+    disliked_companies: list[str]

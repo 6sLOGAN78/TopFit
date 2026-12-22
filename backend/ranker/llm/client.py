@@ -5,8 +5,9 @@ budget before calling, and degrades via LLMUnavailable / BudgetExceeded.
 """
 
 import asyncio
+import json
 import time
-from collections.abc import Mapping
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
@@ -25,7 +26,16 @@ from ranker.llm.errors import (
     LLMUnavailable,
     UnknownModelPrice,
 )
-from ranker.llm.providers import MessageParam, ParsedResult, Provider
+from ranker.llm.providers import (
+    BlockDelta,
+    BlockStart,
+    BlockStop,
+    MessageEnd,
+    MessageParam,
+    ParsedResult,
+    Provider,
+    UsageEvent,
+)
 from ranker.settings import Settings
 
 log = structlog.get_logger("ranker.llm")
@@ -56,6 +66,33 @@ _RESERVE_SQL = text(
 )
 # Fixed key serialising budget reservations across all gateway instances.
 BUDGET_LOCK_KEY = 727275
+
+
+@dataclass(frozen=True)
+class TextDelta:
+    text: str
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """A complete tool call. Emitted only after its JSON parsed at content_block_stop."""
+
+    id: str
+    name: str
+    input: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class RoundEnd:
+    """End of one model round. ``assistant_content`` holds the raw blocks (including thinking
+    with signatures) to pass back unchanged when continuing the tool loop."""
+
+    stop_reason: str | None
+    assistant_content: list[Any]
+    usage: UsageEvent
+
+
+StreamItem = TextDelta | ToolCall | RoundEnd
 
 
 @dataclass(frozen=True)
@@ -108,6 +145,13 @@ class LLMGateway:
             return self._settings.openrouter_model
         if tier == "fast":
             return self._settings.llm_model_fast
+        return self._settings.llm_model_agent
+
+    def _agent_chat_model(self) -> str:
+        """Model for agent chat. OpenRouter has its own setting (``OPENROUTER_MODEL`` serves
+        every other tier and defaults to a free model, which chat must never use)."""
+        if self._settings.llm_provider == "openrouter":
+            return self._settings.openrouter_agent_model
         return self._settings.llm_model_agent
 
     async def _record(
@@ -354,6 +398,194 @@ class LLMGateway:
                 await asyncio.shield(
                     self._fail(row_id, user_id, purpose, model, started, "Cancelled", fallback_cost)
                 )
+
+    async def run_tools(
+        self,
+        *,
+        purpose: str,
+        system_static: str,
+        system_private: str,
+        tools: Sequence[Mapping[str, Any]],
+        messages: list[MessageParam],
+        max_tokens: int,
+        est_input_tokens: int,
+        user_id: UUID | None,
+    ) -> AsyncGenerator[StreamItem]:
+        """Stream ONE model round with strict tools; call again per round of the tool loop.
+
+        Reserves the worst case before any bytes are sent (so a refusal at round 2+ sends
+        nothing and leaves no pending row), settles exactly once on completion, failure or
+        cancellation, and never yields thinking or internal deltas.
+        """
+        prov = self._provider
+        model = self._agent_chat_model()
+        if not prov.available() or not prov.supports_agent_stream(model):
+            log.warning("llm_unavailable", purpose=purpose, reason="agent_stream_unsupported")
+            raise LLMUnavailable("LLM provider not configured for agent streaming")
+        row_id, fallback_cost = await self._reserve(
+            user_id=user_id,
+            purpose=purpose,
+            model=model,
+            est_input_tokens=est_input_tokens,
+            max_tokens=max_tokens,
+        )
+        system: list[dict[str, Any]] = [
+            {"type": "text", "text": system_static, "cache_control": {"type": "ephemeral"}}
+        ]
+        if system_private:
+            system.append({"type": "text", "text": system_private})
+        started = time.perf_counter()
+        usage: UsageEvent | None = None
+        settled = False
+        error: str | None = "Cancelled"
+        bill_fallback = True
+        blocks: dict[int, dict[str, Any]] = {}
+        json_buf: dict[int, str] = {}
+        ended: RoundEnd | None = None
+        events = prov.stream_round(
+            model=model, system=system, tools=tools, messages=messages, max_tokens=max_tokens
+        )
+        try:
+            while True:
+                try:
+                    async with asyncio.timeout(self._settings.llm_timeout_seconds):
+                        ev = await anext(events)
+                except StopAsyncIteration:
+                    break
+                except TimeoutError as exc:
+                    error = LLMUnavailable.__name__
+                    raise LLMUnavailable("LLM call timed out") from exc
+                except LLMError as exc:
+                    error = type(exc).__name__
+                    bill_fallback = False
+                    raise
+                if isinstance(ev, UsageEvent):
+                    usage = ev
+                elif isinstance(ev, BlockStart):
+                    block = dict(ev.block)
+                    blocks[ev.index] = block
+                    if block.get("type") == "tool_use":
+                        json_buf[ev.index] = ""
+                elif isinstance(ev, BlockDelta):
+                    block = blocks.setdefault(ev.index, {"type": "text", "text": ""})
+                    if ev.kind == "text":
+                        block["text"] = block.get("text", "") + ev.value
+                        yield TextDelta(ev.value)
+                    elif ev.kind == "input_json":
+                        json_buf[ev.index] = json_buf.get(ev.index, "") + ev.value
+                    elif ev.kind == "thinking":
+                        block["thinking"] = block.get("thinking", "") + ev.value
+                    elif ev.kind == "signature":
+                        block["signature"] = ev.value
+                elif isinstance(ev, BlockStop):
+                    block = blocks.get(ev.index)
+                    if block is not None and block.get("type") == "tool_use":
+                        try:
+                            parsed = json.loads(json_buf.pop(ev.index, "") or "{}")
+                        except ValueError as exc:
+                            raise LLMOutputInvalid("tool input is not valid JSON") from exc
+                        if not isinstance(parsed, dict):
+                            raise LLMOutputInvalid("tool input is not an object")
+                        block["input"] = parsed
+                        yield ToolCall(str(block.get("id", "")), str(block["name"]), parsed)  # pyright: ignore[reportUnknownArgumentType]
+                elif isinstance(ev, MessageEnd):  # pyright: ignore[reportUnnecessaryIsInstance]
+                    ended = RoundEnd(
+                        ev.stop_reason,
+                        [blocks[i] for i in sorted(blocks)],
+                        usage or UsageEvent(0, 0, 0, 0),
+                    )
+            if ended is None or json_buf:
+                # Stream ended mid-message or mid-JSON: never execute a partial tool call.
+                raise LLMOutputInvalid("stream ended before the message completed")
+            error = None
+            settled = True
+            await self._settle_round(
+                row_id, user_id, purpose, model, started, usage, None, fallback_cost, False
+            )
+            yield ended
+        except LLMOutputInvalid:
+            error = "LLMOutputInvalid"
+            bill_fallback = False
+            raise
+        finally:
+            try:
+                await events.aclose()  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+            finally:
+                if not settled:
+                    # OpenRouter's mid-stream usage does not count the output generated so
+                    # far, so an unfinished round keeps at least the reserved worst case.
+                    floor = (
+                        fallback_cost
+                        if ended is None and self._settings.llm_provider == "openrouter"
+                        else Decimal(0)
+                    )
+                    await asyncio.shield(
+                        self._settle_round(
+                            row_id,
+                            user_id,
+                            purpose,
+                            model,
+                            started,
+                            usage,
+                            error,
+                            fallback_cost,
+                            bill_fallback,
+                            floor,
+                        )
+                    )
+
+    async def _settle_round(
+        self,
+        row_id: int,
+        user_id: UUID | None,
+        purpose: str,
+        model: str,
+        started: float,
+        usage: UsageEvent | None,
+        error: str | None,
+        fallback_cost: Decimal,
+        bill_fallback: bool,
+        cost_floor: Decimal = Decimal(0),
+    ) -> None:
+        if usage is None:
+            # No usage seen: keep the reserved worst case when tokens may have been spent
+            # (timeout, cancellation), else release it.
+            await self._fail(
+                row_id,
+                user_id,
+                purpose,
+                model,
+                started,
+                error or "Cancelled",
+                fallback_cost if bill_fallback else Decimal(0),
+            )
+            return
+        priced = cost_usd(
+            model,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cache_read_tokens=usage.cache_read_tokens,
+            cache_write_tokens=usage.cache_write_tokens,
+        )
+        if usage.cost_usd is not None:
+            # Settle at the provider's reported cost, but never below the token-priced cost:
+            # a partial or placeholder mid-stream cost must not under-count spend.
+            priced = max(priced, usage.cost_usd)
+        priced = max(priced, cost_floor)
+        await self._record(
+            user_id=user_id,
+            purpose=purpose,
+            model=model,
+            success=error is None,
+            error=error,
+            cost=priced,
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cache_read_tokens=usage.cache_read_tokens,
+            cache_write_tokens=usage.cache_write_tokens,
+            row_id=row_id,
+        )
 
     async def _record_result(
         self,

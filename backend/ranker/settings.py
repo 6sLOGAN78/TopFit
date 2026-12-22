@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
     openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
+    # Agent chat model on OpenRouter; must be a paid slug (chat refuses ":free" models).
+    openrouter_agent_model: str = "anthropic/claude-sonnet-5.5"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     llm_model_fast: str = "claude-haiku-5-5"
     llm_model_agent: str = "claude-sonnet-5-5"
