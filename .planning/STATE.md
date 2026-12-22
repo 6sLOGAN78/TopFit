@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_execute
-stopped_at: Phase 3 complete (23/23) — Phase 4 ready
+status: executing
+stopped_at: Phase 4 release verification
 last_updated: 2026-12-21T12:06:06.775Z
-last_activity: 2026-12-21 -- Phase 3 complete, 23/23 plans and all 17 requirements verified
+last_activity: 2026-12-22 -- Phase 4 release verification
 progress:
   total_phases: 6
   completed_phases: 3
-  total_plans: 64
-  completed_plans: 48
-  percent: 75
+  total_plans: 76
+  completed_plans: 60
+  percent: 79
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 04
-Plan: Not started
-Status: Ready to execute
+Plan: 04-13
+Status: Release verification
 Last activity: 2026-12-21
 
-Progress: 23/23 Phase 3 plans (100%)
+Progress: 12/13 Phase 4 plans
 
 ## Performance Metrics
 
@@ -78,8 +78,8 @@ None yet.
 - UI-06 conditional counts below 20 results accepted by owner on 2026-12-20.
 
 - The real Adzuna quota and yield are unknown until the ING-00 spike (Phase 2). The answer decides the ING-12 target and whether ING-13 moves forward.
-- Rerank latency on Haiku is unmeasured. Chunk size, reasons top-k and the timeout get set from Phase 4 measurements.
-- Company industry/stage data (OPEN-4) is unresolved and needs deciding in Phase 4 (default: manual tagging of the top ~300 companies).
+- Owner accepted the AI evaluation and retained original weights and opt-in reranking. Deployment and a disposable guest smoke test are approved after local checks.
+- Company tags cover 968 of 1,692 frozen jobs. Unknown tags remain neutral.
 - Production needs a custom domain and VPS bought before Phase 1 can finish.
 
 ## Deferred Items
@@ -93,7 +93,7 @@ Items acknowledged and carried forward from previous milestone close:
 ## Session Continuity
 
 Last session: 2026-12-21T12:06:30+00:00
-Stopped at: Phase 3 complete. Phase 4 has not started.
-Resume file: .planning/phases/04-profiles-ranking-personalised-feed/04-01-PLAN.md
+Stopped at: Phase 4 awaiting release verification.
+Resume file: .planning/phases/04-profiles-ranking-personalised-feed/04-13-PLAN.md
 
 [Phase 3 verification](phases/03-hybrid-search-eval-baseline/03-VERIFICATION.md) records the accepted review criteria, performance evidence and [successful CI run](https://github.com/6sLOGAN78/TopFit/actions/runs/50796105287). Production deployment was skipped.

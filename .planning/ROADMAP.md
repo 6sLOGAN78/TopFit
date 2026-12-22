@@ -300,36 +300,36 @@ Plans:
 
 **Wave 1** *(after Phase 3)*
 
-- [ ] [04-01](phases/04-profiles-ranking-personalised-feed/04-01-PLAN.md) — Establish revocable guest sessions and browser protections
-- [ ] [04-02](phases/04-profiles-ranking-personalised-feed/04-02-PLAN.md) — Extract bounded text from untrusted resumes
-- [ ] [04-03](phases/04-profiles-ranking-personalised-feed/04-03-PLAN.md) — Implement deterministic personalised feature scoring
-- [ ] [04-04](phases/04-profiles-ranking-personalised-feed/04-04-PLAN.md) — Measure the Haiku scoring envelope
+- [x] [04-01](phases/04-profiles-ranking-personalised-feed/04-01-PLAN.md) — Establish revocable guest sessions and browser protections
+- [x] [04-02](phases/04-profiles-ranking-personalised-feed/04-02-PLAN.md) — Extract bounded text from untrusted resumes
+- [x] [04-03](phases/04-profiles-ranking-personalised-feed/04-03-PLAN.md) — Implement deterministic personalised feature scoring
+- [x] [04-04](phases/04-profiles-ranking-personalised-feed/04-04-PLAN.md) — Measure the Haiku scoring envelope
 
 **Wave 2** *(after Wave 1)*
 
-- [ ] [04-05](phases/04-profiles-ranking-personalised-feed/04-05-PLAN.md) — Review and persist profiles with deletable resume text
-- [ ] [04-06](phases/04-profiles-ranking-personalised-feed/04-06-PLAN.md) — Enforce budget and cache structured reranking
+- [x] [04-05](phases/04-profiles-ranking-personalised-feed/04-05-PLAN.md) — Review and persist profiles with deletable resume text
+- [x] [04-06](phases/04-profiles-ranking-personalised-feed/04-06-PLAN.md) — Enforce budget and cache structured reranking
 
 **Wave 3** *(after Wave 2)*
 
-- [ ] [04-07](phases/04-profiles-ranking-personalised-feed/04-07-PLAN.md) — Persist feedback and update structured preferences
+- [x] [04-07](phases/04-profiles-ranking-personalised-feed/04-07-PLAN.md) — Persist feedback and update structured preferences
 
 **Wave 4** *(after Wave 3)*
 
-- [ ] [04-08](phases/04-profiles-ranking-personalised-feed/04-08-PLAN.md) — Serve ranked search and recommendations
+- [x] [04-08](phases/04-profiles-ranking-personalised-feed/04-08-PLAN.md) — Serve ranked search and recommendations
 
 **Wave 5** *(after Wave 4)*
 
-- [ ] [04-09](phases/04-profiles-ranking-personalised-feed/04-09-PLAN.md) — Erase all guest data without resetting spend
-- [ ] [04-10](phases/04-profiles-ranking-personalised-feed/04-10-PLAN.md) — Tune weights and publish independent ablations
+- [x] [04-09](phases/04-profiles-ranking-personalised-feed/04-09-PLAN.md) — Erase all guest data without resetting spend
+- [x] [04-10](phases/04-profiles-ranking-personalised-feed/04-10-PLAN.md) — Tune weights and publish independent ablations
 
 **Wave 6** *(after Wave 5)*
 
-- [ ] [04-11](phases/04-profiles-ranking-personalised-feed/04-11-PLAN.md) — Build editable onboarding and privacy controls
+- [x] [04-11](phases/04-profiles-ranking-personalised-feed/04-11-PLAN.md) — Build editable onboarding and privacy controls
 
 **Wave 7** *(after Wave 6)*
 
-- [ ] [04-12](phases/04-profiles-ranking-personalised-feed/04-12-PLAN.md) — Connect personalised cards, skip feedback and saved jobs
+- [x] [04-12](phases/04-profiles-ranking-personalised-feed/04-12-PLAN.md) — Connect personalised cards, skip feedback and saved jobs
 
 **Wave 8** *(after Wave 7)*
 
@@ -462,6 +462,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Frontend work 
 | 1. Foundations & Walking-Skeleton Deploy | 0/7 | Planned | - |
 | 2. Live Jobs Index | 0/TBD | Not started | - |
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
-| 4. Profiles, Ranking & Personalised Feed | 0/13 | Planned | - |
+| 4. Profiles, Ranking & Personalised Feed | 12/13 | In progress | - |
 | 5. Grounded Agent, Memory & MVP Launch | 0/12 | Planned | - |
 | 6. v1 Completion | 0/TBD | Not started | - |
