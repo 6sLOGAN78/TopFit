@@ -44,12 +44,22 @@ def normalize(profile: CandidateProfile) -> ResumeDraft:
     return ResumeDraft(profile=profile, skills_unmapped=unmapped)
 
 
-async def parse_resume(gateway: LLMGateway | None, user_id: UUID, resume: str) -> ResumeDraft:
+async def parse_resume(
+    engine: AsyncEngine, gateway: LLMGateway | None, user_id: UUID, resume: str, generation: int
+) -> ResumeDraft | None:
     if gateway is None:
         raise LLMUnavailable()
     payload = json.dumps({"resume": resume}, ensure_ascii=False)
     system = _SYSTEM
     for attempt in range(2):
+        # Avoid dispatching or retrying a draft already superseded during extraction.
+        async with engine.connect() as conn:
+            current = await conn.scalar(
+                text("SELECT resume_generation FROM user_profiles WHERE user_id=:id"),
+                {"id": user_id},
+            )
+        if current != generation:
+            return None
         try:
             result = await gateway.structured(
                 purpose="resume_parse",
@@ -69,22 +79,42 @@ async def parse_resume(gateway: LLMGateway | None, user_id: UUID, resume: str) -
     raise AssertionError("unreachable")
 
 
-async def save_resume(engine: AsyncEngine, user_id: UUID, resume: str) -> None:
+async def begin_resume(engine: AsyncEngine, user_id: UUID) -> int | None:
+    """Claim the latest upload before consuming the file, without holding locks during parsing."""
     async with engine.begin() as conn:
-        await conn.execute(
+        return await conn.scalar(
             text("""
-            INSERT INTO user_profiles(user_id,resume_text)
-            SELECT id,:resume FROM users WHERE id=:id
-            ON CONFLICT(user_id) DO UPDATE SET resume_text=excluded.resume_text, updated_at=now()
+            INSERT INTO user_profiles(user_id,resume_generation)
+            SELECT id,1 FROM users WHERE id=:id FOR KEY SHARE
+            ON CONFLICT(user_id) DO UPDATE
+            SET resume_generation=user_profiles.resume_generation+1
+            RETURNING resume_generation
         """),
-            {"id": user_id, "resume": resume},
+            {"id": user_id},
         )
+
+
+async def save_resume(engine: AsyncEngine, user_id: UUID, resume: str, generation: int) -> bool:
+    async with engine.begin() as conn:
+        saved = await conn.scalar(
+            text("""
+            UPDATE user_profiles SET resume_text=:resume,updated_at=now()
+            WHERE user_id=:id AND resume_generation=:generation RETURNING true
+        """),
+            {"id": user_id, "resume": resume, "generation": generation},
+        )
+        return bool(saved)
 
 
 async def delete_resume(engine: AsyncEngine, user_id: UUID) -> None:
     async with engine.begin() as conn:
         await conn.execute(
-            text("UPDATE user_profiles SET resume_text=NULL, updated_at=now() WHERE user_id=:id"),
+            text("""
+            INSERT INTO user_profiles(user_id,resume_generation)
+            SELECT id,1 FROM users WHERE id=:id FOR KEY SHARE
+            ON CONFLICT(user_id) DO UPDATE SET resume_text=NULL,updated_at=now(),
+                resume_generation=user_profiles.resume_generation+1
+            """),
             {"id": user_id},
         )
 

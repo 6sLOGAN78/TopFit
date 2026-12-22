@@ -132,7 +132,9 @@ export default function Onboarding() {
       {step === 1 && (
         <section className="space-y-4 rounded-xl border p-4 text-sm">
           <p>
-            We keep extracted text until you delete it. We discard the file.
+            We send your extracted resume text to an external AI provider to
+            draft your profile. We discard the file and keep the text until you
+            replace or delete it. You can enter your details manually instead.
           </p>
           <label className="grid gap-3 font-semibold">
             PDF, DOCX or TXT · Up to 5 MB and 10 pages

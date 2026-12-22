@@ -13,6 +13,7 @@ from ranker.llm.errors import LLMOutputInvalid, LLMUnavailable
 from ranker.llm.providers import MessageParam
 from ranker.llm.providers.fake import FakeProvider
 from ranker.llm.schemas import CandidateProfile, lint_schema
+from ranker.settings import get_settings
 
 URL = "/api/profile"
 RESUME = URL + "/resume"
@@ -159,3 +160,56 @@ async def test_save(client: TestClient, provider: FakeProvider, engine: AsyncEng
     assert client.get(URL).json() == edited
     assert client.delete(RESUME, headers=headers).status_code == 204
     assert client.get(URL).json() == {**edited, "has_resume": False}
+
+
+@pytest.mark.parametrize("replacement", [False, True])
+async def test_superseded_upload(
+    client: TestClient,
+    engine: AsyncEngine,
+    provider: FakeProvider,
+    monkeypatch: pytest.MonkeyPatch,
+    replacement: bool,
+) -> None:
+    """Interleave a delete or replacement after extraction and before the delayed save."""
+    from ranker.services import profiles
+
+    h = login(client)
+    owner = UUID(client.get("/api/auth/me").json()["user"]["id"])
+    save = profiles.save_resume
+
+    async def delayed(db: AsyncEngine, user: UUID, resume: str, generation: int) -> bool:
+        if replacement:
+            newer = await profiles.begin_resume(db, user)
+            assert newer is not None
+            assert await save(db, user, "replacement", newer)
+        else:
+            await profiles.delete_resume(db, user)
+        return await save(db, user, resume, generation)
+
+    monkeypatch.setattr(profiles, "save_resume", delayed)
+    response = client.post(RESUME, headers=h, files=FILE)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "resume_superseded"
+    assert len(provider.calls) == 1
+    async with engine.connect() as conn:
+        saved = (
+            await conn.execute(
+                text("SELECT resume_text FROM user_profiles WHERE user_id=:id"), {"id": owner}
+            )
+        ).scalar_one()
+    assert saved == ("replacement" if replacement else None)
+
+
+async def test_delete_before_model_dispatch(
+    client: TestClient, engine: AsyncEngine, provider: FakeProvider
+) -> None:
+    from ranker.services import profiles
+
+    headers = login(client)
+    owner = UUID(client.get("/api/auth/me").json()["user"]["id"])
+    generation = await profiles.begin_resume(engine, owner)
+    assert generation is not None
+    assert client.delete(RESUME, headers=headers).status_code == 204
+    gateway = LLMGateway(engine, get_settings(), provider)
+    assert await profiles.parse_resume(engine, gateway, owner, "text", generation) is None
+    assert not provider.calls

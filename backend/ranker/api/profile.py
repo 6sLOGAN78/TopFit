@@ -50,6 +50,15 @@ _UPLOAD = {
 }
 
 
+def _superseded() -> JSONResponse:
+    return error_envelope(
+        422,
+        "resume_superseded",
+        "This upload was replaced or deleted. Choose a file to start again.",
+        headers=_PRIVATE,
+    )
+
+
 @router.post(
     "/resume",
     response_model=ResumeDraft,
@@ -61,9 +70,12 @@ async def upload_resume(
 ) -> ResumeDraft | JSONResponse:
     state = request.app.state
     response.headers.update(_PRIVATE)
+    generation = await profiles.begin_resume(state.engine, user)
+    if generation is None:
+        return _superseded()
     try:
         resume = await extract_multipart(request.headers.get("content-type", ""), request.stream())
-        draft = await profiles.parse_resume(state.gateway, user, resume)
+        draft = await profiles.parse_resume(state.engine, state.gateway, user, resume, generation)
     except ResumeError as exc:
         return error_envelope(
             413 if exc.code == "too_large" else 422, exc.code, _MESSAGES[exc.code], headers=_PRIVATE
@@ -82,7 +94,8 @@ async def upload_resume(
             "Resume analysis is unavailable. Try again later or enter your details manually.",
             headers=_PRIVATE,
         )
-    await profiles.save_resume(state.engine, user, resume)
+    if draft is None or not await profiles.save_resume(state.engine, user, resume, generation):
+        return _superseded()
     return draft
 
 
