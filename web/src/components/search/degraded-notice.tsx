@@ -1,7 +1,16 @@
 import { Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-export function DegradedNotice() {
+export function DegradedNotice({ feed = false }: { feed?: boolean }) {
+  if (feed)
+    return (
+      <Alert role="status">
+        <Info aria-hidden="true" />
+        <AlertTitle>
+          Showing matches based on your skills and preferences.
+        </AlertTitle>
+      </Alert>
+    );
   return (
     <Alert className="border-border">
       <Info className="text-muted-foreground" aria-hidden="true" />

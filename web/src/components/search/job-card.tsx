@@ -144,13 +144,21 @@ function Absolute({ iso, children }: { iso: string; children: ReactNode }) {
 export function JobCard({
   job,
   now = new Date(),
+  actions,
+  closed = false,
+  personal = false,
 }: {
   job: JobResult;
   now?: Date;
+  actions?: ReactNode;
+  closed?: boolean;
+  personal?: boolean;
 }) {
   const titleId = useId();
   const region = regionTag(job);
   const salary = formatSalary(job);
+  if (personal && job.salary_min_lpa == null && job.salary_max_lpa == null)
+    salary.text = "Salary not listed";
   const postedIso = job.posted_at ?? job.first_seen_at;
 
   const salaryTag = salary.estimate ? (
@@ -176,8 +184,9 @@ export function JobCard({
 
   return (
     <article
+      tabIndex={personal ? -1 : undefined}
       aria-labelledby={titleId}
-      className="flex flex-col gap-2 rounded-xl bg-card p-4 ring-1 ring-border sm:p-6"
+      className="flex min-w-0 flex-col gap-2 rounded-xl bg-card wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring p-4 ring-1 ring-border sm:p-6"
     >
       <h3
         id={titleId}
@@ -192,6 +201,19 @@ export function JobCard({
         {job.company ?? "Company not stated"} · {placeText(job)}
       </p>
       <div className="flex flex-wrap gap-2">
+        {job.fit_label ? (
+          <span
+            className={tagClass(
+              job.fit_label === "Strong fit" ? "green" : "purple",
+            )}
+          >
+            {job.fit_label}
+          </span>
+        ) : null}
+        {closed ? <span className={tagClass("orange")}>Closed</span> : null}
+        {personal && job.remote_eligibility === "unknown" ? (
+          <span className={tagClass("outline")}>Eligibility unknown</span>
+        ) : null}
         {region ? <RegionBadge tag={region} /> : null}
         {salaryTag}
         {job.ghost_reasons.length > 0 ? (
@@ -199,11 +221,29 @@ export function JobCard({
         ) : null}
       </div>
       <SkillRow job={job} />
-      <p className="text-sm leading-normal text-muted-foreground">
-        <span className="sr-only">Why it matched: </span>
-        {job.why_matched}
-      </p>
-      <div className="flex items-center justify-between gap-2 border-t pt-4">
+      {job.reasons?.length ? (
+        <ul className="list-disc pl-4 text-sm leading-normal">
+          {job.reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      ) : job.why_matched ? (
+        <p className="text-sm leading-normal text-muted-foreground">
+          <span className="sr-only">Why it matched: </span>
+          {job.why_matched}
+        </p>
+      ) : null}
+      {job.missing_skills?.length ? (
+        <p className="text-sm text-muted-foreground">
+          Missing skills · {job.missing_skills.join(", ")}
+        </p>
+      ) : null}
+      {job.concerns?.length ? (
+        <p className="text-sm text-warning">
+          Consider · {job.concerns.join(" · ")}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
         <p className="text-xs leading-[1.4] text-muted-foreground">
           via {job.source_display_name} ·{" "}
           <Absolute iso={postedIso}>{formatPosted(job, now)}</Absolute> ·{" "}
@@ -211,21 +251,24 @@ export function JobCard({
             {formatChecked(job.last_seen_at, now)}
           </Absolute>
         </p>
-        {isHttpUrl(job.url) ? (
-          <a
-            href={job.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "h-10 shrink-0 px-4 text-sm font-semibold",
-            )}
-          >
-            View posting
-            <ExternalLink aria-hidden="true" />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          {!closed && isHttpUrl(job.url) ? (
+            <a
+              href={job.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "h-11 shrink-0 px-4 text-sm font-semibold",
+              )}
+            >
+              {personal ? "Open" : "View posting"}
+              <ExternalLink aria-hidden="true" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          ) : null}
+        </div>
       </div>
     </article>
   );
