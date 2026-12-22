@@ -13,11 +13,17 @@ import logging
 import re
 import sys
 import time
-from typing import Any, TextIO, cast
+from typing import TYPE_CHECKING, Any, Literal, TextIO, cast
+from urllib.parse import urlsplit
 
 import structlog
 from asgi_correlation_id import correlation_id
 from structlog.types import EventDict, Processor, WrappedLogger
+
+if TYPE_CHECKING:
+    from sentry_sdk.transport import Transport
+
+    from ranker.settings import Settings
 
 REDACT_KEYS: frozenset[str] = frozenset(
     {
@@ -135,6 +141,90 @@ def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     _forward_loguru()
+
+
+def _clean_exception(value: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {"type": str(value.get("type", ""))[:100]}
+    # The message is never sent: exceptions embed raw input (resume text, emails, tokens).
+    if value.get("module"):
+        out["module"] = str(value["module"])[:200]
+    trace = cast("dict[str, Any]", value.get("stacktrace") or {})
+    frames = cast("list[dict[str, Any]]", trace.get("frames") or [])
+    if frames:
+        out["stacktrace"] = {
+            "frames": [
+                {k: f[k] for k in ("filename", "function", "lineno") if k in f} for f in frames
+            ]
+        }
+    return out
+
+
+def scrub_event(event: dict[str, Any], hint: Any) -> dict[str, Any] | None:
+    """Sentry before_send: rebuild the event from an allow-list (T-05-09-01).
+
+    Cookies, headers, bodies, query strings, user, breadcrumbs, locals, prompts and
+    resume text never survive because nothing is copied except the fields named here.
+    """
+    out: dict[str, Any] = {}
+    for key in ("event_id", "timestamp", "platform", "level", "environment", "release"):
+        if key in event:
+            out[key] = event[key]
+    if event.get("transaction"):
+        out["transaction"] = str(event["transaction"])[:200]
+    tags = cast("dict[str, Any]", event.get("tags") or {})
+    component = tags.get("component")
+    if component:
+        out["tags"] = {"component": str(component)}
+    exc_block = cast("dict[str, Any]", event.get("exception") or {})
+    values = cast("list[dict[str, Any]]", exc_block.get("values") or [])
+    if values:
+        out["exception"] = {"values": [_clean_exception(v) for v in values]}
+    request = cast("dict[str, Any]", event.get("request") or {})
+    if request.get("url"):
+        out["request"] = {
+            "url": urlsplit(str(request["url"])).path,
+            "method": str(request.get("method", ""))[:10],
+        }
+    return out
+
+
+def _drop_breadcrumb(crumb: Any, hint: Any) -> None:
+    return None
+
+
+def init_sentry(
+    settings: Settings,
+    component: Literal["api", "worker"],
+    *,
+    transport: Transport | None = None,
+) -> bool:
+    """Start Sentry only when SENTRY_DSN is set; otherwise stay completely inert."""
+    dsn = settings.sentry_dsn.get_secret_value() if settings.sentry_dsn else ""
+    if not dsn:
+        return False
+    import sentry_sdk
+    from sentry_sdk.integrations.logging import LoggingIntegration
+    from sentry_sdk.integrations.starlette import StarletteIntegration
+
+    sentry_sdk.init(
+        dsn=dsn,
+        environment=settings.sentry_environment,
+        release=settings.sentry_release,
+        auto_enabling_integrations=False,  # explicit, minimal integration set
+        send_default_pii=False,
+        include_local_variables=False,
+        max_request_body_size="never",
+        traces_sample_rate=settings.sentry_traces_sample_rate,
+        before_send=scrub_event,  # pyright: ignore[reportArgumentType]
+        before_breadcrumb=_drop_breadcrumb,
+        integrations=[
+            StarletteIntegration(transaction_style="url"),
+            LoggingIntegration(level=None, event_level=None),
+        ],
+        transport=transport,
+    )
+    sentry_sdk.set_tag("component", component)
+    return True
 
 
 class RequestLogMiddleware:

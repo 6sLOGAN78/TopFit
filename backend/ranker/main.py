@@ -19,7 +19,7 @@ from ranker.api.health import embedding_selfcheck
 from ranker.db import create_engine_from_settings
 from ranker.embeddings import Embedder, build_embedder
 from ranker.llm.client import LLMGateway, build_gateway
-from ranker.observability import RequestLogMiddleware, configure_logging
+from ranker.observability import RequestLogMiddleware, configure_logging, init_sentry
 from ranker.search import retrieval
 from ranker.settings import get_settings
 
@@ -33,6 +33,7 @@ SCALAR_JS_URL = "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.82.1"
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
+    init_sentry(settings, "api")
     app.state.settings = settings
     app.state.engine = create_engine_from_settings(settings)
     embedder: Embedder | None

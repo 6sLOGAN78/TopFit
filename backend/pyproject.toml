@@ -28,6 +28,7 @@ dependencies = [
     "pypdf>=7.4.2",
     "defusedxml>=0.7.1",
     "python-multipart>=0.0.37",
+    "sentry-sdk[fastapi]>=2.75,<3",
 ]
 
 [dependency-groups]
@@ -84,4 +85,7 @@ filterwarnings = [
     # starlette.testclient (starlette 1.x) warns that httpx is deprecated in favour of httpx2.
     # Plan pins httpx 0.28; revisit when the whole toolchain moves to httpx2.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+    # sentry-sdk >= 2.78 deprecates send_default_pii in favour of data_collection; we keep the
+    # explicit send_default_pii=False (OPS-05 acceptance) alongside the allow-list scrubber.
+    "ignore:The send_default_pii option is deprecated:DeprecationWarning",
 ]

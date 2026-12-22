@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Mapping
 
+import sentry_sdk
 import structlog
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -24,6 +25,7 @@ async def _process(engine: AsyncEngine, handlers: Mapping[str, Handler], task: q
         await queue.defer(engine, task, exc.delay_seconds)
         log.info("task_deferred", task_id=task.id, kind=task.kind, delay=exc.delay_seconds)
     except Exception as exc:
+        sentry_sdk.capture_exception(exc)  # no-op without a DSN; event is allow-list scrubbed
         await queue.fail(engine, task, type(exc).__name__)
         log.warning("task_failed", task_id=task.id, kind=task.kind, error_type=type(exc).__name__)
     else:

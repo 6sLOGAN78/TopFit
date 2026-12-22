@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ranker.db.engine import create_engine_from_settings
-from ranker.observability import configure_logging
+from ranker.observability import configure_logging, init_sentry
 from ranker.settings import get_settings
 from ranker.tasks.consumer import consume_tasks
 from ranker.tasks.handlers import build_handlers
@@ -101,7 +101,9 @@ async def run(stop: asyncio.Event | None = None) -> None:
 
 
 def main() -> None:
-    configure_logging(get_settings().log_level)
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    init_sentry(settings, "worker")
     asyncio.run(run())
 
 
