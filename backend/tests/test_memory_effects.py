@@ -389,3 +389,44 @@ async def test_list_and_delete_are_owner_scoped(client: TestClient, engine: Asyn
         assert tuple(row) == (None, None)
         assert [m.id for m in await memory.list_memories(conn, a)] == [newer]
         assert await conn.scalar(text("SELECT count(*) FROM user_memories")) == 1
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_memory_api_lists_and_deletes_only_own(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    a, ha = approve(client)
+    a_cookies = dict(client.cookies)
+    baseline = prefs(client)
+    old = await add(engine, a, ("cities", "Pune"))
+    new = await add(engine, a, ("min_salary_inr_annual", 500))
+
+    _, hb = approve(client)
+    assert client.get("/api/memory").json() == []
+    response = client.delete(f"/api/memory/{old}", headers=hb)
+    body = response.json()
+    assert response.status_code == 404 and body["error"]["code"] == "not_found"
+
+    client.cookies.clear()
+    client.cookies.update(a_cookies)
+    listed = client.get("/api/memory")
+    assert listed.headers["cache-control"] == "private, no-store"
+    assert [m["id"] for m in listed.json()] == [new, old]
+    assert listed.json()[0]["effects"] == [{"field": "min_salary_inr_annual", "value": 500}]
+    assert listed.json()[1]["effects"] == [{"field": "cities", "value": "Pune"}]
+    assert client.delete(f"/api/memory/{old}", headers={"Origin": ORIGIN}).status_code == 403
+    assert len(client.get("/api/memory").json()) == 2
+
+    for memory_id in (old, new):
+        deleted = client.delete(f"/api/memory/{memory_id}", headers=ha)
+        assert deleted.status_code == 204
+        assert deleted.headers["cache-control"] == "private, no-store"
+    assert client.get("/api/memory").json() == []
+    assert prefs(client) == baseline
+    assert client.delete(f"/api/memory/{old}", headers=ha).status_code == 404
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_memory_api_needs_a_session(client: TestClient) -> None:
+    client.cookies.clear()
+    assert client.get("/api/memory").status_code == 401

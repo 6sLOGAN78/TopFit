@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { bootstrapGuestApiAuthGuestPost, createInteractionApiInteractionsPost, deleteAccountApiAuthAccountDelete, deleteConversationApiConversationsConversationIdDelete, deleteResumeApiProfileResumeDelete, getConversationApiConversationsConversationIdGet, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, listConversationsApiConversationsGet, metaApiMetaGet, type Options, readyzApiReadyzGet, recommendationsApiRecommendationsGet, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteError, DeleteAccountApiAuthAccountDeleteResponse, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteError, DeleteConversationApiConversationsConversationIdDeleteResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetError, GetConversationApiConversationsConversationIdGetResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetError, ListConversationsApiConversationsGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
+import { bootstrapGuestApiAuthGuestPost, createInteractionApiInteractionsPost, deleteAccountApiAuthAccountDelete, deleteConversationApiConversationsConversationIdDelete, deleteMemoryApiMemoryMemoryIdDelete, deleteResumeApiProfileResumeDelete, getConversationApiConversationsConversationIdGet, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, listConversationsApiConversationsGet, listMemoriesApiMemoryGet, metaApiMetaGet, type Options, readyzApiReadyzGet, recommendationsApiRecommendationsGet, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteError, DeleteAccountApiAuthAccountDeleteResponse, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteError, DeleteConversationApiConversationsConversationIdDeleteResponse, DeleteMemoryApiMemoryMemoryIdDeleteData, DeleteMemoryApiMemoryMemoryIdDeleteError, DeleteMemoryApiMemoryMemoryIdDeleteResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetError, GetConversationApiConversationsConversationIdGetResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetError, ListConversationsApiConversationsGetResponse, ListMemoriesApiMemoryGetData, ListMemoriesApiMemoryGetError, ListMemoriesApiMemoryGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
 
 /**
  * Trigger Ingest
@@ -275,6 +275,41 @@ export const searchJobsApiJobsSearchGetInfiniteOptions = (options: Options<Searc
         queryKey: searchJobsApiJobsSearchGetInfiniteQueryKey(options)
     });
     return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const listMemoriesApiMemoryGetQueryKey = (options?: Options<ListMemoriesApiMemoryGetData>) => createQueryKey('listMemoriesApiMemoryGet', options);
+
+/**
+ * List Memories
+ */
+export const listMemoriesApiMemoryGetOptions = (options?: Options<ListMemoriesApiMemoryGetData>) => queryOptions<ListMemoriesApiMemoryGetResponse, ListMemoriesApiMemoryGetError, ListMemoriesApiMemoryGetResponse, ReturnType<typeof listMemoriesApiMemoryGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listMemoriesApiMemoryGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listMemoriesApiMemoryGetQueryKey(options)
+});
+
+/**
+ * Delete Memory
+ */
+export const deleteMemoryApiMemoryMemoryIdDeleteMutation = (options?: Partial<Options<DeleteMemoryApiMemoryMemoryIdDeleteData>>): UseMutationOptions<DeleteMemoryApiMemoryMemoryIdDeleteResponse, DeleteMemoryApiMemoryMemoryIdDeleteError, Options<DeleteMemoryApiMemoryMemoryIdDeleteData>> => {
+    const mutationOptions: UseMutationOptions<DeleteMemoryApiMemoryMemoryIdDeleteResponse, DeleteMemoryApiMemoryMemoryIdDeleteError, Options<DeleteMemoryApiMemoryMemoryIdDeleteData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteMemoryApiMemoryMemoryIdDelete({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
 };
 
 export const metaApiMetaGetQueryKey = (options?: Options<MetaApiMetaGetData>) => createQueryKey('metaApiMetaGet', options);

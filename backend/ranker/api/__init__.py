@@ -8,6 +8,7 @@ from ranker.api import (
     conversations,
     health,
     interactions,
+    memory,
     meta,
     profile,
     recommendations,
@@ -26,3 +27,4 @@ api_router.include_router(profile.router)
 api_router.include_router(interactions.router)
 api_router.include_router(recommendations.router)
 api_router.include_router(conversations.router)
+api_router.include_router(memory.router)
