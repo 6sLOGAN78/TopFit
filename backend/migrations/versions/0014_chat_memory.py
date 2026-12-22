@@ -66,7 +66,8 @@ def upgrade() -> None:
         CREATE INDEX ix_user_memories_live ON user_memories (user_id, created_at DESC)
         WHERE superseded_by IS NULL
     """)
-    # nosemgrep: _FIELDS is a module-level constant of column names, not user input.
+    # Safe: _FIELDS is a module-level constant of column names, not user input.
+    # nosemgrep
     op.execute(f"""
         CREATE TABLE memory_effects (
             id BIGSERIAL PRIMARY KEY,
@@ -101,5 +102,6 @@ def downgrade() -> None:
         "messages",
         "conversations",
     ):
-        # nosemgrep: table comes from the fixed literal tuple above, not input.
+        # Safe: table comes from the fixed literal tuple above, not input.
+        # nosemgrep
         op.execute(f"DROP TABLE {table}")
