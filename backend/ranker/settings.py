@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     adzuna_app_id: SecretStr | None = None
     adzuna_app_key: SecretStr | None = None
     admin_token: SecretStr | None = None
+    sentry_dsn: SecretStr | None = None
+    sentry_environment: str = "development"
+    sentry_release: str | None = None
+    sentry_traces_sample_rate: float = 0.0
 
 
 @lru_cache
