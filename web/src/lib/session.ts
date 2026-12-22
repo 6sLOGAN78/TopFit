@@ -18,6 +18,14 @@ export function guestSession(): Promise<GuestSession> {
   return current;
 }
 
+const expiryListeners = new Set<() => void>();
+export function onGuestExpiry(listener: () => void) {
+  expiryListeners.add(listener);
+  return () => {
+    expiryListeners.delete(listener);
+  };
+}
+
 export function clearGuestSession() {
   current = undefined;
 }
@@ -39,8 +47,14 @@ if (typeof window !== "undefined") {
     }
     return request;
   });
-  client.interceptors.response.use((response) => {
-    if ([401, 403].includes(response.status)) clearGuestSession();
+  client.interceptors.response.use((response, request) => {
+    if (
+      [401, 403].includes(response.status) &&
+      new URL(request.url).pathname !== "/api/auth/guest"
+    ) {
+      clearGuestSession();
+      for (const notify of expiryListeners) notify();
+    }
     return response;
   });
 }

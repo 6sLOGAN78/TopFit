@@ -6,6 +6,7 @@ import {
   metaApiMetaGetOptions,
   searchJobsApiJobsSearchGetInfiniteOptions,
 } from "@/lib/api/@tanstack/react-query.gen";
+import { guestSession } from "@/lib/session";
 import { useParseModel } from "@/lib/parse-model";
 import { toSearchQuery, type SearchUrlState } from "@/lib/search-params";
 import { Button } from "@/components/ui/button";
@@ -41,10 +42,24 @@ export function ResultsList({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [loadedMore, setLoadedMore] = useState<string | null>(null);
 
+  const session = useQuery({
+    queryKey: ["private", "session"],
+    queryFn: guestSession,
+    gcTime: 0,
+    retry: false,
+  });
+  const options = searchJobsApiJobsSearchGetInfiniteOptions({
+    query: toSearchQuery(state, parseModel),
+  });
   const query = useInfiniteQuery({
-    ...searchJobsApiJobsSearchGetInfiniteOptions({
-      query: toSearchQuery(state, parseModel),
-    }),
+    ...options,
+    // Page one and every cursor must use the same cookie. An unavailable
+    // bootstrap still allows anonymous search, under its own query key.
+    enabled: !session.isPending,
+    queryKey: [
+      { ...options.queryKey[0], tags: [session.data?.user.id ?? "anonymous"] },
+    ],
+    gcTime: 0,
     initialPageParam: { query: toSearchQuery(state, parseModel) },
     getNextPageParam: (last) => last.next_cursor,
     retry: false,

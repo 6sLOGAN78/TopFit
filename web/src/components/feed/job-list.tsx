@@ -25,6 +25,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   const session = useQuery({
     queryKey: ["private", "session"],
     queryFn: guestSession,
+    gcTime: 0,
     retry: false,
   });
   const owner = session.data?.user.id;
@@ -88,8 +89,9 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   const missing =
     (jobs.error as { error?: { message?: string } } | null)?.error?.message ===
     "profile_required";
-  const loading = !session.isError && jobs.isPending;
-  const failure = session.isError || jobs.isError;
+  const sessionFailed = session.isError || session.data === null;
+  const loading = !sessionFailed && jobs.isPending;
+  const failure = sessionFailed || jobs.isError;
   function submit(body: Interaction, index: number) {
     next.current = index;
     setAnnouncement("");
@@ -142,7 +144,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
       {items.map((job, index) => {
         const event = {
           job_id: job.id,
-          position: index + 1,
+          position: job.position ?? index + 1,
           search_log_id:
             first && "search_log_id" in first ? first.search_log_id : null,
         };
@@ -202,7 +204,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
             className="h-11"
             disabled={jobs.isFetching || session.isFetching}
             onClick={() =>
-              session.isError
+              sessionFailed
                 ? session.refetch()
                 : jobs.isFetchNextPageError
                   ? jobs.fetchNextPage()
