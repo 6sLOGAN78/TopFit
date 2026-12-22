@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Settings2 } from "lucide-react";
 import { metaApiMetaGetOptions } from "@/lib/api/@tanstack/react-query.gen";
 import { setParseModel, useParseModel } from "@/lib/parse-model";
@@ -13,10 +13,18 @@ import {
   Sheet,
   SheetContent,
   SheetHeader,
+  SheetDescription,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 
+import { useRouter } from "next/navigation";
+import { clearGuestSession } from "@/lib/session";
+import {
+  deleteAccountApiAuthAccountDelete,
+  deleteResumeApiProfileResumeDelete,
+} from "@/lib/api";
+import Link from "next/link";
 const MODELS: { value: ParseModel; name: string; description: string }[] = [
   {
     value: "haiku",
@@ -32,6 +40,7 @@ const MODELS: { value: ParseModel; name: string; description: string }[] = [
 ];
 
 export function SettingsSheet() {
+  const [open, setOpen] = useState(false);
   const meta = useQuery(metaApiMetaGetOptions());
   const allowed: ParseModel[] = meta.data?.parse_models ?? ["haiku"];
   const parseModel = useParseModel(allowed);
@@ -39,7 +48,7 @@ export function SettingsSheet() {
   const choices = MODELS.filter((m) => allowed.includes(m.value));
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         render={
           <Button
@@ -52,7 +61,7 @@ export function SettingsSheet() {
       >
         <Settings2 aria-hidden="true" className="size-5" />
       </SheetTrigger>
-      <SheetContent className="w-full border-l border-hairline bg-background sm:max-w-sm">
+      <SheetContent className="w-full overflow-y-auto pb-6 border-l border-hairline bg-background sm:max-w-sm">
         <SheetHeader>
           <SheetTitle className="text-base font-semibold">
             Search settings
@@ -105,6 +114,140 @@ export function SettingsSheet() {
             {note}
           </p>
         </div>
+        <div className="space-y-4 border-t p-4">
+          <Link
+            href="/onboarding"
+            onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center font-semibold underline"
+          >
+            Edit profile and preferences
+          </Link>
+          <PrivacyControls onErase={() => setOpen(false)} />
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function PrivacyControls({ onErase }: { onErase?: () => void }) {
+  const [note, setNote] = useState("");
+  return (
+    <section className="grid gap-3">
+      <h3 className="font-semibold">Your data</h3>
+      <Deletion
+        account={false}
+        done={() =>
+          setNote(
+            "Resume text deleted. Your profile and saved jobs are unchanged.",
+          )
+        }
+      />
+      <Deletion
+        account
+        done={() => {
+          setNote("");
+          onErase?.();
+        }}
+      />
+      {note && <p role="status">{note}</p>}
+    </section>
+  );
+}
+
+function Deletion({ account, done }: { account: boolean; done: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+  const cancel = useRef<HTMLButtonElement>(null);
+  const client = useQueryClient();
+  const router = useRouter();
+  const title = account ? "Delete all my data" : "Delete resume text";
+  async function remove() {
+    setPending(true);
+    setFailed(false);
+    try {
+      if (account) {
+        await deleteAccountApiAuthAccountDelete({
+          body: { confirm: "DELETE" },
+          throwOnError: true,
+        });
+        clearGuestSession();
+        client.clear();
+        router.replace("/");
+      } else await deleteResumeApiProfileResumeDelete({ throwOnError: true });
+      setOpen(false);
+      done();
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!pending) {
+          setConfirmation("");
+          setFailed(false);
+          setOpen(next);
+        }
+      }}
+    >
+      <SheetTrigger
+        render={<Button variant="outline" className="h-11 text-destructive" />}
+      >
+        {title}
+      </SheetTrigger>
+      <SheetContent
+        initialFocus={cancel}
+        showCloseButton={false}
+        className="w-full overflow-y-auto p-4"
+      >
+        <SheetTitle>{title}?</SheetTitle>
+        <SheetDescription>
+          {account
+            ? "This permanently removes your resume text, profile, preferences, search history, feedback and saved jobs. You cannot undo this."
+            : "This permanently removes the extracted text. Your profile, preferences and saved jobs will remain."}
+        </SheetDescription>
+        {account && (
+          <label className="grid gap-2">
+            Type DELETE to confirm
+            <input
+              autoComplete="off"
+              className="h-11 rounded-lg border px-2 text-base"
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+            />
+          </label>
+        )}
+        <Button
+          ref={cancel}
+          variant="outline"
+          className="h-11"
+          disabled={pending}
+          onClick={() => setOpen(false)}
+        >
+          Cancel
+        </Button>
+        <Button
+          variant="destructive"
+          className="h-11"
+          disabled={pending || (account && confirmation !== "DELETE")}
+          onClick={remove}
+        >
+          {pending
+            ? "Deleting…"
+            : failed
+              ? "Try again"
+              : account
+                ? "Confirm deletion"
+                : "Confirm removal"}
+        </Button>
+        {failed && (
+          <p role="alert">Couldn’t delete your data. Please try again.</p>
+        )}
       </SheetContent>
     </Sheet>
   );

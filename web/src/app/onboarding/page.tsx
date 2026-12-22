@@ -1,0 +1,257 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import {
+  ProfileEditor,
+  readProfile,
+} from "@/components/profile/profile-editor";
+import {
+  PreferenceEditor,
+  readPreferences,
+} from "@/components/profile/preferences";
+import { guestSession } from "@/lib/session";
+import {
+  getProfileApiProfileGet,
+  uploadResumeApiProfileResumePost,
+  updateProfileApiProfilePut,
+} from "@/lib/api";
+import type { CandidateProfile, ProfileView } from "@/lib/api/types.gen";
+
+const headings = [
+  "Choose a resume",
+  "Review your profile",
+  "Choose your preferences",
+];
+const uploadProblems: Record<string, string> = {
+  scanned: "This looks like a scan.",
+  invalid: "We couldn’t read this format.",
+  timeout: "Reading your file timed out.",
+  encrypted: "This file is password-protected.",
+  too_large: "The file is too large.",
+  too_many_pages: "The resume exceeds the page or text limit.",
+};
+export default function Onboarding() {
+  const [draft, setDraft] = useState<ProfileView>();
+  const [profile, setProfile] = useState<CandidateProfile>();
+  const [step, setStep] = useState(1);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
+  const file = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const router = useRouter();
+  const client = useQueryClient();
+  useEffect(() => {
+    heading.current?.focus();
+  }, [step]);
+
+  async function start(upload?: File) {
+    setError("");
+    if (upload && upload.size > 5000000) {
+      setError("Choose a file no larger than 5 MB.");
+      return;
+    }
+    if (draft && !upload) {
+      setStep(2);
+      return;
+    }
+    setBusy(upload ? "Reading resume…" : "Loading profile…");
+    try {
+      await guestSession();
+      const { data: current } = await getProfileApiProfileGet({
+        throwOnError: true,
+      });
+      if (upload) {
+        const { data, error } = await uploadResumeApiProfileResumePost({
+          body: { file: upload },
+        });
+        if (!data) {
+          setError(
+            [uploadProblems[error?.error?.code ?? ""], error?.error?.message]
+              .filter(Boolean)
+              .join(" ") ||
+              "Couldn’t read your resume. Try again or enter your details manually.",
+          );
+          return;
+        }
+        setDraft({ ...current, ...data });
+      } else setDraft(current);
+      setVersion((v) => v + 1);
+      setStep(2);
+    } catch {
+      setError(
+        "Couldn’t load your details. Check your connection and try again.",
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function save(form: HTMLFormElement) {
+    if (!profile) return;
+    setError("");
+    setBusy("Saving profile…");
+    try {
+      await updateProfileApiProfilePut({
+        body: { profile, preferences: readPreferences(form) },
+        throwOnError: true,
+      });
+      await client.invalidateQueries();
+      router.replace("/feed");
+    } catch {
+      setError("Couldn’t save your profile. Check your details and try again.");
+      setBusy("");
+    }
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-[688px] space-y-8 px-4 py-8 md:px-6">
+      <header className="space-y-2">
+        <p className="text-sm text-muted-foreground">Step {step} of 3</p>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-base font-semibold outline-none"
+        >
+          {headings[step - 1]}
+        </h1>
+        <div className="flex gap-2" aria-hidden>
+          {headings.map((h, i) => (
+            <div
+              key={h}
+              className={
+                "h-1 flex-1 rounded-full " +
+                (i < step ? "bg-brand" : "bg-muted")
+              }
+            />
+          ))}
+        </div>
+      </header>
+      {step === 1 && (
+        <section className="space-y-4 rounded-xl border p-4 text-sm">
+          <p>
+            We keep extracted text until you delete it. We discard the file.
+          </p>
+          <label className="grid gap-3 font-semibold">
+            PDF, DOCX or TXT · Up to 5 MB and 10 pages
+            <input
+              ref={file}
+              className="w-full min-w-0 cursor-pointer rounded-lg border pr-2 font-normal file:mr-2 file:min-h-11 file:cursor-pointer file:bg-brand file:px-3 file:font-semibold file:text-white focus-visible:ring-2 focus-visible:ring-brand"
+              type="file"
+              accept=".pdf,.docx,.txt"
+              disabled={!!busy}
+              onChange={(e) => {
+                const upload = e.target.files?.[0];
+                e.target.value = "";
+                if (upload) void start(upload);
+              }}
+            />
+          </label>
+          {error && (
+            <Button
+              variant="outline"
+              className="h-11"
+              onClick={() => file.current?.click()}
+            >
+              Choose another file
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            disabled={!!busy}
+            className="h-11 w-full"
+            onClick={() => start()}
+          >
+            {draft ? "Return to your draft" : "Continue without a resume"}
+          </Button>
+        </section>
+      )}
+      {draft && (
+        <form
+          key={version}
+          hidden={step !== 2}
+          onInvalid={(e) => {
+            if (
+              e.target ===
+              e.currentTarget.querySelector(
+                "input:invalid, select:invalid, textarea:invalid",
+              )
+            )
+              (e.target as HTMLElement).focus();
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setProfile(readProfile(e.currentTarget));
+            setStep(3);
+          }}
+        >
+          <div className="space-y-6">
+            <ProfileEditor
+              profile={draft.profile}
+              unmapped={draft.skills_unmapped ?? []}
+            />
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => setStep(1)}
+              >
+                Back
+              </Button>
+              <Button type="submit" className="h-11 bg-brand text-white">
+                Set preferences
+              </Button>
+            </div>
+          </div>
+        </form>
+      )}
+      {draft && (
+        <form
+          hidden={step !== 3}
+          onInvalid={(e) => {
+            if (
+              e.target ===
+              e.currentTarget.querySelector(
+                "input:invalid, select:invalid, textarea:invalid",
+              )
+            )
+              (e.target as HTMLElement).focus();
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(e.currentTarget);
+          }}
+        >
+          <fieldset className="min-w-0 space-y-6" disabled={!!busy}>
+            <PreferenceEditor preferences={draft.preferences ?? {}} />
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => {
+                  setError("");
+                  setStep(2);
+                }}
+              >
+                Back
+              </Button>
+              <Button type="submit" className="h-11 bg-brand text-white">
+                Save and view jobs
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {busy && <p role="status">{busy}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </main>
+  );
+}
