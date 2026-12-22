@@ -22,6 +22,10 @@
 	}
 
 	handle {
+		# The web app takes no uploads; /monitoring (Sentry tunnel) is the only POST.
+		request_body {
+			max_size 256KB
+		}
 		encode zstd gzip
 		reverse_proxy web:3000
 	}
