@@ -147,6 +147,13 @@ class LLMGateway:
             return self._settings.llm_model_fast
         return self._settings.llm_model_agent
 
+    def _agent_chat_model(self) -> str:
+        """Model for agent chat. OpenRouter has its own setting (``OPENROUTER_MODEL`` serves
+        every other tier and defaults to a free model, which chat must never use)."""
+        if self._settings.llm_provider == "openrouter":
+            return self._settings.openrouter_agent_model
+        return self._settings.llm_model_agent
+
     async def _record(
         self,
         *,
@@ -411,7 +418,7 @@ class LLMGateway:
         cancellation, and never yields thinking or internal deltas.
         """
         prov = self._provider
-        model = self._model_for("agent")
+        model = self._agent_chat_model()
         if not prov.available() or not prov.supports_agent_stream(model):
             log.warning("llm_unavailable", purpose=purpose, reason="agent_stream_unsupported")
             raise LLMUnavailable("LLM provider not configured for agent streaming")
@@ -501,21 +508,31 @@ class LLMGateway:
             bill_fallback = False
             raise
         finally:
-            await events.aclose()  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
-            if not settled:
-                await asyncio.shield(
-                    self._settle_round(
-                        row_id,
-                        user_id,
-                        purpose,
-                        model,
-                        started,
-                        usage,
-                        error,
-                        fallback_cost,
-                        bill_fallback,
+            try:
+                await events.aclose()  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+            finally:
+                if not settled:
+                    # OpenRouter's mid-stream usage does not count the output generated so
+                    # far, so an unfinished round keeps at least the reserved worst case.
+                    floor = (
+                        fallback_cost
+                        if ended is None and self._settings.llm_provider == "openrouter"
+                        else Decimal(0)
                     )
-                )
+                    await asyncio.shield(
+                        self._settle_round(
+                            row_id,
+                            user_id,
+                            purpose,
+                            model,
+                            started,
+                            usage,
+                            error,
+                            fallback_cost,
+                            bill_fallback,
+                            floor,
+                        )
+                    )
 
     async def _settle_round(
         self,
@@ -528,6 +545,7 @@ class LLMGateway:
         error: str | None,
         fallback_cost: Decimal,
         bill_fallback: bool,
+        cost_floor: Decimal = Decimal(0),
     ) -> None:
         if usage is None:
             # No usage seen: keep the reserved worst case when tokens may have been spent
@@ -542,19 +560,25 @@ class LLMGateway:
                 fallback_cost if bill_fallback else Decimal(0),
             )
             return
+        priced = cost_usd(
+            model,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cache_read_tokens=usage.cache_read_tokens,
+            cache_write_tokens=usage.cache_write_tokens,
+        )
+        if usage.cost_usd is not None:
+            # Settle at the provider's reported cost, but never below the token-priced cost:
+            # a partial or placeholder mid-stream cost must not under-count spend.
+            priced = max(priced, usage.cost_usd)
+        priced = max(priced, cost_floor)
         await self._record(
             user_id=user_id,
             purpose=purpose,
             model=model,
             success=error is None,
             error=error,
-            cost=cost_usd(
-                model,
-                input_tokens=usage.input_tokens,
-                output_tokens=usage.output_tokens,
-                cache_read_tokens=usage.cache_read_tokens,
-                cache_write_tokens=usage.cache_write_tokens,
-            ),
+            cost=priced,
             latency_ms=int((time.perf_counter() - started) * 1000),
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,

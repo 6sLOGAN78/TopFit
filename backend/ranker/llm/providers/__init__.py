@@ -60,6 +60,8 @@ class UsageEvent:
     output_tokens: int
     cache_read_tokens: int
     cache_write_tokens: int
+    # Provider-reported USD cost for the round (OpenRouter ``usage.cost``); None when absent.
+    cost_usd: Decimal | None = None
 
 
 @dataclass(frozen=True)
