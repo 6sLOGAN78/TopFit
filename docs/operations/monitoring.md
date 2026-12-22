@@ -23,11 +23,14 @@ query strings, user fields, prompts and resume text are never copied. Canary tes
 
 ### Send a synthetic error
 
-Backend, from the VPS with the production environment loaded:
+Backend, on the VPS, from the `deploy/` directory (the image has no `uv`; `python` is the app's venv):
 
 ```bash
-docker compose exec api uv run python -c "import sentry_sdk; from ranker.observability import init_sentry; from ranker.settings import get_settings; init_sentry(get_settings(), 'api'); sentry_sdk.capture_exception(RuntimeError('synthetic-sentry-check')); sentry_sdk.flush()"
+docker compose -f compose.prod.yaml exec api python -c "import sentry_sdk; from ranker.observability import init_sentry; from ranker.settings import get_settings; print(init_sentry(get_settings(), 'api')); sentry_sdk.capture_exception(RuntimeError('synthetic-sentry-check')); sentry_sdk.flush()"
 ```
+
+It prints `True` when a DSN is configured. The event shows type `RuntimeError` with no message text.
+Also set `SENTRY_ENVIRONMENT=production` in that `.env`, since the default is `development`.
 
 Web: use the web test page from 05-15. Confirm the event shows in Sentry with no cookies, headers or body.
 
@@ -40,10 +43,12 @@ exhausted budget never turns it red; a red check means the API process or the pr
 
 ## Recovery
 
-1. `docker compose ps` on the VPS; restart the failed service with `docker compose up -d <service>`.
-2. `docker compose logs --tail=200 api` (logs are redacted JSON, request IDs included).
-3. If the last deploy caused it, roll back by setting `IMAGE_TAG` to `PREVIOUS_IMAGE_TAG` and re-running
-   `docker compose up -d`.
+Run these from the `deploy/` directory on the VPS.
+
+1. `docker compose -f compose.prod.yaml ps`; restart the failed service with
+   `docker compose -f compose.prod.yaml up -d <service>`.
+2. `docker compose -f compose.prod.yaml logs --tail=200 api` (redacted JSON with request IDs).
+3. If the last deploy caused it, roll back with `IMAGE_TAG=<PREVIOUS_IMAGE_TAG from .env> ./deploy.sh`.
 4. Check `/api/readyz` to separate a database or model problem from a proxy problem.
 5. Look up the matching Sentry issue by release and `component` tag.
 
