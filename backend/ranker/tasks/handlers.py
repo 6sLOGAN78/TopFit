@@ -1,18 +1,22 @@
-"""Task handler registry: enrich_job, enrich_backlog, ingest, expire_ttl, boards_recheck."""
+"""Task handler registry: ingestion, enrichment, expiry and chat memory."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from functools import partial
 from typing import Literal
+from uuid import UUID
 
 import anyio.to_thread
 import structlog
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.embeddings.embedder import Embedder
+from ranker.llm.client import LLMGateway
+from ranker.llm.errors import BudgetExceeded, LLMOutputInvalid, LLMUnavailable
 from ranker.settings import Settings
-from ranker.tasks.queue import Task
+from ranker.tasks.queue import Task, TaskDeferred
 
 Handler = Callable[[Task], Awaitable[None]]
 
@@ -98,6 +102,55 @@ def make_boards_recheck_handler(settings: Settings, engine: AsyncEngine) -> Hand
     return handler
 
 
+# Deferral does not consume attempts, so private-text tasks are bounded by age instead.
+_MAX_TASK_AGE_S = 7 * 86400
+_MIN_DEFER_S = 60.0
+_MAX_DEFER_S = 6 * 3600.0
+
+
+async def _run_private(
+    engine: AsyncEngine, task: Task, work: Callable[[], Awaitable[None]]
+) -> None:
+    """Run an LLM job over chat text; postpone it while the budget or the model is unavailable."""
+    try:
+        await work()
+    except (BudgetExceeded, LLMUnavailable) as exc:
+        async with engine.connect() as conn:
+            age = float(
+                await conn.scalar(
+                    text("SELECT EXTRACT(EPOCH FROM now()-created_at) FROM tasks WHERE id=:id"),
+                    {"id": task.id},
+                )
+                or 0
+            )
+        if age >= _MAX_TASK_AGE_S:
+            log.warning("memory_task_abandoned", kind=task.kind, error_type=type(exc).__name__)
+            return
+        # Waiting as long as the task is old doubles the delay each time.
+        raise TaskDeferred(min(max(age, _MIN_DEFER_S), _MAX_DEFER_S)) from None
+    except LLMOutputInvalid:
+        # Drop the chain: validation errors quote the model output, which may repeat chat text.
+        raise LLMOutputInvalid("invalid model output") from None
+
+
+def make_memory_extract_handler(
+    settings: Settings, engine: AsyncEngine, gateway: LLMGateway
+) -> Handler:
+    from ranker.services.memory_extraction import extract_and_apply
+
+    async def handler(task: Task) -> None:
+        owner, message_id = task.payload.get("owner"), task.payload.get("message_id")
+        if not isinstance(owner, str) or not isinstance(message_id, int):
+            raise ValueError("invalid memory_extract payload")
+
+        async def work() -> None:
+            await extract_and_apply(engine, gateway, settings, UUID(owner), message_id)
+
+        await _run_private(engine, task, work)
+
+    return handler
+
+
 def build_handlers(settings: Settings, engine: AsyncEngine) -> dict[str, Handler]:
     from ranker.ingest.enrich import make_backlog_handler, make_enrich_handler
     from ranker.llm.client import build_gateway
@@ -109,4 +162,5 @@ def build_handlers(settings: Settings, engine: AsyncEngine) -> dict[str, Handler
         "ingest": make_ingest_handler(settings, engine),
         "expire_ttl": make_expire_ttl_handler(engine),
         "boards_recheck": make_boards_recheck_handler(settings, engine),
+        "memory_extract": make_memory_extract_handler(settings, engine, gateway),
     }

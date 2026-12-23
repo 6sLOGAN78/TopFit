@@ -290,9 +290,7 @@ async def test_extract_deletion_during_the_llm_call_writes_nothing(
             return await super().parse(**kwargs)
 
     gateway = gateway_for(engine, Slow({"MemoryExtraction": returning(NO_FINTECH)}))
-    added = await memory_extraction.extract_and_apply(
-        engine, gateway, get_settings(), owner, mid
-    )
+    added = await memory_extraction.extract_and_apply(engine, gateway, get_settings(), owner, mid)
     assert added == 0
     assert await counts(engine) == (0, 0)
 
@@ -330,9 +328,7 @@ async def test_extract_erasure_during_the_llm_call_writes_nothing(
             return await super().parse(**kwargs)
 
     gateway = gateway_for(engine, Slow({"MemoryExtraction": returning(NO_FINTECH)}))
-    added = await memory_extraction.extract_and_apply(
-        engine, gateway, get_settings(), owner, mid
-    )
+    added = await memory_extraction.extract_and_apply(engine, gateway, get_settings(), owner, mid)
     assert added == 0
     assert await counts(engine) == (0, 0)
     assert await scalar(engine, "SELECT count(*) FROM memory_source_guards") == 0
