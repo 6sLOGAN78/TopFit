@@ -414,6 +414,12 @@ _JOB_ID = re.compile(r"\b(?:job|id)\s*(?:id\s*)?#?\s*(\d+)\b")
 _NUMBERED = re.compile(r"(?:#|\bnumber\s+)(\d+)\b")
 _PLURAL = re.compile(r"\b(?:all|both|these|those|them|every)\b")
 _EXCEPTION = re.compile(r"\b(?:except|excluding|without|not|other than|apart from)\b")
+# The same after the save clause, where a bare "not" may belong to another request.
+_LATER_EXCEPTION = re.compile(
+    r"\b(?:except|excluding|other than|apart from|leave out|skip)\b"
+    r"|^\W*(?:(?:and|but|just)\W+)?(?:not|without)\b"
+    rf"|\b(?:not|don'?t|without)\b[^.!?;,\n]*\b(?:{'|'.join(_ORDINALS)}|\d+(?:st|nd|rd|th)|last|one)\b"
+)
 _LOOKUP = re.compile(r"\b(?:find|search|look for|show|get)\b")
 _NEW_JOBS = re.compile(r"\b(?:find|search|look for|jobs|roles|openings|positions)\b")
 _NUMBERS = {
@@ -463,6 +469,8 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
             (positions if number <= max(len(shown), len(found)) else ids).append(number)
         lookup = _LOOKUP.search(text[:start])
         plural = bool(_PLURAL.search(wanted))
+        if plural and _LATER_EXCEPTION.search(text[stop:]):
+            return _NOTHING  # "save all of them, except the second one"
         # "find X and save them" means the new results; "show me these and save them" does not.
         renewed = bool(lookup and _NEW_JOBS.search(text[lookup.start() : start]))
         fresh = bool(lookup and (positions or _ANY_OF_THESE.search(wanted) or (plural and renewed)))

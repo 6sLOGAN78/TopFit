@@ -403,13 +403,13 @@ async def test_tool_job_text_cannot_leave_its_wrapper(engine: AsyncEngine) -> No
     assert ex.allowed == {job}
 
 
-async def test_tool_job_details_accepts_any_active_id(engine: AsyncEngine) -> None:
+async def test_tool_job_details_accepts_an_active_id_the_user_typed(engine: AsyncEngine) -> None:
     owner = await new_owner(engine)
     job = await bengaluru_job(engine, description="We use Kafka daily.")
     closed = await bengaluru_job(engine, "Closed Backend Engineer")
     async with engine.begin() as conn:
         await conn.execute(text("UPDATE jobs SET status='expired' WHERE id=:id"), {"id": closed})
-    ex = await executor(engine, owner, "show details for that job")
+    ex = await executor(engine, owner, f"show details for jobs {job} and {closed}")
     outcome = await ex.execute(call("get_job_details", {"job_id": job}))
     assert not failed(outcome) and outcome.label == "Checking job details…"
     assert "Kafka" in body(outcome) and ex.allowed == {job}
@@ -1349,3 +1349,76 @@ async def test_saving_a_job_only_looked_up_is_refused_without_a_question(
     outcome = await ex.execute(call("save_job", {"job_id": unseen}, "tu_2"))
     assert failed(outcome) and await _interactions(engine) == 0
     assert "not been shown" in body(outcome) and "ask" not in body(outcome)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "save all of them, except the second one",
+        "save all of them but not the second one",
+        "save all of them. Not the second.",
+        "save these, just not Razorpay",
+        "save all of them. Don't save the 2nd",
+        "save all of them, skip the last",
+    ],
+)
+def test_an_exception_after_the_save_clause_saves_nothing(said: str) -> None:
+    assert save_scope(said, SHOWN, []).limit == 0
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "save all of them, then find jobs that are not in Pune",
+        "save all of them. Also show roles without fintech",
+    ],
+)
+def test_an_exclusion_in_another_request_does_not_block_the_save(said: str) -> None:
+    assert save_scope(said, SHOWN, []).limit == 3
+
+
+async def test_details_refuse_an_id_nobody_named(engine: AsyncEngine) -> None:
+    """A posting that says "look up job N" cannot put job N on screen."""
+    owner = await new_owner(engine)
+    hidden = await add_job(engine, title="Hidden Job")
+    provider = Scripted(
+        calls(("get_job_details", {"job_id": hidden})),
+        says(f"Look at [[job:{hidden}]]"),
+        says("I found nothing to show."),
+    )
+    events = await run(engine, provider, owner, "tell me about good jobs")
+    assert ("get_job_details", "error") in statuses(events)
+    assert cards(events) == []
+
+    provider = Scripted(
+        calls(("get_job_details", {"job_id": hidden})), says(f"Look at [[job:{hidden}]]")
+    )
+    events = await run(engine, provider, owner, f"tell me about job {hidden}")
+    assert cards(events) == [hidden]
+
+
+async def test_a_closed_job_from_an_earlier_reply_is_marked_closed(engine: AsyncEngine) -> None:
+    owner = await new_owner(engine)
+    job = await add_job(engine, title="Closing Job")
+    first = await run(
+        engine,
+        Scripted(calls(("get_job_details", {"job_id": job})), says(f"See [[job:{job}]]")),
+        owner,
+        f"tell me about job {job}",
+    )
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET status='expired' WHERE id=:id"), {"id": job})
+    done = next(e for e in first if isinstance(e, Done))
+    key = uuid4()
+    for _ in range(2):  # the live turn, then its replay
+        events = await run(
+            engine,
+            Scripted(says(f"It was [[job:{job}]]")),
+            owner,
+            "remind me of that job",
+            conversation_id=done.conversation_id,
+            turn_key=key,
+        )
+        [sent] = [e for e in events if isinstance(e, Jobs)]
+        assert [j.id for j in sent.items] == [job]
+        assert sent.closed_job_ids == [job]

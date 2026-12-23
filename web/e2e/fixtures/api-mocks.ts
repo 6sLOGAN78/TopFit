@@ -24,7 +24,7 @@ export const MATRIX = {
   onboarding: ["upload", "review"],
   feed: ["populated", "empty", "degraded"],
   saved: ["populated", "empty"],
-  chat: ["new", "streamed", "unavailable", "interrupted"],
+  chat: ["new", "streamed", "degraded", "unavailable", "interrupted"],
   profile: ["memories", "no-memories", "delete-dialog"],
 } as const;
 
@@ -201,6 +201,13 @@ const STREAMS: Partial<Record<RouteState<"chat">, Frame[]>> = {
     [
       "done",
       { conversation_id: CONVERSATION.id, message_id: 2, degraded: false },
+    ],
+  ],
+  degraded: [
+    ...REPLY,
+    [
+      "done",
+      { conversation_id: CONVERSATION.id, message_id: 2, degraded: true },
     ],
   ],
   unavailable: [

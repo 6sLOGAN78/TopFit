@@ -5,6 +5,7 @@ import { CircleAlert } from "lucide-react";
 import type { JobResult } from "@/lib/api";
 import { resolveMarkers } from "@/lib/chat-stream";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DegradedNotice } from "@/components/search/degraded-notice";
 import type { Notice, Turn } from "./use-chat";
 
 export const jobHeadingId = (id: number) => `job-${id}`;
@@ -117,6 +118,7 @@ export function Transcript({
                 salary.
               </p>
             ) : null}
+            {turn.degraded ? <DegradedNotice on="chat" /> : null}
             {turn.notice ? (
               <ChatNotice
                 notice={turn.notice}

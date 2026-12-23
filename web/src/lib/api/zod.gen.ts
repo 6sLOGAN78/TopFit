@@ -257,6 +257,7 @@ export const zConversationDetail = z.object({
  * JobsPayload
  */
 export const zJobsPayload = z.object({
+    closed_job_ids: z.array(z.int()).optional().default([]),
     items: z.array(zJobResult)
 });
 

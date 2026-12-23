@@ -64,6 +64,7 @@ class ToolStatusPayload(BaseModel):
 
 class JobsPayload(BaseModel):
     items: list[JobResult]
+    closed_job_ids: list[int] = []
 
 
 class DonePayload(BaseModel):
@@ -93,8 +94,10 @@ def _sse(event: AgentEvent) -> ServerSentEvent:
         case ToolStatus(tool, state, label):
             data = ToolStatusPayload(tool=tool, state=state, label=label)
             return ServerSentEvent(event="tool_status", data=data)
-        case Jobs(items):
-            return ServerSentEvent(event="jobs", data=JobsPayload(items=items))
+        case Jobs(items, closed):
+            return ServerSentEvent(
+                event="jobs", data=JobsPayload(items=items, closed_job_ids=closed)
+            )
         case Done(conversation_id, message_id, degraded):
             done = DonePayload(
                 conversation_id=conversation_id, message_id=message_id, degraded=degraded

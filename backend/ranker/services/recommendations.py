@@ -37,6 +37,11 @@ def _industry(tag: CompanyTag | None, job_industry: str | None) -> str | None:
     return industry_key(tag.industry if tag else None) or industry_key(job_industry)
 
 
+def _stage(tag: CompanyTag | None, job_stage: str) -> str:
+    """The reviewed company tag, else what ingestion stored on the job."""
+    return tag.stage if tag and tag.stage != "unknown" else job_stage
+
+
 def _industry_keys(values: list[str]) -> list[str]:
     return [key for value in values if (key := industry_key(value))]
 
@@ -73,13 +78,13 @@ class Context:
             )
         )
 
-    def dislikes(self, company_key: str, job_industry: str | None) -> bool:
+    def dislikes(self, company_key: str, job_industry: str | None, job_stage: str) -> bool:
         """The user asked to avoid this company, its industry or its stage."""
         p = self.prefs
         if company_key in {normalize_company_name(name) for name in p.disliked_companies}:
             return True
         tag = company_tags().companies.get(company_key)
-        if tag and tag.stage in p.avoid_company_stages:
+        if _stage(tag, job_stage) in p.avoid_company_stages:
             return True
         industry = _industry(tag, job_industry)
         return industry is not None and industry in _industry_keys(p.exclude_industries)
@@ -205,7 +210,7 @@ async def personalize(
                 remote_type=r["remote_type"],
                 salary_max_inr_annual=r["salary_max_inr_annual"],
                 industry=_industry(tag, r["industry"]),
-                stage=tag.stage if tag else "unknown",
+                stage=_stage(tag, r["company_stage"]),
             )
         )
     shortlist = rank(candidates, user, cfg, diversify=False)

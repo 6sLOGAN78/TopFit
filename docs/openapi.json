@@ -937,6 +937,14 @@
       },
       "JobsPayload": {
         "properties": {
+          "closed_job_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Closed Job Ids",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/JobResult"

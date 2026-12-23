@@ -877,3 +877,17 @@ async def test_summariser_never_sees_tool_results_or_assistant_prose(
         {"role": "assistant", "cited_job_ids": [7]},
     ]
     assert "cited job ids" in call["system"] and "data" in call["system"]
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_an_extracted_zero_salary_keeps_the_saved_floor(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    await add(engine, owner, ("min_salary_inr_annual", 1500000))
+    _, mid = await say(engine, owner, "Salary is not important")
+    await extract(engine, owner, mid, found(op("No minimum", pref(min_salary_inr_annual=0))))
+    async with engine.connect() as conn:
+        context = await recommendations.load_context(engine, owner, "fake")
+        assert await conn.scalar(text("SELECT count(*) FROM memory_effects")) == 1
+    assert context.prefs.min_salary_inr_annual == 1500000

@@ -4,6 +4,8 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
+export const composerId = "chat-message";
+
 export function Composer({
   value,
   labelledBy,
@@ -37,6 +39,7 @@ export function Composer({
     >
       <Textarea
         ref={input}
+        id={composerId}
         aria-labelledby={labelledBy}
         rows={3}
         maxLength={2000}

@@ -199,6 +199,18 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
         ).toHaveCount(1);
       },
     },
+    degraded: {
+      path: "/chat",
+      loaded: chatLoaded,
+      act: ask,
+      holds: async (page) => {
+        await articles(page, 2);
+        await visible(
+          page,
+          "Smart ranking is unavailable right now, so these jobs use simpler ranking.",
+        );
+      },
+    },
     unavailable: {
       path: "/chat",
       loaded: chatLoaded,

@@ -38,6 +38,8 @@ export type Turn = {
   /** Set only when Try again must resend the same turn_key. */
   sameKey?: string;
   noMatches?: boolean;
+  /** Ranked without the model or the embeddings. */
+  degraded?: boolean;
   /** Turned away before it ran, so it is not part of the conversation. */
   refused?: boolean;
 };
@@ -197,6 +199,7 @@ export function useChat() {
       canRetry: false,
       sameKey: undefined,
       noMatches: false,
+      degraded: false,
       refused: false,
     });
     setNotice(null);
@@ -310,8 +313,9 @@ export function useChat() {
           if (tool === "search_jobs" && state === "done") searched = true;
           setStatus(state === "running" ? (STATUS[tool] ?? label) : "");
         },
-        onJobs(items) {
+        onJobs(items, gone) {
           found += items.length;
+          setClosed((all) => new Set([...all, ...gone]));
           setCards(
             (all) => new Map([...all, ...items.map((j) => [j.id, j] as const)]),
           );
@@ -324,6 +328,7 @@ export function useChat() {
             reply,
             state: "done",
             noMatches: searched && found === 0,
+            degraded: done.degraded,
           });
           setAnnouncement(reply);
         },
@@ -359,6 +364,8 @@ export function useChat() {
   function stop() {
     current.current?.abort();
     setStatus("");
+    // A stopped first turn has still created its conversation.
+    refreshList();
     const last = turns.at(-1);
     if (last?.state === "streaming")
       patch(last.id, {
@@ -370,6 +377,7 @@ export function useChat() {
   }
 
   async function open(id: string) {
+    if (streaming) refreshList();
     reset();
     if (!id) return;
     const controller = new AbortController();

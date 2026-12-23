@@ -35,7 +35,8 @@ export type ChatStreamOptions = {
   signal: AbortSignal;
   onToken: (text: string) => void;
   onToolStatus: (status: ToolStatusPayload) => void;
-  onJobs: (jobs: JobResult[]) => void;
+  /** `closed` lists the IDs that were shown earlier and are no longer open. */
+  onJobs: (jobs: JobResult[], closed: number[]) => void;
   onDone: (done: DonePayload) => void;
   onError: (error: ErrorPayload) => void;
   onHttpError: (error: ChatHttpError) => void;
@@ -193,7 +194,10 @@ function dispatch(
     case "jobs": {
       const parsed = zJobsPayload.safeParse(json);
       if (parsed.success)
-        return void options.onJobs(parsed.data.items as JobResult[]);
+        return void options.onJobs(
+          parsed.data.items as JobResult[],
+          parsed.data.closed_job_ids ?? [],
+        );
       break;
     }
     case "done": {

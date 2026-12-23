@@ -456,3 +456,50 @@ async def test_memory_api_lists_and_deletes_only_own(
 async def test_memory_api_needs_a_session(client: TestClient) -> None:
     client.cookies.clear()
     assert client.get("/api/memory").status_code == 401
+
+
+@pytest.mark.usefixtures("clean_db")
+@pytest.mark.parametrize("approved", [True, False])
+async def test_avoided_stages_work_without_a_reviewed_company_tag(
+    approved: bool, client: TestClient, engine: AsyncEngine
+) -> None:
+    """The stage comes from the job, or from a posting that calls its company early-stage."""
+    if approved:
+        owner, _ = approve(client)
+    else:
+        client.cookies.clear()
+        headers = {"Origin": ORIGIN, "X-Guest-Bootstrap": "1"}
+        owner = UUID(client.post("/api/auth/guest", headers=headers).json()["user"]["id"])
+    job: dict[str, Any] = dict(skills=["Python"], seniority="mid", embed_text="backend")
+    title = "Backend Engineer"
+    late = await add_job(engine, company="Bigco", title=title, posted_days_ago=1, **job)
+    startup = await add_job(
+        engine,
+        company="Tinyco",
+        title=title,
+        description="We are an early-stage startup building robots.",
+        posted_days_ago=2,
+        **job,
+    )
+    wants = await add_job(
+        engine,
+        company="Oldco",
+        title=title,
+        description="Experience at an early-stage startup is a plus.",
+        posted_days_ago=4,
+        **job,
+    )
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET company_stage='late' WHERE id=:i"), {"i": late})
+
+    async def order() -> list[int]:
+        response = client.get("/api/jobs/search", params={"q": "backend engineer python"})
+        assert response.status_code == 200, response.text
+        return [i["id"] for i in response.json()["items"]]
+
+    assert set(await order()) == {late, startup, wants}
+    mid = await add(engine, owner, ("avoid_company_stages", "early"))
+    assert (await order())[-1] == startup
+    await forget(engine, owner, mid)
+    await add(engine, owner, ("avoid_company_stages", "late"))
+    assert (await order())[-1] == late

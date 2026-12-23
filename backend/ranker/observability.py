@@ -214,7 +214,7 @@ def init_sentry(
         send_default_pii=False,
         include_local_variables=False,
         max_request_body_size="never",
-        traces_sample_rate=settings.sentry_traces_sample_rate,
+        traces_sample_rate=0.0,  # transactions would bypass before_send
         before_send=scrub_event,  # pyright: ignore[reportArgumentType]
         before_breadcrumb=_drop_breadcrumb,
         integrations=[

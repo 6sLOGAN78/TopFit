@@ -12,13 +12,14 @@ import { jobHeadingId } from "./transcript";
 /** The feed's Save and Skip, for one card in a chat. */
 function Actions({ job, position }: { job: JobResult; position: number }) {
   const client = useQueryClient();
+  const focusCard = () =>
+    document.getElementById(jobHeadingId(job.id))?.focus();
   const mutation = useMutation({
     ...createInteractionApiInteractionsPostMutation(),
-    onSuccess: () => {
-      // The buttons are about to go, so keep focus on their card.
-      document.getElementById(jobHeadingId(job.id))?.focus();
-      return client.invalidateQueries({ queryKey: ["private", "jobs"] });
-    },
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: ["private", "jobs"] }),
+    // The buttons were disabled or are about to go, so keep focus on their card.
+    onSettled: focusCard,
   });
   const submit = (body: Interaction) => mutation.mutate({ body });
   const event = { job_id: job.id, position, search_log_id: null };
@@ -54,7 +55,10 @@ function Actions({ job, position }: { job: JobResult; position: number }) {
           Couldn’t update this job.
           <Button
             className="h-11"
-            onClick={() => submit(mutation.variables.body)}
+            onClick={() => {
+              submit(mutation.variables.body);
+              focusCard();
+            }}
           >
             Retry
           </Button>

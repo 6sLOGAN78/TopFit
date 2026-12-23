@@ -1,13 +1,20 @@
 import { Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-export function DegradedNotice({ feed = false }: { feed?: boolean }) {
-  if (feed)
+/** `on` is where the notice is shown: each place falls back to something different. */
+export function DegradedNotice({
+  on = "search",
+}: {
+  on?: "search" | "feed" | "chat";
+}) {
+  if (on !== "search")
     return (
       <Alert role="status">
         <Info aria-hidden="true" />
         <AlertTitle>
-          Showing matches based on your skills and preferences.
+          {on === "feed"
+            ? "Showing matches based on your skills and preferences."
+            : "Smart ranking is unavailable right now, so these jobs use simpler ranking."}
         </AlertTitle>
       </Alert>
     );

@@ -56,7 +56,6 @@ class Settings(BaseSettings):
     sentry_dsn: SecretStr | None = None
     sentry_environment: str = "development"
     sentry_release: str | None = None
-    sentry_traces_sample_rate: float = 0.0
 
 
 @lru_cache

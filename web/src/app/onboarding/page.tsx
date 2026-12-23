@@ -10,7 +10,9 @@ import {
 } from "@/components/profile/profile-editor";
 import {
   PreferenceEditor,
-  readPreferences,
+  edits,
+  readValues,
+  toValues,
 } from "@/components/profile/preferences";
 import { guestSession } from "@/lib/session";
 import {
@@ -95,12 +97,22 @@ export default function Onboarding() {
   }
 
   async function save(form: HTMLFormElement) {
-    if (!profile) return;
+    if (!profile || !draft) return;
+    const mine = readValues(form); // before saving disables the fields
     setError("");
     setBusy("Saving profile…");
     try {
+      // Preferences include what chat remembered, so send only what was edited here.
+      const { data: latest } = await getProfileApiProfileGet({
+        throwOnError: true,
+      });
+      const preferences = edits(
+        toValues(draft.preferences ?? {}),
+        mine,
+        toValues(latest.preferences ?? {}),
+      );
       await updateProfileApiProfilePut({
-        body: { profile, preferences: readPreferences(form) },
+        body: { profile, ...(preferences && { preferences }) },
         throwOnError: true,
       });
       await client.invalidateQueries();

@@ -133,6 +133,9 @@ def _about(job: JobResult) -> str:
     return " ".join([*parts, *job.skills])
 
 
+_TYPED_ID = re.compile(r"(?<!\d)\d{1,10}(?!\d)")
+
+
 def _chosen[T](wanted: T | None, saved: T) -> T:
     """None means "not mentioned", so the saved value applies. An empty value switches it off."""
     return saved if wanted is None else wanted
@@ -286,6 +289,12 @@ class ToolExecutor:
         )
 
     async def _details(self, call: ToolCall, args: GetJobDetailsArgs) -> ToolOutcome:
+        # Posting text must not be able to put a job of its choosing on screen.
+        typed = {int(n) for n in _TYPED_ID.findall(self._user_text)}
+        if args.job_id not in self.allowed and args.job_id not in typed:
+            raise _Refused(
+                "unknown job: look up only ids from tool results or from the user's message"
+            )
         async with self._engine.connect() as conn:
             job = await get_active_job(conn, args.job_id)
             if job is None:

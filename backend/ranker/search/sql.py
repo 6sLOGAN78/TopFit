@@ -285,7 +285,8 @@ HYDRATE_SQL = text(
     "j.country_code, j.remote_type, j.remote_eligibility, j.onsite_days_per_week, "
     "j.seniority, j.employment_type, j.salary_min_inr_annual, j.salary_max_inr_annual, "
     "j.salary_is_estimate, j.skills, j.ghost_reasons, j.posted_at, j.first_seen_at, "
-    "j.last_seen_at, j.company_id, c.normalized_name AS company_key, j.industry "
+    "j.last_seen_at, j.company_id, c.normalized_name AS company_key, j.industry, "
+    "j.company_stage "
     "FROM jobs j LEFT JOIN companies c ON c.id = j.company_id "
     "WHERE j.id = ANY(CAST(:ids AS bigint[])) AND j.status = 'active'"
 )
@@ -296,3 +297,15 @@ PERSONAL_HYDRATE_SQL = text(
         "SELECT j.id,", "SELECT j.id, vector_send(j.embedding) AS vec, j.content_hash,", 1
     )
 )
+
+
+# Jobs whose posting says the company itself is early-stage. "Experience at an early-stage
+# startup" describes the candidate, so the wording has to be about the company.
+SELF_DESCRIBED_EARLY_SQL = text(r"""
+    SELECT id FROM jobs
+    WHERE id = ANY(CAST(:ids AS bigint[])) AND company_stage = 'unknown' AND (
+        title ~* '\m(founding|co-?founder)\M'
+        OR description_clean ~* '\m(we are|we''re|is) (an?|the) ([\w-]+,? ){0,2}((early[- ]stage|pre-seed|seed[- ]stage|seed[- ]funded),? ([\w-]+,? ){0,3}(start-?up|company|business)|series a\M)'
+        OR description_clean ~* '\m(raised|closed|backed by) (its|our|an?) (\S+ )?(pre-seed|seed round|series a)\M'
+    )
+""")  # noqa: E501

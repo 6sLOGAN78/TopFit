@@ -105,7 +105,7 @@ describe("streamChat", () => {
     );
     const h = handlers();
     expect(await run(h)).toBe("done");
-    expect(h.onJobs).toHaveBeenCalledExactlyOnceWith([]);
+    expect(h.onJobs).toHaveBeenCalledExactlyOnceWith([], []);
     expect(h.onInvalid).not.toHaveBeenCalled();
   });
 

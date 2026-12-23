@@ -43,6 +43,7 @@ from ranker.search.rank import Candidate, Scored, apply_company_cap, score_candi
 from ranker.search.sql import (
     HYDRATE_SQL,
     PERSONAL_HYDRATE_SQL,
+    SELF_DESCRIBED_EARLY_SQL,
     Legs,
     apply_vector_mode,
     build_hybrid_sql,
@@ -553,6 +554,10 @@ async def search(
                 .all()
             )
             hydrated = {int(r["id"]): r for r in rows}
+            if ctx and "early" in ctx.prefs.avoid_company_stages:
+                for i in await conn.scalars(SELF_DESCRIBED_EARLY_SQL, {"ids": fused_ids}):
+                    if i in hydrated:
+                        hydrated[i] = {**hydrated[i], "company_stage": "early"}
     hits = {int(r.id): r for r in fused if int(r.id) in hydrated}
     evidence: dict[int, dict[str, Any]] = {}
     if ctx and ctx.profile:
@@ -622,7 +627,7 @@ async def search(
             # No approved profile, so no personal ranking: still put what they avoid last.
             def avoided(sc: Scored) -> bool:
                 row = hydrated[sc.candidate.id]
-                return ctx.dislikes(row["company_key"] or "", row["industry"])
+                return ctx.dislikes(row["company_key"] or "", row["industry"], row["company_stage"])
 
             scored = sorted(scored, key=avoided)
     ranked_ids = [sc.candidate.id for sc in scored]

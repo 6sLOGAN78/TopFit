@@ -1,6 +1,6 @@
 """What a chat turn emits, consumed by the SSE endpoint (SPEC 11.4)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 from uuid import UUID
 
@@ -26,6 +26,7 @@ class Jobs:
     """Cards for the cited jobs, built from job records."""
 
     items: list[JobResult]
+    closed_job_ids: list[int] = field(default_factory=list[int])  # shown earlier, no longer open
 
 
 @dataclass(frozen=True)

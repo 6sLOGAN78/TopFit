@@ -132,3 +132,31 @@ it("separates removal and erasure and restores focus on cancel", async () => {
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(replace).toHaveBeenCalledWith("/");
 });
+
+it("saves only the preferences edited here, over what chat has remembered", async () => {
+  api.updateProfileApiProfilePut.mockResolvedValue({ data: {} });
+  const { user } = setup();
+  await user.click(button("Continue without a resume"));
+  await user.selectOptions(await screen.findByLabelText("Seniority"), "mid");
+  await user.click(button("Set preferences"));
+  await user.type(screen.getByLabelText("Cities"), ", Delhi");
+  // Meanwhile chat drops Pune and remembers an industry to avoid.
+  api.getProfileApiProfileGet.mockResolvedValue({
+    data: { preferences: { cities: [], exclude_industries: ["fintech"] } },
+  });
+  await user.click(button("Save and view jobs"));
+  await waitFor(() => expect(replace).toHaveBeenCalled());
+  const { body } = api.updateProfileApiProfilePut.mock.calls[0][0];
+  expect(body.preferences).toEqual({ cities: ["Delhi"] });
+});
+it("sends no preferences when none were edited", async () => {
+  api.updateProfileApiProfilePut.mockResolvedValue({ data: {} });
+  const { user } = setup();
+  await user.click(button("Continue without a resume"));
+  await user.selectOptions(await screen.findByLabelText("Seniority"), "mid");
+  await user.click(button("Set preferences"));
+  await user.click(button("Save and view jobs"));
+  await waitFor(() => expect(replace).toHaveBeenCalled());
+  const { body } = api.updateProfileApiProfilePut.mock.calls[0][0];
+  expect(Object.keys(body)).toEqual(["profile"]);
+});

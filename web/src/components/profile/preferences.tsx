@@ -27,7 +27,7 @@ const choices = {
   ],
 } as const;
 
-export function readPreferences(form: HTMLFormElement): Preferences {
+function readPreferences(form: HTMLFormElement): Preferences {
   const data = new FormData(form);
   const salary = value(data, "salary");
   return {
@@ -126,7 +126,7 @@ const keys = [
 type Values = Record<Key, string[]> & { [SALARY]: number | null };
 
 /** Preferences as the form would read them back, so that they can be compared. */
-function toValues(preferences: Preferences): Values {
+export function toValues(preferences: Preferences): Values {
   const out = { [SALARY]: preferences[SALARY] ?? null } as Values;
   for (const k of Object.keys(fields) as (keyof typeof fields)[])
     out[k] = (preferences[k] ?? [])
@@ -161,7 +161,15 @@ function rebase(base: Values, mine: Values, latest: Values): Values {
   return out;
 }
 
-function readValues(form: HTMLFormElement) {
+/** What to save: only the fields edited since `base`, on top of `latest`. */
+export function edits(base: Values, mine: Values, latest: Values) {
+  const changed = keys.filter((k) => !same(mine[k], base[k]));
+  if (!changed.length) return undefined;
+  const merged = rebase(base, mine, latest);
+  return Object.fromEntries(changed.map((k) => [k, merged[k]])) as Preferences;
+}
+
+export function readValues(form: HTMLFormElement) {
   return toValues(readPreferences(form));
 }
 
@@ -238,20 +246,14 @@ export function PreferenceForm({
     try {
       const mine = readValues(element);
       const base = loaded.current;
-      const changed = keys.filter((k) => !same(mine[k], base[k]));
       // Read again: a memory may have been added or deleted since the form loaded.
       let { data } = await getProfileApiProfileGet({ throwOnError: true });
-      if (changed.length) {
-        const merged = rebase(base, mine, toValues(data.preferences ?? {}));
+      const preferences = edits(base, mine, toValues(data.preferences ?? {}));
+      if (preferences)
         ({ data } = await updateProfileApiProfilePut({
-          body: {
-            preferences: Object.fromEntries(
-              changed.map((k) => [k, merged[k]]),
-            ) as Preferences,
-          },
+          body: { preferences },
           throwOnError: true,
         }));
-      }
       // What was submitted is saved. Only typing since then is still unsaved.
       loaded.current = mine;
       sync(data.preferences ?? {});
@@ -259,7 +261,7 @@ export function PreferenceForm({
       // Never recreate an entry that account deletion removed.
       client.setQueryData<ProfileView>(queryKey, (old) => old && data);
       setState("saved");
-      if (changed.length) onSaved();
+      if (preferences) onSaved();
     } catch {
       setState("failed");
     } finally {

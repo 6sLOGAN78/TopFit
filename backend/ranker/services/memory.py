@@ -120,7 +120,7 @@ def _checked(effect: PreferenceEffect) -> list[str | int]:
         log.warning("memory_effect_dropped")
         return []
     if effect.field == _SALARY:
-        return [] if value is None else [value]
+        return [value] if value else []  # 0 would switch off the floor the user set
     if effect.field == "must_have_skills":
         unmapped: list[str] = []
         return [*canonical_skills(value, unmapped), *unmapped]

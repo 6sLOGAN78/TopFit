@@ -1,7 +1,7 @@
 "use client";
 
 import { ChatJobs } from "@/components/chat/chat-jobs";
-import { Composer } from "@/components/chat/composer";
+import { Composer, composerId } from "@/components/chat/composer";
 import {
   ChatNotice,
   Transcript,
@@ -10,6 +10,9 @@ import {
 } from "@/components/chat/transcript";
 import { useChat } from "@/components/chat/use-chat";
 import { Button } from "@/components/ui/button";
+
+// "Try again" disappears once used, so focus moves to the control it belongs to.
+const focusOn = (id: string) => document.getElementById(id)?.focus();
 
 export default function Chat() {
   const chat = useChat();
@@ -20,6 +23,7 @@ export default function Chat() {
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <select
+            id="chat-select"
             aria-label="Conversation"
             value={selected}
             onChange={(e) => void chat.open(e.target.value)}
@@ -46,7 +50,10 @@ export default function Chat() {
         {chat.listFailed ? (
           <ChatNotice
             notice={{ text: "Couldn’t load your chats" }}
-            onRetry={chat.reloadList}
+            onRetry={() => {
+              chat.reloadList();
+              focusOn("chat-select");
+            }}
           />
         ) : null}
         <h1 id="chat-heading" className="text-2xl font-semibold">
@@ -64,10 +71,20 @@ export default function Chat() {
         {loading?.failed ? (
           <ChatNotice
             notice={{ text: "Couldn’t load this chat" }}
-            onRetry={() => void chat.open(loading.id)}
+            onRetry={() => {
+              void chat.open(loading.id);
+              focusOn("chat-select");
+            }}
           />
         ) : null}
-        <Transcript turns={chat.turns} cards={cards} onRetry={chat.retry} />
+        <Transcript
+          turns={chat.turns}
+          cards={cards}
+          onRetry={(turn) => {
+            chat.retry(turn);
+            focusOn(composerId);
+          }}
+        />
         <p
           role="status"
           className="text-sm text-muted-foreground empty:sr-only"

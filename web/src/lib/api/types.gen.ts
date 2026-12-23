@@ -484,6 +484,10 @@ export type JobResult = {
  */
 export type JobsPayload = {
     /**
+     * Closed Job Ids
+     */
+    closed_job_ids?: Array<number>;
+    /**
      * Items
      */
     items: Array<JobResult>;

@@ -132,7 +132,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
         </>
       ) : null}
       {pages.some((p) => "degraded" in p && p.degraded) ? (
-        <DegradedNotice feed />
+        <DegradedNotice on="feed" />
       ) : null}
       {missing ? (
         <Link

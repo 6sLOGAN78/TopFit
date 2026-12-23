@@ -307,6 +307,7 @@ it("stops on request and retries only on click, with a new key", async () => {
   await retry(user, 2);
   expect(sent(1).turn_key).not.toBe(sent(0).turn_key);
   expect(sent(1).message).toBe("python jobs");
+  expect(document.activeElement).toBe(input());
   await second.token("Fresh reply");
   expect(transcript().textContent).toContain("Fresh reply");
   expect(transcript().textContent).not.toContain("Half a rep");
@@ -560,4 +561,64 @@ it("links Chat and Profile from the header, behind a menu on narrow screens", as
   await user.keyboard("{Escape}");
   expect(menu.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(menu);
+});
+
+it("says when jobs were ranked in reduced mode", async () => {
+  const stream = next();
+  const { user } = show();
+  await ask(user, "python jobs", 1);
+  await stream.jobs(7);
+  await stream.token("One job");
+  expect(screen.queryByText(/Smart ranking is unavailable/)).toBeNull();
+  await stream.send("done", {
+    conversation_id: CID,
+    message_id: 2,
+    degraded: true,
+  });
+  screen.getByText(/Smart ranking is unavailable/);
+});
+
+it("marks a job that closed since it was shown", async () => {
+  const stream = next();
+  const { user } = show();
+  await ask(user, "that job again", 1);
+  await stream.send("jobs", { items: [job(7), job(8)], closed_job_ids: [7] });
+  await stream.done();
+  expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
+});
+
+it("lists a chat whose first reply was stopped", async () => {
+  const stream = next();
+  const { user } = show();
+  await ask(user, "python jobs", 1);
+  await stream.token("Half");
+  api.list.mockResolvedValue(listed());
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+  await screen.findByRole("option", { name: "Backend" });
+});
+
+it("keeps focus on the card when saving fails and is retried", async () => {
+  const stream = next();
+  const { user } = show();
+  await ask(user, "python jobs", 1);
+  await stream.jobs(7);
+  await stream.done();
+  api.post.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({});
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  const again = await screen.findByRole("button", { name: "Retry" });
+  const card = document.getElementById("job-7");
+  expect(document.activeElement).toBe(card);
+  await user.click(again);
+  await screen.findByText("Job saved.");
+  expect(document.activeElement).toBe(card);
+});
+
+it("moves focus to the chat list when loading is tried again", async () => {
+  api.list.mockRejectedValueOnce(new Error()).mockResolvedValue(listed());
+  const { user } = show();
+  await user.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(document.activeElement).toBe(
+    screen.getByRole("combobox", { name: "Conversation" }),
+  );
+  await screen.findByRole("option", { name: "Backend" });
 });

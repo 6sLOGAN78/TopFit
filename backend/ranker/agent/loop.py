@@ -172,12 +172,12 @@ async def _existing(
 
 async def _replayed(engine: AsyncEngine, turn: _Replay) -> list[AgentEvent]:
     async with engine.connect() as conn:
-        items, _ = await conversations.job_cards(conn, turn.cited)
+        items, closed = await conversations.job_cards(conn, turn.cited)
     events: list[AgentEvent] = []
     if turn.content:
         events.append(Token(turn.content))
     if items:
-        events.append(Jobs(items))
+        events.append(Jobs(items, sorted(closed)))
     if turn.status == "complete":
         events.append(Done(turn.conversation_id, turn.message_id, False))
     else:
@@ -534,13 +534,13 @@ async def _converse(
         if cancelled:
             raise asyncio.CancelledError
         async with engine.connect() as conn:
-            items, _ = await conversations.job_cards(conn, turn.cited())
+            items, closed = await conversations.job_cards(conn, turn.cited())
     except Exception as exc:
         log.error("agent_turn_not_stored", error_type=type(exc).__name__)
         yield Error("internal", _INTERNAL)
         return
     if items:
-        yield Jobs(items)
+        yield Jobs(items, sorted(closed))
     yield error or Done(turn.conversation_id, turn.reply_id, turn.degraded)
 
 
