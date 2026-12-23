@@ -90,6 +90,20 @@ const NON_TEXT: [string, string[]][] = [
 // itself contrasts with navy.
 const SKIP = new Set(["light input navy"]);
 
+// The `dark:` tints in components/ui: outline and destructive buttons, and inputs.
+const DARK_ONLY: [string, string[]][] = ["background", "popover"].flatMap(
+  (under) => [
+    [
+      "destructive",
+      [30, 50]
+        .map((a) => `input/${a}/${under}`)
+        .concat([20, 30].map((a) => `destructive/${a}/${under}`)),
+    ],
+    ["foreground", [`input/30/${under}`, `input/50/${under}`]],
+    ["muted-foreground", [`input/30/${under}`]],
+  ],
+);
+
 describe.each(["light", "dark"] as const)("%s theme", (theme) => {
   const all = tokens(theme);
   const cases = (pairs: [string, string[]][]) =>
@@ -97,15 +111,16 @@ describe.each(["light", "dark"] as const)("%s theme", (theme) => {
       .flatMap(([fg, backgrounds]) => backgrounds.map((bg) => [fg, bg]))
       .filter(([fg, bg]) => !SKIP.has(`${theme} ${fg} ${bg}`));
 
-  it.each(cases(TEXT))("text %s on %s reaches 4.5:1", (fg, bg) => {
-    expect(
-      ratio(colour(all, fg), colour(all, bg)),
-    ).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(cases(theme === "dark" ? [...TEXT, ...DARK_ONLY] : TEXT))(
+    "text %s on %s reaches 4.5:1",
+    (fg, bg) => {
+      expect(ratio(colour(all, fg), colour(all, bg))).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    },
+  );
   it.each(cases(NON_TEXT))("%s against %s reaches 3:1", (fg, bg) => {
-    expect(
-      ratio(colour(all, fg), colour(all, bg)),
-    ).toBeGreaterThanOrEqual(3);
+    expect(ratio(colour(all, fg), colour(all, bg))).toBeGreaterThanOrEqual(3);
   });
 });
 

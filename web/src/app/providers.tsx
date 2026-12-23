@@ -1,9 +1,36 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { guestSession, onGuestExpiry } from "@/lib/session";
+import {
+  followTheme,
+  readTheme,
+  subscribeTheme,
+  writeTheme,
+  type Theme,
+} from "@/lib/theme";
+
+/** The stored choice. The server renders "system", as it cannot know it. */
+export function useTheme() {
+  const theme = useSyncExternalStore<Theme>(
+    subscribeTheme,
+    readTheme,
+    () => "system",
+  );
+  return { theme, setTheme: writeTheme };
+}
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  useEffect(followTheme, []);
+  return children;
+}
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -23,7 +50,9 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [client]);
   return (
     <QueryClientProvider client={client}>
-      <TooltipProvider>{children}</TooltipProvider>
+      <ThemeProvider>
+        <TooltipProvider>{children}</TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
