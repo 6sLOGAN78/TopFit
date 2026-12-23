@@ -1,9 +1,9 @@
 # Accessibility and layout audit (web)
 
 - **Date:** 2026-12-24
-- **Tested commit:** `4dcaf67`
+- **Tested commit:** `aa356f3`
 - **Command:** `make web-a11y` (or `npm run test:a11y` in `web/`). First time: `npx playwright install chromium`.
-- **Result:** 394 of 394 tests passed. No exceptions and no `test.fixme`.
+- **Result:** 434 of 434 tests passed. No exceptions and no `test.fixme`.
 
 This is an automated check of the cases below. It is not a conformance claim; see [Limits](#limits).
 
@@ -24,24 +24,24 @@ This is an automated check of the cases below. It is not a conformance claim; se
   - City chip remove buttons are not Tab stops. The City filter test checks that Backspace removes the chip.
 - **Dialogs:** open with Enter, focus stays inside, Escape closes and returns focus to the trigger. Delete dialogs focus Cancel first.
 - **Targets:** primary controls must be hit at least 44 x 44 px, measured with `elementFromPoint`, so pseudo-element hit areas count. Light theme, 360 and 1280.
-- **Every test** also fails on a console error (except the browser's own report of the 404 and 503 that two `/jobs` states are given), a page error, a `securitypolicyviolation` event, an `/api/` request with no mock, or a request to another host.
+- **Every test** also fails on a console error (except the browser's own report of a failure that the test itself serves: 404 and 503 on `/jobs`, 422 and 503 for a next page, 403 for tracking), a page error, a `securitypolicyviolation` event, an `/api/` request with no mock, or a request to another host.
 
 ## Matrix
 
 | Route | States | axe + overflow cases | 200% zoom cases | Keyboard walks |
 |---|---|---|---|---|
-| `/` search | initial, results, empty, degraded, loading | 30 | 10 | 20 |
+| `/` search | initial, results, empty, degraded, loading, expired list, failed next page | 42 | 14 | 28 |
 | `/onboarding` | upload, review draft | 12 | 4 | 8 |
-| `/feed` | populated, empty, degraded, skipped with Undo | 24 | 8 | 16 |
+| `/feed` | populated, empty, degraded, skipped with Undo, expired list | 30 | 10 | 20 |
 | `/saved` | populated, empty, removed with Undo | 18 | 6 | 12 |
 | `/chat` | new, streamed reply with jobs, degraded ranking, model unavailable, interrupted | 30 | 10 | 20 |
 | `/profile` | memories, no memories, delete-memory dialog | 18 | 6 | 8 |
 | `/jobs/[id]` | match from a search, match from the profile, guest, closed, not found, loading, error | 42 | 14 | 28 |
-| **Total** | 29 states | **174** | **58** | **112** |
+| **Total** | 32 states | **192** | **64** | **124** |
 
 The delete-memory dialog is walked in the dialog tests instead.
 
-The other 50 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets (20), chat layout (2), and skip then undo with a fast and a slow reply (2): focus goes to Undo after the dialog closes, and back to the card after Undo.
+The other 54 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets (20), chat layout (2), and skip then undo with a fast and a slow reply (2): focus goes to Undo after the dialog closes, and back to the card after Undo; and views and opens on search and the feed, recorded or refused (4): a refused tracking request leaves the list, the links and the session alone.
 
 ## Results
 
@@ -96,5 +96,5 @@ Each fault was added temporarily, caught, and reverted.
 - axe finds only some WCAG problems. Reading order, the wording of labels and errors, and announcements need a person.
 - Focus rings are checked for presence, not for contrast or clipping. `contrast.test.ts` covers ring colour against the theme tokens.
 - Hover states are not audited.
-- Not every state exists here: save or delete failures, rate limits and search errors are outside the matrix (only the job page has an error state).
+- Not every state exists here: save or delete failures, rate limits and search errors are outside the matrix (only the job page and a failed next page of a search are covered).
 - CI runs the same spec on every push; it last passed at `bec980d`.

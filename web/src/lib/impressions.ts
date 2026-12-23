@@ -12,7 +12,7 @@ const BATCH = 10;
 /** Nobody waits for tracking: a failed request is dropped, and the user never hears of it. */
 const quietly = (request: Promise<unknown>) =>
   void request.catch(() => undefined);
-// sendBeacon cannot send the CSRF header, so keepalive lets a request outlive the page.
+// keepalive lets a request outlive the page. Beacons cannot carry the CSRF header.
 const TRACKING = { client: trackingClient, keepalive: true };
 
 export function sendImpressions(searchLogId: string, jobIds: number[]) {
