@@ -19,6 +19,15 @@ export const zChatMessageView = z.object({
 });
 
 /**
+ * ChatRequest
+ */
+export const zChatRequest = z.object({
+    conversation_id: z.uuid().nullish(),
+    message: z.string().min(1).max(2000),
+    turn_key: z.uuid()
+});
+
+/**
  * Chip
  */
 export const zChip = z.object({
@@ -57,6 +66,15 @@ export const zDeleteAccount = z.object({
 });
 
 /**
+ * DonePayload
+ */
+export const zDonePayload = z.object({
+    conversation_id: z.uuid(),
+    degraded: z.boolean(),
+    message_id: z.int()
+});
+
+/**
  * Education
  */
 export const zEducation = z.object({
@@ -72,6 +90,19 @@ export const zEducation = z.object({
 export const zErrorBody = z.object({
     code: z.string(),
     details: z.record(z.string(), z.unknown()).nullish(),
+    message: z.string()
+});
+
+/**
+ * ErrorPayload
+ */
+export const zErrorPayload = z.object({
+    code: z.enum([
+        'llm_unavailable',
+        'rate_limited',
+        'internal',
+        'conversation_full'
+    ]),
     message: z.string()
 });
 
@@ -220,6 +251,13 @@ export const zConversationDetail = z.object({
     messages: z.array(zChatMessageView),
     title: z.string().nullable(),
     updated_at: z.iso.datetime({ offset: true })
+});
+
+/**
+ * JobsPayload
+ */
+export const zJobsPayload = z.object({
+    items: z.array(zJobResult)
 });
 
 /**
@@ -576,6 +614,26 @@ export const zInteraction = z.object({
     search_log_id: z.uuid().nullish()
 });
 
+/**
+ * TokenPayload
+ */
+export const zTokenPayload = z.object({
+    text: z.string()
+});
+
+/**
+ * ToolStatusPayload
+ */
+export const zToolStatusPayload = z.object({
+    label: z.string(),
+    state: z.enum([
+        'running',
+        'done',
+        'error'
+    ]),
+    tool: z.string()
+});
+
 export const zTriggerIngestApiAdminIngestSourcePostHeaders = z.object({
     'x-admin-token': z.string().nullish()
 });
@@ -611,6 +669,8 @@ export const zBootstrapGuestApiAuthGuestPostResponse = zGuestSession;
  * Successful Response
  */
 export const zGetMeApiAuthMeGetResponse = zGuestSession;
+
+export const zChatApiChatPostBody = zChatRequest;
 
 /**
  * Response List Conversations Api Conversations Get

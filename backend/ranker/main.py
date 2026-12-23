@@ -14,6 +14,7 @@ from scalar_fastapi import get_scalar_api_reference  # pyright: ignore[reportUnk
 
 from ranker.api import api_router
 from ranker.api.auth import BrowserBoundary
+from ranker.api.chat import STREAM_MODELS
 from ranker.api.errors import install_error_handlers, use_error_envelope_in_openapi
 from ranker.api.health import embedding_selfcheck
 from ranker.db import create_engine_from_settings
@@ -76,7 +77,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(api_router, prefix="/api")
     install_error_handlers(app)
-    use_error_envelope_in_openapi(app)
+    use_error_envelope_in_openapi(app, STREAM_MODELS)
 
     @app.get("/api/docs", include_in_schema=False)
     async def scalar_docs() -> HTMLResponse:

@@ -4,12 +4,15 @@ No stack traces and no echoed request input (T-03-06): validation details keep o
 location and message of each problem, never the offending value.
 """
 
+from collections.abc import Sequence
 from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from pydantic.json_schema import models_json_schema
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ranker.search.models import ErrorBody, ErrorResponse
@@ -30,6 +33,16 @@ class RateLimited(Exception):
     def __init__(self, retry_after: int) -> None:
         super().__init__("rate_limited")
         self.retry_after = retry_after
+
+
+class ApiError(Exception):
+    """An error whose code is not implied by its status."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(code)
+        self.status = status
+        self.code = code
+        self.message = message
 
 
 def error_envelope(
@@ -70,14 +83,26 @@ async def _rate_limited_exc(_: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def _api_exc(_: Request, exc: Exception) -> JSONResponse:
+    exc = cast(ApiError, exc)
+    return error_envelope(exc.status, exc.code, exc.message, headers={"Cache-Control": "no-store"})
+
+
 def install_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ApiError, _api_exc)
     app.add_exception_handler(StarletteHTTPException, _http_exc)
     app.add_exception_handler(RequestValidationError, _validation_exc)
     app.add_exception_handler(RateLimited, _rate_limited_exc)
 
 
-def use_error_envelope_in_openapi(app: FastAPI) -> None:
-    """Point every 422 at ErrorResponse and drop FastAPI's HTTPValidationError schemas."""
+def use_error_envelope_in_openapi(
+    app: FastAPI, stream_models: Sequence[type[BaseModel]] = ()
+) -> None:
+    """Point every 422 at ErrorResponse and drop FastAPI's HTTPValidationError schemas.
+
+    ``stream_models`` are SSE event payloads: no route returns them as a body, so they are
+    added to the components by hand for the generated client.
+    """
 
     def custom_openapi() -> dict[str, Any]:
         if app.openapi_schema:
@@ -104,6 +129,13 @@ def use_error_envelope_in_openapi(app: FastAPI) -> None:
         comps = schema.get("components", {}).get("schemas", {})
         for name in ("HTTPValidationError", "ValidationError"):
             comps.pop(name, None)
+        if stream_models:
+            _, extra = models_json_schema(
+                [(m, "serialization") for m in stream_models],
+                ref_template="#/components/schemas/{model}",
+            )
+            for name, model_schema in extra["$defs"].items():
+                comps.setdefault(name, model_schema)
         app.openapi_schema = schema
         return schema
 

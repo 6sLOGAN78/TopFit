@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     rate_limit_guest_per_hour: int = 60
     rate_limit_ip_per_hour: int = 300
     rate_limit_trust_xff: bool = False
+    rate_limit_chat_guest_per_day: int = 20
+    rate_limit_chat_user_per_day: int = 100
+    rate_limit_chat_ip_per_day: int = 200
+    # The request schema caps messages at 2,000 characters; this can only lower it.
+    chat_max_message_chars: int = Field(default=2000, ge=1, le=2000)
+    chat_max_user_messages: int = 50
     adzuna_app_id: SecretStr | None = None
     adzuna_app_key: SecretStr | None = None
     admin_token: SecretStr | None = None
