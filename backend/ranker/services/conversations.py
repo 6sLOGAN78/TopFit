@@ -142,7 +142,7 @@ async def messages_since(
     """Every stored message (tool rows included) newer than ``after_id``, oldest first."""
     rows = await conn.execute(
         text("""
-        SELECT id,role,content,tool_calls,token_count FROM messages
+        SELECT id,role,content,tool_calls,token_count,cited_job_ids FROM messages
         WHERE conversation_id=:cid AND user_id=:owner AND id>:after ORDER BY id
     """),
         {"cid": conversation_id, "owner": owner, "after": after_id},
