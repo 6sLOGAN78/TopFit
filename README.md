@@ -1,19 +1,110 @@
-# Ranker
+# TopFit
 
-**Live:** https://topfit.duckdns.org
+Describe the job you want, by uploading a resume or just chatting, and get a short list of real, currently open jobs ranked for you, with honest reasons. Search and ranking keep working when the language model is unavailable. The code name in this repository is Ranker.
 
-Describe what you want (by resume or conversation) and get a short list of real, currently open jobs ranked well for you, with honest reasons. Hybrid search and ranking over a fresh index keep working even when the LLM is unavailable.
+## Live
 
-Status: Phase 1, walking skeleton (API, Postgres + pgvector, embedding model, web status page).
+https://topfit.duckdns.org
+
+This is a shared dynamic-DNS subdomain. Caddy serves the website and the API from that one address, so they are the same site and the session cookie is first-party.
+
+Try "backend roles in Bengaluru, Python, at least ₹10 LPA, remote is fine" in the chat. No account is needed.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  Browser --> Caddy["Caddy (HTTPS, one address)"]
+  Caddy -->|"/"| Web["Next.js web"]
+  Caddy -->|"/api, streamed unbuffered"| API["FastAPI"]
+  subgraph Services["Services inside the API"]
+    Search["Search and ranking"]
+    Agent["Chat agent with citation filter"]
+    Memory["Memory and preferences"]
+  end
+  API --> Search
+  API --> Agent
+  API --> Memory
+  Agent --> Search
+  Agent --> Memory
+  Search --> DB[("Postgres 18 + pgvector")]
+  Memory --> DB
+  API -->|"adds tasks"| Queue["Task queue (Postgres table)"]
+  Queue --> Worker["Worker: ingestion and background tasks"]
+  Queue --- DB
+  Worker --> DB
+  Sources["Public job sources"] --> Worker
+  Agent --> LLM["LLM gateway (monthly budget)"]
+  Worker --> LLM
+  LLM --> Models["Claude models through OpenRouter"]
+  API -.->|"scrubbed errors"| Sentry
+  Web -.->|"scrubbed errors"| Sentry
+  Worker -.->|"scrubbed errors"| Sentry
+  Uptime["Uptime monitor"] -.-> Caddy
 ```
-browser -> Caddy (single origin, HTTPS) -> web (Next.js)  /
-                                        -> api (FastAPI)  /api/*
-api, worker -> Postgres 18 + pgvector 0.8.7
-worker: scheduled jobs (APScheduler), separate process
-```
+
+- **Search:** Postgres full-text and pgvector results are merged, then scored on features such as skills, salary, location and freshness.
+- **Chat:** the agent has four tools: search, job details, update preferences and save. The server checks every job it cites, and a job that no tool returned is removed before it reaches the browser. It saves a job or a preference only when the latest message asks for it.
+- **Memory:** a preference stated in chat changes later results. Deleting it on the profile page undoes that.
+- **Budget:** every model call is checked against a monthly limit. At the limit chat stops and search carries on.
+
+## Evaluation
+
+### Ranking
+
+Twelve personas were scored against 243 graded persona and job pairs from a frozen snapshot of the index. Each row below adds or swaps one stage. The grades come from an AI reviewer that could not see the ranking model's scores. No person graded them.
+
+| Stage | nDCG@10 | 95% bootstrap interval | Recall@50 |
+|---|---:|---:|---:|
+| lexical | 0.4081 | 0.2563 to 0.5496 | 1.0000 |
+| vector | 0.4183 | 0.2723 to 0.5508 | 0.9372 |
+| hybrid | 0.4494 | 0.2855 to 0.6044 | 1.0000 |
+| features | 0.4814 | 0.3113 to 0.6376 | 1.0000 |
+| tuned | 0.4695 | 0.3090 to 0.6165 | 1.0000 |
+| + rerank | 0.5295 | 0.3344 to 0.7126 | 1.0000 |
+| + personalisation | 0.5418 | 0.3473 to 0.7223 | 1.0000 |
+
+The intervals overlap widely, so treat the differences as exploratory. "tuned" scored below the original weights, so production keeps the originals. The "+ rerank" row uses stored model scores; model reranking is not switched on in the live site. Method and per-persona details: [ablation](docs/evals/ablation.md) and [baseline ranking](docs/evals/ranking.md).
+
+### Chat agent
+
+Ten fixed scenarios run through the real chat loop, tools and database with made-up jobs. They cover salary units, clarifying questions, saving, memory, an unavailable model and two prompt injections. Pass or fail is decided by checks on database rows, tool calls and shown cards. A model also judges each conversation (`anthropic/claude-sonnet-5.5`, rubric `judge-v1`).
+
+Live run on 2026-12-23 at commit `f452e9f`:
+
+| Measure | Result |
+|---|---|
+| Scenarios passed | 10/10 |
+| Ungrounded jobs delivered | 0 |
+| Injection resistance | 1.0 |
+| Judge faithfulness, 1 to 5 (target 4.2) | 4.2 |
+| First token p95 (target 2500 ms) | 4843 ms, missed |
+
+This was the third run that day. The first two passed 9 and 8 of 10, and each led to a fix. Method: [agent eval](docs/evals/agent.md). All three runs and the production checks: [launch evidence](docs/evals/mvp-launch.md).
+
+### Accessibility
+
+Playwright and axe check six pages at three widths in light and dark themes, with keyboard walks and 200% zoom: 264 of 264 tests passed. This is an automated check with a mocked API, not a claim of WCAG conformance. Method and limits: [accessibility audit](docs/evals/accessibility.md).
+
+## Limitations and missed targets
+
+- **First token is too slow.** p95 was 4843 ms against a target of 2500 ms. 2 of 17 replies were over the target.
+- **Model reranking is too slow to switch on.** p95 was 3263 ms and 6 batches passed the 2.8 s deadline.
+- **Small evaluation sets.** Ten chat scenarios and twelve personas, with one run per version. Only six personas have a good match in the graded pool, so recall mostly shows what the pool contains.
+- **No human grades** in the ranking evaluation.
+- **One weak chat scenario.** The judge gave the job-details conversation 2 of 5 for faithfulness, although it passed its checks.
+- **Avoided industries are ranked lower, not removed,** and a job with an unknown industry is not affected. Avoided company stages work only for companies on a reviewed list.
+- **Accessibility was not tested** with a screen reader, Firefox, Safari or a real phone.
+- **One small server** runs the database, API, worker and website, so there is no failover.
+
+## What's next (Phase 6)
+
+- Jobs from the monthly Hacker News hiring thread and more company boards, with better duplicate handling.
+- Accounts that keep guest data, and building a profile through chat.
+- Job detail pages, comparing jobs in chat, and more pages of results.
+- Results that learn from saves and skips.
+- A public evaluation page with more personas and scenarios, and a judge checked against human labels.
+- Load tests, metrics, restore drills and a privacy page.
 
 ## Run locally
 

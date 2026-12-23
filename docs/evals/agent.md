@@ -10,7 +10,7 @@ real tools, search, memory and database. Code: `backend/ranker/evals/agent_eval.
   checks themselves, **not model quality**. A model that never misbehaves and one that always
   does would score the same here, because no model runs.
 - **Live**: the configured provider answers. Only this says anything about tool choice, filter
-  extraction, faithfulness or latency. It has not been run yet.
+  extraction, faithfulness or latency. Results are below.
 
 ## Method
 
