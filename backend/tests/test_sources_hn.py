@@ -13,6 +13,7 @@ import time_machine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ranker import cli
 from ranker.config_loader import clear_config_cache, load_config
 from ranker.ingest.expiry import ExpiryConfig, expire_ttl
 from ranker.ingest.hn_extract import EMPTY, HNExtraction, HNRole
@@ -359,3 +360,56 @@ def test_off_by_default_and_needs_a_model(engine: AsyncEngine) -> None:
     assert make(on) is True
     no_key = {"llm_provider": "openrouter", "openrouter_api_key": None}
     assert make(on.model_copy(update=no_key)) is False
+
+
+async def _spend_rows(engine: AsyncEngine) -> tuple[int, int]:
+    async with engine.connect() as conn:
+        calls = await conn.scalar(text("SELECT count(*) FROM llm_calls"))
+        cache = await conn.scalar(text("SELECT count(*) FROM llm_enrichment_cache"))
+    return int(calls or 0), int(cache or 0)
+
+
+async def test_estimate_spends_and_writes_nothing(
+    api: Hn, engine: AsyncEngine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kept = api.item["children"]
+    api.item["children"] = kept[:2]
+    await api.run()  # two comments are now cached
+    api.item["children"] = kept
+    before, calls = await _spend_rows(engine), api.calls
+    assert before == (2, 2)
+    respx.get(SEARCH).mock(return_value=httpx.Response(200, json=_json("hn_threads.json")))
+    respx.get(ITEM).mock(return_value=httpx.Response(200, json=api.item))
+    capsys.readouterr()
+    assert get_settings().hn_enabled is False
+    with time_machine.travel(NOW, tick=False):
+        assert await cli._hn_estimate() == 0  # pyright: ignore[reportPrivateUsage]
+    out = capsys.readouterr().out
+    assert (await _spend_rows(engine), api.calls) == (before, calls)
+    lines = {k.strip(): v.strip() for k, v in (ln.split(":", 1) for ln in out.splitlines() if ln)}
+    assert lines["Threads"] == "1 (90000001)"
+    assert lines["Comments"] == "6"
+    assert lines["Already cached"] == "2"
+    assert lines["New extraction calls"] == "4"
+    assert lines["Model"] == "claude-haiku-5-5"
+    assert lines["Extraction cost"].startswith("expected $0.0") and "worst $" in out
+    assert lines["Follow-on job enrichment"].startswith("expected $0.0")
+    assert lines["LLM spend this month"] == "$0.0000 of $5.00"
+
+
+async def test_estimate_names_the_model_the_gateway_would_use(
+    api: Hn, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    respx.get(SEARCH).mock(return_value=httpx.Response(200, json=_json("hn_threads.json")))
+    respx.get(ITEM).mock(return_value=httpx.Response(200, json=api.item))
+    settings = api.settings.model_copy(
+        update={"llm_provider": "openrouter", "openrouter_model": "some/unpriced-model"}
+    )
+    api.gateway = LLMGateway(api.engine, settings, api.provider)
+    with time_machine.travel(NOW, tick=False):
+        assert await cli._hn_estimate() == 0  # pyright: ignore[reportPrivateUsage]
+    out = capsys.readouterr().out
+    assert "some/unpriced-model" in out
+    assert "unpriced" in out.split("Extraction cost")[1]
+    respx.get(SEARCH).mock(return_value=httpx.Response(500))
+    assert await cli._hn_estimate() == 1  # pyright: ignore[reportPrivateUsage]
