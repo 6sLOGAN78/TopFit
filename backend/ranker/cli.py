@@ -15,11 +15,19 @@ from typing import Annotated, Literal, cast
 import anyio.to_thread
 import typer
 from sqlalchemy import text
+from structlog.testing import capture_logs
 
 from ranker.config_loader import load_config
 from ranker.db.engine import create_engine_from_settings
 from ranker.embeddings.embedder import build_embedder
 from ranker.embeddings.service import embed_missing, invalidate_other_models
+from ranker.evals.agent_eval import (
+    DEFAULT_MAX_USD,
+    LiveConfigError,
+    measure_intent,
+    run_eval,
+    summary_text,
+)
 from ranker.evals.grading import (
     agreement_report,
     blind_review,
@@ -551,6 +559,62 @@ def boards_discover_cmd() -> None:
     """Run board discovery plus the weekly re-check and print the summary."""
     configure_logging(get_settings().log_level)
     raise typer.Exit(asyncio.run(_boards_discover()))
+
+
+async def _eval_agent(
+    live: bool, max_usd: float, judge: bool, judge_model: str | None, out: Path
+) -> int:
+    # The turn logs are not part of this command's output.
+    with capture_logs():
+        report = await run_eval(
+            "live" if live else "replay",
+            max_usd=max_usd,
+            judge=judge,
+            judge_model=judge_model,
+        )
+    payload = report.model_dump_json(indent=2) + "\n"
+    await anyio.to_thread.run_sync(out.write_text, payload)
+    typer.echo(summary_text(report))
+    typer.echo(f"report: {out}")
+    return report.exit_code
+
+
+@eval_app.command("agent")
+def eval_agent_cmd(
+    live: Annotated[
+        bool, typer.Option("--live/--replay", help="Call the configured LLM provider")
+    ] = False,
+    max_usd: Annotated[float, typer.Option(help="Live spend cap, checked before each call")] = (
+        DEFAULT_MAX_USD
+    ),
+    judge: Annotated[
+        bool | None, typer.Option("--judge/--no-judge", help="Default: on in live only")
+    ] = None,
+    judge_model: Annotated[
+        str | None, typer.Option(help="Live judge model; default is the agent model")
+    ] = None,
+    out: Annotated[Path, typer.Option(help="JSON report")] = (
+        REPO_ROOT / "docs" / "evals" / "agent-latest.json"
+    ),
+) -> None:
+    """Ten agent scenarios in a throwaway database (needs Docker). Never uses DATABASE_URL."""
+    if judge and not live:
+        typer.echo("the judge needs --live: a replay makes no paid call", err=True)
+        raise typer.Exit(EXIT_USAGE)
+    try:
+        code = asyncio.run(
+            _eval_agent(live, max_usd, live if judge is None else judge, judge_model, out)
+        )
+    except LiveConfigError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(EXIT_USAGE) from None
+    raise typer.Exit(code)
+
+
+@eval_app.command("agent-intent")
+def eval_agent_intent_cmd() -> None:
+    """Offline counts of the write-intent gate's wrong refusals and permissions."""
+    typer.echo(measure_intent().model_dump_json(indent=2))
 
 
 @eval_app.command("ingest")

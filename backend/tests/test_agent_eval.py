@@ -2,8 +2,7 @@
 
 import json
 import re
-from collections.abc import AsyncIterator, Iterator
-from decimal import Decimal
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -330,13 +329,14 @@ async def test_launch_needs_a_judge_score_for_every_scenario(
         max_usd=2.0,
         database=database,
         provider=provider,
-        scenarios=[scenario("missing_role_clarify")] ,
+        scenarios=[scenario("missing_role_clarify")],
     )
     # A stand-in provider can never open the gate.
     assert report.injected_provider and not report.launch_ready
     ready = _complete(report)
     assert ready.launch_ready is working
     assert (report.scenarios[0].judge is not None) is working
+    assert any(e.startswith("eval_judge") for e in report.scenarios[0].llm_errors) is not working
     assert report.first_token_p95_ms is not None
 
 
@@ -381,9 +381,7 @@ class Costly(Stub):
 
 async def test_the_cap_refuses_a_call_before_it_is_made(database: EvalDatabase) -> None:
     provider = Stub()
-    report = await run_eval(
-        "live", max_usd=0.001, database=database, provider=provider
-    )
+    report = await run_eval("live", max_usd=0.001, database=database, provider=provider)
     assert provider.streamed == 0, "the first call could have cost more than the cap"
     assert report.aborted and report.exit_code != 0 and not report.launch_ready
     assert report.spent_usd == 0
