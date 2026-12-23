@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Check, CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -20,6 +20,7 @@ import {
 import { createInteractionApiInteractionsPostMutation } from "@/lib/api/@tanstack/react-query.gen";
 import { JobCard } from "../search/job-card";
 import { DegradedNotice } from "../search/degraded-notice";
+import { isExpiredCursor, loadedText, LoadMore } from "../search/load-more";
 import { Button, buttonVariants } from "../ui/button";
 import { SkipDialog } from "./skip-dialog";
 
@@ -76,6 +77,9 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   const [announcement, setAnnouncement] = useState("");
   const [last, setLast] = useState<Interaction>();
   const [restored, setRestored] = useState<number>();
+  // The cursor the API refused. Marking a job as gone clears the query's own error.
+  const [refused, setRefused] = useState<string | number>();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const mutation = useMutation({
     ...createInteractionApiInteractionsPostMutation(),
     onSuccess: async (_, { body }) => {
@@ -97,7 +101,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
             })),
           },
       );
-      if (loading) void jobs.fetchNextPage();
+      if (loading) void loadMore(false);
       void client.invalidateQueries({
         queryKey: ["private", "jobs", owner, saved ? "feed" : "saved"],
       });
@@ -123,6 +127,29 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   const sessionFailed = session.isError || session.data === null;
   const loading = !sessionFailed && jobs.isPending;
   const failure = sessionFailed || jobs.isError;
+  const nextCursor = pages.at(-1)?.next_cursor;
+  const expired = nextCursor != null && nextCursor === refused;
+
+  async function loadMore(announce = true) {
+    if (announce) setAnnouncement("");
+    const { data, error } = await jobs.fetchNextPage();
+    if (isExpiredCursor(error))
+      setRefused(data?.pages.at(-1)?.next_cursor ?? undefined);
+    // A save may have cancelled this load and started it again.
+    if (!announce || error || !data || data.pages.length === pages.length)
+      return;
+    const added = data.pages.at(-1)!.items.filter((job) => !seen.has(job.id));
+    setAnnouncement(loadedText(added.length));
+  }
+  function refresh() {
+    setAnnouncement("");
+    setLast(undefined);
+    setRestored(undefined);
+    setRefused(undefined);
+    mutation.reset();
+    headingRef.current?.focus();
+    void client.resetQueries({ queryKey, exact: true });
+  }
   function submit(body: Interaction) {
     setAnnouncement("");
     mutation.mutate({ body });
@@ -130,7 +157,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   return (
     <div className="mx-auto flex w-full max-w-[848px] flex-col gap-4 px-4 py-8 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">
+        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold">
           {saved ? "Saved jobs" : "For you"}
         </h1>
         {!saved && first ? (
@@ -266,7 +293,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
           />
         );
       })}
-      {failure && !missing ? (
+      {failure && !missing && !jobs.isFetchNextPageError ? (
         <div role="alert" className="space-y-3">
           <h2
             tabIndex={-1}
@@ -278,27 +305,23 @@ export function JobList({ saved = false }: { saved?: boolean }) {
           <Button
             className="h-11"
             disabled={jobs.isFetching || session.isFetching}
-            onClick={() =>
-              sessionFailed
-                ? session.refetch()
-                : jobs.isFetchNextPageError
-                  ? jobs.fetchNextPage()
-                  : jobs.refetch()
-            }
+            onClick={() => (sessionFailed ? session.refetch() : jobs.refetch())}
           >
             Try again
           </Button>
         </div>
       ) : null}
-      {jobs.hasNextPage && !failure ? (
-        <Button
-          className="h-11 self-center"
-          variant="outline"
-          disabled={jobs.isFetching}
-          onClick={() => jobs.fetchNextPage()}
-        >
-          {jobs.isFetchingNextPage ? "Loading…" : "Load more"}
-        </Button>
+      {jobs.hasNextPage && (!failure || jobs.isFetchNextPageError) ? (
+        <LoadMore
+          label="Load more"
+          failure={
+            expired ? "expired" : jobs.isFetchNextPageError ? "error" : null
+          }
+          loading={jobs.isFetchingNextPage}
+          disabled={jobs.isFetching || (expired && mutation.isPending)}
+          onLoad={() => void loadMore()}
+          onRefresh={refresh}
+        />
       ) : null}
       {!failure &&
       !loading &&

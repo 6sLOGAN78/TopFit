@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   metaApiMetaGetOptions,
   searchJobsApiJobsSearchGetInfiniteOptions,
@@ -18,9 +22,9 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import { DegradedNotice } from "./degraded-notice";
 import { JobCard } from "./job-card";
+import { isExpiredCursor, loadedText, LoadMore } from "./load-more";
 import { SearchAlerts } from "./search-alerts";
 import { FilterChips, takeFocus } from "./filter-chips";
 import { ParseSummary } from "./parse-summary";
@@ -37,6 +41,7 @@ export function ResultsList({
   onSearch: (q: string) => void;
   onApply: (state: SearchUrlState) => void;
 }) {
+  const client = useQueryClient();
   const meta = useQuery(metaApiMetaGetOptions());
   const parseModel = useParseModel(meta.data?.parse_models);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -51,14 +56,16 @@ export function ResultsList({
   const options = searchJobsApiJobsSearchGetInfiniteOptions({
     query: toSearchQuery(state, parseModel),
   });
+  // Page one and every cursor must use the same cookie. An unavailable
+  // bootstrap still allows anonymous search, under its own query key.
+  const key = {
+    ...options.queryKey[0],
+    tags: [session.data?.user.id ?? "anonymous"],
+  };
   const query = useInfiniteQuery({
     ...options,
-    // Page one and every cursor must use the same cookie. An unavailable
-    // bootstrap still allows anonymous search, under its own query key.
     enabled: !session.isPending,
-    queryKey: [
-      { ...options.queryKey[0], tags: [session.data?.user.id ?? "anonymous"] },
-    ],
+    queryKey: [key],
     gcTime: 0,
     initialPageParam: { query: toSearchQuery(state, parseModel) },
     getNextPageParam: (last) => last.next_cursor,
@@ -82,22 +89,29 @@ export function ResultsList({
   const searching = query.isFetching && !query.isFetchingNextPage;
 
   async function loadMore() {
-    if (query.isFetchingNextPage) return;
-    const res = await query.fetchNextPage();
-    if (!res.isError) setLoadedMore("20 more jobs loaded");
+    setLoadedMore("");
+    const { data, isError } = await query.fetchNextPage();
+    if (isError || !data || data.pages.length === pages.length) return;
+    setLoadedMore(loadedText(data.pages[data.pages.length - 1].items.length));
   }
 
+  function refresh() {
+    setLoadedMore(null);
+    headingRef.current?.focus();
+    void client.resetQueries({ queryKey: [key], exact: true });
+  }
+
+  // Null until the user asks for more. Emptied meanwhile, so that an equal count is read again.
   const announcement = searching
     ? "Searching…"
-    : loadedMore
-      ? loadedMore
-      : query.isError
+    : (loadedMore ??
+      (query.isError
         ? ""
-        : `${items.length} ${items.length === 1 ? "job" : "jobs"} found`;
+        : `${items.length} ${items.length === 1 ? "job" : "jobs"} found`));
 
   return (
     <section className="flex flex-col gap-4" aria-label="Search results">
-      {query.isError ? (
+      {query.isError && !query.isFetchNextPageError ? (
         <SearchAlerts
           error={query.error}
           onRetry={() => {
@@ -192,22 +206,18 @@ export function ResultsList({
       )}
 
       {nextCursor ? (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void loadMore()}
-          aria-disabled={query.isFetchingNextPage}
-          className="h-11 w-full px-4 font-semibold aria-disabled:opacity-50 sm:mx-auto sm:w-auto"
-        >
-          {query.isFetchingNextPage ? (
-            <>
-              <Spinner aria-hidden="true" />
-              Loading more jobs…
-            </>
-          ) : (
-            "Load more jobs"
-          )}
-        </Button>
+        <LoadMore
+          failure={
+            query.isFetchNextPageError
+              ? isExpiredCursor(query.error)
+                ? "expired"
+                : "error"
+              : null
+          }
+          loading={query.isFetchingNextPage}
+          onLoad={() => void loadMore()}
+          onRefresh={refresh}
+        />
       ) : null}
 
       {items.length >= 1 && items.length <= 4 && parsed ? (

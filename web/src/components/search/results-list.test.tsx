@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readSearchParams } from "@/lib/search-params";
 import { ResultsList } from "./results-list";
@@ -60,4 +61,135 @@ it("still searches anonymously when bootstrap fails", async () => {
   show();
   await screen.findByText("No open jobs match this search");
   expect(api.search.mock.calls[0][0].queryKey[0].tags).toEqual(["anonymous"]);
+});
+
+const button = (name: string) => screen.getByRole("button", { name });
+const cards = () =>
+  screen
+    .queryAllByRole("article")
+    .map((el) => Number(el.querySelector("h3")!.textContent!.split(" ")[1]));
+const status = () =>
+  document.querySelector('[aria-live="polite"]')!.textContent;
+const cursors = () => api.search.mock.calls.map(([call]) => call.pageParam);
+const END = "That's every match for this search.";
+const EXPIRED = { error: { code: "http_error", message: "invalid_cursor" } };
+
+function page(from: number, to: number, next_cursor: string | null = null) {
+  const items = [];
+  for (let id = from; id <= to; id++)
+    items.push({
+      id,
+      title: "Engineer " + id,
+      company: "Acme",
+      skills: [],
+      matched_skills: [],
+      cities: [],
+      remote_eligibility: "unknown",
+      ghost_reasons: [],
+      source_display_name: "Board",
+      first_seen_at: "2026-11-01",
+      last_seen_at: "2026-12-10",
+      url: "https://example.com",
+    });
+  return { items, next_cursor };
+}
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+async function list() {
+  const user = userEvent.setup();
+  api.session.mockResolvedValue({ user: { id: "owner" } });
+  show();
+  api.search.mockReset().mockResolvedValueOnce(page(1, 20, "one"));
+  await screen.findByText("Engineer 20");
+  return user;
+}
+
+it("announces the real number loaded and keeps going after a short page", async () => {
+  const user = await list();
+  expect(status()).toBe("20 jobs found");
+  api.search
+    .mockResolvedValueOnce(page(21, 27, "two"))
+    .mockResolvedValueOnce(page(41, 41, "three"))
+    .mockResolvedValueOnce(page(1, 0));
+  await user.click(button("Load more jobs"));
+  await waitFor(() => expect(status()).toBe("7 more jobs loaded"));
+  expect(screen.queryByText(END)).toBeNull();
+  await user.click(button("Load more jobs"));
+  await waitFor(() => expect(status()).toBe("1 more job loaded"));
+  expect(screen.queryByText(END)).toBeNull();
+  await user.click(button("Load more jobs"));
+  await screen.findByText(END);
+  expect(status()).toBe("No more jobs");
+  expect(cards()).toEqual([...range(1, 27), 41]);
+  expect(screen.queryByRole("button", { name: "Load more jobs" })).toBeNull();
+  expect(cursors().slice(1)).toEqual(["one", "two", "three"]);
+});
+
+it("keeps the cards when a page fails, and Retry asks for the same page", async () => {
+  const user = await list();
+  api.search
+    .mockRejectedValueOnce(new Error())
+    .mockRejectedValueOnce({ error: { message: "internal_error" } })
+    .mockResolvedValueOnce(page(21, 22, "two"));
+  await user.click(button("Load more jobs"));
+  for (let tries = 1; tries <= 2; tries++) {
+    await waitFor(() => expect(api.search).toHaveBeenCalledTimes(1 + tries));
+    await screen.findByText("Couldn’t load more jobs");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(cards()).toEqual(range(1, 20));
+    expect(screen.queryByText(END)).toBeNull();
+    // The button stays in place, so keyboard focus is not lost.
+    expect(document.activeElement).toBe(button("Retry"));
+    await user.click(button("Retry"));
+  }
+  await screen.findByText("Engineer 22");
+  expect(cards()).toEqual(range(1, 22));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.activeElement).toBe(button("Load more jobs"));
+  expect(cursors().slice(1)).toEqual(["one", "one", "one"]);
+});
+
+it("keeps the cards of an expired list and refreshes from page one", async () => {
+  const user = await list();
+  api.search
+    .mockResolvedValueOnce(page(21, 40, "two"))
+    .mockRejectedValueOnce(EXPIRED);
+  await user.click(button("Load more jobs"));
+  await screen.findByText("Engineer 40");
+  await user.click(button("Load more jobs"));
+  await screen.findByText("This list has expired.");
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(cards()).toEqual(range(1, 40));
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+
+  api.search.mockResolvedValueOnce(page(50, 60, "new"));
+  await user.click(button("Refresh results"));
+  await screen.findByText("Engineer 60");
+  expect(cards()).toEqual(range(50, 60));
+  expect(status()).toBe("11 jobs found");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: "Top matches" }),
+  );
+  const asked = cursors();
+  expect(asked).toHaveLength(4);
+  expect(asked[3]).toEqual(asked[0]);
+
+  api.search.mockResolvedValueOnce(page(61, 61));
+  await user.click(button("Load more jobs"));
+  await screen.findByText("Engineer 61");
+  expect(cursors()[4]).toBe("new");
+});
+
+it("offers a retry when the refresh itself fails", async () => {
+  const user = await list();
+  api.search.mockRejectedValueOnce(EXPIRED).mockRejectedValueOnce(new Error());
+  await user.click(button("Load more jobs"));
+  await user.click(await screen.findByText("Refresh results"));
+  await screen.findByText("Search didn't load");
+  api.search.mockResolvedValueOnce(page(1, 2));
+  await user.click(button("Retry search"));
+  await screen.findByText("Engineer 2");
+  expect(cards()).toEqual([1, 2]);
 });

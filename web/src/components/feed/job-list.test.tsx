@@ -288,3 +288,117 @@ it("updates Saved once when both views are mounted", async () => {
   await screen.findByText("No more matches");
   expect(screen.getAllByText("Engineer 1")).toHaveLength(1);
 });
+
+const EXPIRED = { error: { code: "http_error", message: "invalid_cursor" } };
+const button = (name: string) => screen.getByRole("button", { name });
+const cursorsOf = (mock: typeof api.feed) =>
+  mock.mock.calls.map(([call]) => call.query.cursor);
+
+it("announces how many jobs were added and keeps going after a short page", async () => {
+  api.feed
+    .mockResolvedValueOnce(page([1, 2], "one"))
+    .mockResolvedValueOnce(page([2, 3], "two"))
+    .mockResolvedValueOnce(page([]));
+  const u = show();
+  await u.click(await screen.findByText("Load more"));
+  await waitFor(() => expect(status()).toBe("1 more job loaded"));
+  expect(screen.queryByText("No more matches")).toBeNull();
+  await u.click(screen.getByText("Load more"));
+  await screen.findByText("No more matches");
+  expect(status()).toBe("No more jobs");
+  expect(cards()).toEqual([1, 2, 3]);
+});
+it("keeps the cards when a page fails, and Retry asks for the same page", async () => {
+  api.feed
+    .mockResolvedValueOnce(page([1, 2], "one"))
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce(page([3], "two"));
+  const u = show();
+  await u.click(await screen.findByText("Load more"));
+  await screen.findByText("Couldn’t load more jobs");
+  expect(cards()).toEqual([1, 2]);
+  expect(document.activeElement).toBe(button("Retry"));
+  await u.click(button("Retry"));
+  await screen.findByText("Engineer 3");
+  expect(cards()).toEqual([1, 2, 3]);
+  expect(document.activeElement).toBe(button("Load more"));
+  expect(cursorsOf(api.feed)).toEqual([null, "one", "one"]);
+});
+it.each([
+  ["feed", false, "Save", "Job saved."],
+  ["saved list", true, "Remove", "Removed from saved."],
+])(
+  "refreshes an expired %s without bringing a handled job back",
+  async (_, saved, action, done) => {
+    const source = saved ? api.saved : api.feed;
+    source
+      .mockResolvedValueOnce(page([1, 2, 3], saved ? 7 : "one"))
+      .mockRejectedValueOnce(EXPIRED);
+    api.post.mockResolvedValue({});
+    const u = show(saved);
+    await u.click((await screen.findAllByText(action))[0]);
+    await focused(undoButton);
+    await u.click(screen.getByText("Load more"));
+    await screen.findByText("This list has expired.");
+    expect(cards()).toEqual([2, 3]);
+
+    // Undo and further actions still work, and the message stays.
+    await u.click(undoButton());
+    await focused(() => card(1));
+    expect(cards()).toEqual([1, 2, 3]);
+    await u.click(screen.getAllByText(action)[1]);
+    await focused(undoButton);
+    expect(cards()).toEqual([1, 3]);
+    expect(status()).toBe(done);
+    screen.getByText("This list has expired.");
+    expect(screen.queryByText("Load more")).toBeNull();
+
+    source.mockResolvedValueOnce(page([3, 1, 9], saved ? 8 : "new"));
+    await u.click(button("Refresh results"));
+    await screen.findByText("Engineer 9");
+    expect(cards()).toEqual([3, 1, 9]);
+    expect(screen.queryByText("Undo")).toBeNull();
+    expect(screen.queryByText("This list has expired.")).toBeNull();
+    // Focus goes to the heading and stays there, although card 1 had it last.
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 }),
+    );
+    expect(cursorsOf(source)).toEqual([null, saved ? 7 : "one", null]);
+
+    source.mockResolvedValueOnce(page([10]));
+    await u.click(screen.getByText("Load more"));
+    await screen.findByText("Engineer 10");
+    expect(cursorsOf(source)[3]).toBe(saved ? 8 : "new");
+  },
+);
+it("cannot refresh while a save is on its way", async () => {
+  let finish: (value: unknown) => void = () => {};
+  api.feed
+    .mockResolvedValueOnce(page([1, 2], "one"))
+    .mockRejectedValueOnce(EXPIRED)
+    .mockResolvedValueOnce(page([2]));
+  api.post.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  const u = show();
+  await u.click(await screen.findByText("Load more"));
+  await screen.findByText("This list has expired.");
+  await u.click(screen.getAllByText("Save")[0]);
+  await u.click(button("Refresh results"));
+  expect(api.feed).toHaveBeenCalledTimes(2);
+  finish({});
+  await focused(undoButton);
+  await u.click(button("Refresh results"));
+  await waitFor(() => expect(cards()).toEqual([2]));
+});
+it("shows the expired message when a restarted page is refused", async () => {
+  api.feed
+    .mockResolvedValueOnce(page([1, 2], "one"))
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockRejectedValueOnce(EXPIRED);
+  api.post.mockResolvedValue({});
+  const u = show();
+  await u.click(await screen.findByText("Load more"));
+  await u.click(screen.getAllByText("Save")[0]);
+  await screen.findByText("This list has expired.");
+  expect(cards()).toEqual([2]);
+  expect(status()).toBe("Job saved.");
+});
