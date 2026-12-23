@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from ranker.ingest.hashing import content_hash, dedupe_key
+from ranker.ingest.hashing import content_hash, dedupe_key, place_key
 from ranker.ingest.normalize.company import is_placeholder_company, normalize_company_name
 from ranker.ingest.normalize.dealbreakers import (
     CompanySize,
@@ -195,7 +195,7 @@ def normalize_job(raw: RawJob) -> NormalizedJob | ScopeSkip:
             company_normalized,
             raw.title,
             seniority,
-            location.city or location.remote_type,
+            place_key(location.city, location.remote_type, region.remote_eligibility),
         ),
         normalizer_version=NORMALIZER_VERSION,
         onsite_days_per_week=detect_onsite_days(description, location.remote_type),

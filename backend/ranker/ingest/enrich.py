@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ranker.ingest.dedupe import recompute_dedupe
-from ranker.ingest.hashing import dedupe_key
+from ranker.ingest.hashing import dedupe_key, place_key
 from ranker.llm.client import LLMGateway
 from ranker.llm.errors import BudgetExceeded, LLMUnavailable
 from ranker.llm.providers import MessageParam
@@ -60,7 +60,8 @@ async def apply_enrichment(
 ) -> bool:
     """Fill only columns still ``unknown``, only for the same content_hash.
 
-    Seniority is part of the dedupe key, so filling it moves the row to its new group.
+    Seniority and remote eligibility are part of the dedupe key, so filling one can move the
+    row to a new group.
     """
     res = await conn.execute(
         text(
@@ -74,7 +75,7 @@ async def apply_enrichment(
             "(remote_type = 'remote' AND remote_eligibility = 'unknown' AND :elig <> 'unknown') "
             "OR (seniority = 'unknown' AND :sen <> 'unknown') "
             "OR (employment_type = 'unknown' AND :emp <> 'unknown')) "
-            "RETURNING old.seniority, new.seniority, title, city, remote_type, dedupe_key, "
+            "RETURNING seniority, title, city, remote_type, remote_eligibility, dedupe_key, "
             "(SELECT c.normalized_name FROM companies c WHERE c.id = jobs.company_id)"
         ),
         {
@@ -88,11 +89,12 @@ async def apply_enrichment(
     row = res.first()
     if row is None:
         return False
-    before, after, title, city, remote_type, old_key, company = row
+    seniority, title, city, remote_type, eligibility, old_key, company = row
     # Without a company the key cannot be rebuilt; purged rows have no group.
-    if before == after or company is None or str(old_key).startswith("purged:"):
+    if company is None or str(old_key).startswith("purged:"):
         return True
-    new_key = dedupe_key(str(company), str(title), str(after), str(city or remote_type))
+    place = place_key(city, str(remote_type), str(eligibility))
+    new_key = dedupe_key(str(company), str(title), str(seniority), place)
     if new_key != old_key:
         await conn.execute(
             text("UPDATE jobs SET dedupe_key = :k WHERE id = :id"), {"k": new_key, "id": job_id}

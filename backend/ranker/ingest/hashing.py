@@ -10,14 +10,14 @@ import hashlib
 from ranker.ingest.sources.base import RawJob
 
 _SEP = "\x1f"
-# Seniority words and level numerals are dropped from the key's title part; the seniority
-# value itself stays in the key so "Senior X" and "X" never merge.
-_LEVEL_WORDS = frozenset(
-    {
-        "senior", "sr", "junior", "jr", "lead", "principal", "staff", "intern", "internship",
-        "trainee", "i", "ii", "iii", "iv", "1", "2", "3", "4",
-    }
-)  # fmt: skip
+# One spelling per level word. The words stay in the title part: Staff and Principal share the
+# seniority value "lead", and a level such as "IV" may give no seniority value at all.
+_SAME_WORD = {
+    "sr": "senior", "jr": "junior", "internship": "intern",
+    "i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5",
+}  # fmt: skip
+# Names that only punctuation tells apart.
+_LANGUAGES = (("c++", " cpp "), ("c#", " csharp "), ("f#", " fsharp "))
 
 
 def content_hash(raw: RawJob) -> str:
@@ -33,21 +33,25 @@ def content_hash(raw: RawJob) -> str:
     return hashlib.sha256(_SEP.join(parts).encode("utf-8")).hexdigest()
 
 
-def _title_tokens(title: str) -> list[str]:
-    tokens: list[str] = []
-    current: list[str] = []
-    for ch in title[:300].lower():
-        if ch.isalnum():
-            current.append(ch)
-        elif current:
-            tokens.append("".join(current))
-            current = []
-    if current:
-        tokens.append("".join(current))
-    return [t for t in tokens if t not in _LEVEL_WORDS]
+def title_key(title: str) -> str:
+    lowered = title[:300].lower()
+    for name, word in _LANGUAGES:
+        lowered = lowered.replace(name, word)
+    tokens = "".join(ch if ch.isalnum() else " " for ch in lowered).split()
+    return " ".join(_SAME_WORD.get(t, t) for t in tokens)
 
 
-def dedupe_key(company_normalized: str, title: str, seniority: str, city_or_remote: str) -> str:
-    title_part = " ".join(_title_tokens(title))
-    raw = "|".join([company_normalized, title_part, seniority, city_or_remote.lower()])
+def place_key(city: str | None, remote_type: str, remote_eligibility: str) -> str:
+    """The city, else the work mode; a remote job also carries who may apply.
+
+    "Remote - US" and "Remote - India" are different jobs to an applicant.
+    """
+    if city:
+        return city.lower()
+    return f"remote:{remote_eligibility}" if remote_type == "remote" else remote_type
+
+
+def dedupe_key(company_normalized: str, title: str, seniority: str, place: str) -> str:
+    """``place`` comes from :func:`place_key`. The seniority value keeps levels apart."""
+    raw = "|".join([company_normalized, title_key(title), seniority, place.lower()])
     return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()

@@ -43,6 +43,7 @@ MUST_MERGE: list[Pair] = [
     ),
     (("Acme", "ML Engineer", "Gurgaon"), ("Acme", "ML Engineer", "Gurugram")),
     (("Acme", "Software Engineer II", "Pune"), ("Acme", "Software Engineer 2", "Pune")),
+    (("Acme", "Backend Engineer", "Remote - India"), ("Acme", "Backend Engineer", "Remote, India")),
 ]
 MUST_NOT_MERGE: list[Pair] = [
     (("Acme", "Junior Backend Engineer", "Pune"), ("Acme", "Senior Backend Engineer", "Pune")),
@@ -62,13 +63,12 @@ MUST_NOT_MERGE: list[Pair] = [
     (("Acme", "iOS Developer", "Pune"), ("Acme", "Android Developer", "Pune")),
     (("Acme", "Java Developer", "Pune"), ("Acme", "JavaScript Developer", "Pune")),
     (("Acme", "Frontend Engineer", "Pune"), ("Acme", "Backend Engineer", "Pune")),
-]
-# Different jobs that today's key does merge. Strict: a key fix must turn these into passes.
-KNOWN_FALSE_MERGES: list[Pair] = [
     (("Acme", "C++ Developer", "Pune"), ("Acme", "C# Developer", "Pune")),
     (("Acme", "Staff Engineer", "Pune"), ("Acme", "Principal Engineer", "Pune")),
     (("Acme", "Software Engineer", "Pune"), ("Acme", "Software Engineer IV", "Pune")),
     (("Acme", "Backend Engineer", "Remote - US"), ("Acme", "Backend Engineer", "Remote - India")),
+    (("Acme", "Senior Staff Engineer", "Pune"), ("Acme", "Staff Engineer", "Pune")),
+    (("Acme", "Backend Engineer", "Remote - US"), ("Acme", "Backend Engineer", "Remote")),
 ]
 
 
@@ -102,12 +102,6 @@ def test_same_job_gets_one_key(a: Side, b: Side) -> None:
 
 @pytest.mark.parametrize(("a", "b"), MUST_NOT_MERGE)
 def test_different_jobs_get_different_keys(a: Side, b: Side) -> None:
-    assert normalized(a).dedupe_key != normalized(b).dedupe_key
-
-
-@pytest.mark.parametrize(("a", "b"), KNOWN_FALSE_MERGES)
-@pytest.mark.xfail(strict=True, reason="known false merge, see docs/evals/dedupe.md")
-def test_known_false_merges(a: Side, b: Side) -> None:
     assert normalized(a).dedupe_key != normalized(b).dedupe_key
 
 

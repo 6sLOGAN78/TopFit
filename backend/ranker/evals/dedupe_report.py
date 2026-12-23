@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from ranker.ingest.hashing import dedupe_key
+from ranker.ingest.hashing import place_key, title_key
 
 FLAG_BELOW = 0.2
 MIN_DESCRIPTION_CHARS = 200
@@ -31,7 +31,7 @@ _MERGED = text(
 )
 _NEAR = text(
     "SELECT a.id, b.id, a.source, b.source, a.title, b.title, a.seniority, b.seniority, "
-    "a.city, b.city, a.remote_type, b.remote_type "
+    "a.city, b.city, a.remote_type, b.remote_type, a.remote_eligibility, b.remote_eligibility "
     "FROM jobs a JOIN jobs b ON b.company_id = a.company_id AND a.source < b.source "
     "WHERE a.status = 'active' AND a.canonical_job_id IS NULL "
     "AND b.status = 'active' AND b.canonical_job_id IS NULL "
@@ -51,11 +51,6 @@ def shingle_similarity(a: str, b: str) -> float | None:
     if not left or not right:
         return None
     return len(left & right) / len(left | right)
-
-
-def _title_key(title: str) -> str:
-    """The title part of the key alone, so level words and punctuation do not count."""
-    return dedupe_key("", title, "", "")
 
 
 async def _merged(conn: AsyncConnection) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -110,15 +105,16 @@ async def _near_misses(conn: AsyncConnection) -> dict[str, Any]:
     by_sources: Counter[str] = Counter()
     one_unknown = one_city = 0
     for row in await conn.execute(_NEAR, {"min": TITLE_SIMILARITY}):
-        id_a, id_b, src_a, src_b, title_a, title_b, sen_a, sen_b, city_a, city_b, rt_a, rt_b = row
-        place_a, place_b = str(city_a or rt_a), str(city_b or rt_b)
+        id_a, id_b, src_a, src_b, title_a, title_b, sen_a, sen_b, city_a, city_b, *remote = row
+        mode_a, mode_b, elig_a, elig_b = map(str, remote)
+        place_a, place_b = place_key(city_a, mode_a, elig_a), place_key(city_b, mode_b, elig_b)
         differs: list[str] = []
-        if _title_key(str(title_a)) != _title_key(str(title_b)):
+        if title_key(str(title_a)) != title_key(str(title_b)):
             differs.append("title")
         if sen_a != sen_b:
             differs.append("seniority")
             one_unknown += "unknown" in (sen_a, sen_b)
-        if place_a.lower() != place_b.lower():
+        if place_a != place_b:
             differs.append("location")
             one_city += bool(city_a) != bool(city_b)
         # No visible difference means a stored key is stale; the daily sweep repairs it.

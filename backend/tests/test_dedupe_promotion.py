@@ -322,6 +322,29 @@ async def test_enrichment_without_a_seniority_change_keeps_the_key(
     assert job_updates == []
 
 
+async def test_enrichment_separates_a_us_only_job(engine: AsyncEngine) -> None:
+    ours = await place(engine, source="lever", city="", posted_days_ago=5)
+    theirs = await place(engine, source="remotive", city="", posted_days_ago=1)
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET remote_type = 'remote'"))
+    await sweep_dedupe(engine)
+    assert await found(engine) == {theirs}  # same job as far as the sources say
+    async with engine.begin() as conn:
+        result = JobEnrichment.model_validate(
+            {
+                "remote_eligibility": "us_only",
+                "seniority": "unknown",
+                "employment_type": "full_time",
+            }
+        )
+        content = await conn.scalar(
+            text("SELECT content_hash FROM jobs WHERE id = :i"), {"i": theirs}
+        )
+        assert await apply_enrichment(conn, theirs, str(content), result)
+    assert await column(engine, ours, "canonical_job_id") is None
+    assert await column(engine, theirs, "canonical_job_id") is None
+
+
 async def test_enrichment_skips_purged_keys(engine: AsyncEngine) -> None:
     jid = await place(engine, source="remotive")
     async with engine.begin() as conn:

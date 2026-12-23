@@ -95,3 +95,7 @@ The fix is in `ingest/hashing.py` and `normalize/job.py`, outside this plan, and
 - Sweep duration and lock time on the production table.
 
 ## Self-Check: PASSED
+
+## Follow-up by the orchestrator
+
+The four known false merges are fixed, not left as expected failures. `hashing.py` now has `title_key` (level words get one spelling instead of being dropped; C++, C# and F# stay distinct) and `place_key` (a remote job carries its eligibility). Ingest, enrichment and the sweep all use them, and enrichment also rebuilds the key when eligibility changes. On the snapshot the near-miss count stays at 28. After deploy every row has a new key, so the first sweep rewrites most keys: until it runs, a duplicate re-ingested under a new key can show twice.

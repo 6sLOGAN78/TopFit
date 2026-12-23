@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from ranker.ingest.hashing import dedupe_key
+from ranker.ingest.hashing import dedupe_key, place_key
 
 # An employer's own listing is a better place to apply than a forum comment about the job.
 LAST_RESORT_SOURCES = ("hn",)
@@ -117,7 +117,7 @@ async def _find_problems(conn: AsyncConnection) -> tuple[list[_StaleKey], list[s
             await conn.execute(
                 text(
                     "SELECT j.id, c.normalized_name, j.title, j.seniority, "
-                    "COALESCE(NULLIF(j.city, ''), j.remote_type), j.dedupe_key "
+                    "j.city, j.remote_type, j.remote_eligibility, j.dedupe_key "
                     "FROM jobs j LEFT JOIN companies c ON c.id = j.company_id "
                     "WHERE j.status = 'active' AND j.id > :last ORDER BY j.id LIMIT :n"
                 ),
@@ -127,10 +127,11 @@ async def _find_problems(conn: AsyncConnection) -> tuple[list[_StaleKey], list[s
         if not rows:
             break
         last_id = int(rows[-1][0])
-        for job_id, company, title, seniority, place, stored in rows:
+        for job_id, company, title, seniority, city, mode, eligibility, stored in rows:
             if company is None or str(stored).startswith("purged:"):
                 continue
-            expected = dedupe_key(str(company), str(title), str(seniority), str(place))
+            place = place_key(city, str(mode), str(eligibility))
+            expected = dedupe_key(str(company), str(title), str(seniority), place)
             if expected != stored:
                 stale.append(_StaleKey(int(job_id), str(stored), expected))
     # 0 visible jobs: every duplicate is hidden. 2 or more: the group was never merged.

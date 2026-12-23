@@ -15,9 +15,10 @@ The command is read-only and never prints descriptions.
 Two active rows are the same job when these four parts match exactly:
 
 1. Company, normalised ("Zeta Pvt Ltd" = "Zeta").
-2. Title in lower case, without punctuation or level words ("Sr.", "II", "Staff").
+2. Title in lower case, without punctuation, with one spelling per level word ("Sr." = "senior", "II" = "2").
 3. Seniority: intern, junior, mid, senior, lead or unknown.
-4. City, or the work mode (remote, hybrid, onsite, unknown) when there is no city.
+4. City, or the work mode (remote, hybrid, onsite, unknown) when there is no city. A remote job also
+   carries who may apply (worldwide, India, APAC, US only, EU only, other region, unknown).
 
 One row per group is shown: the newest, then the longest description. A Hacker News comment is
 shown only when no other source lists the job. The shown row lists every source.
@@ -36,9 +37,9 @@ database.
 
 | Measure | Count |
 |---|---:|
-| Rows with an out-of-date key | 172 (10.2%) |
-| ... of which caused by enrichment changing seniority | 172 |
-| Out-of-date keys after one sweep | 0 |
+| Rows whose key was out of date under the old rule, all from enrichment changing seniority | 172 (10.2%) |
+| Rows whose stored key differs from the current rule | 1,295 |
+| Out-of-date keys after one sweep (2.3 s on a laptop) | 0 |
 | Merges the sweep produced | 0 |
 | Near misses (same company, other source, similar title) | 28 |
 
@@ -60,28 +61,29 @@ A job listed by two sources is still shown twice when any key part differs.
 | Seniority known in one, unknown in the other | 10 of 28 |
 | City in one, no city in the other | 8 of 28 |
 
-The last three rows overlap: 22 of the 28 pairs differ in more than one part. All 28 are between
+The last three rows overlap: 26 of the 28 pairs differ in more than one part. All 28 are between
 Arbeitnow and Greenhouse. The titles were read once by an AI model, not a person: none looked like
 the same job. They were different teams, countries or levels.
 
 ## False merges
 
-**Gate.** `backend/tests/test_dedupe_report.py` holds 28 hand-written pairs. All 14 same-job pairs
-merge and none of the 14 different-job pairs do.
+**Gate.** `backend/tests/test_dedupe_report.py` holds 35 hand-written pairs. All 15 same-job pairs
+merge and none of the 20 different-job pairs do.
 
-**Known false merges.** Writing the fixture turned up different jobs that the key does merge. Four
-are pinned as strict expected failures, so they stay visible until the key is changed:
+**Fixed while writing the fixture.** The first version of the key merged these different jobs:
 
-| Pair | Why | Jobs in the snapshot with such titles |
-|---|---|---:|
-| "Remote - US" and "Remote - India", same title | The key holds only "remote", not the region | not counted |
-| Staff Engineer and Principal Engineer | Both are level "lead" and both words are dropped | 181 |
-| C++ Developer and C# Developer | Both become "c developer" | 9 |
-| Software Engineer and Software Engineer IV | "IV" is dropped but gives no level | 2 |
+| Pair | Why it merged | Now |
+|---|---|---|
+| "Remote - US" and "Remote - India", same title | The key held only "remote" | Who may apply is part of the key |
+| Staff Engineer and Principal Engineer | Both are level "lead" and both words were dropped | Level words stay in the title |
+| Software Engineer and Software Engineer IV | "IV" was dropped but gives no level | Same |
+| C++ Developer and C# Developer | Both became "c developer" | Written as "cpp" and "csharp" |
 
-The first is the most harmful: a newer US-only posting can hide the one open to people in India. The
-counts are exposure, not observed false merges. Postings under a placeholder name such as
-"Confidential" would also merge with each other; the snapshot has none.
+The first was the most harmful: a newer US-only posting could hide the one open to people in India.
+The cost is that one job is shown twice when one source says who may apply and the other does not.
+
+**Known limit.** Postings under a placeholder name such as "Confidential" with the same title, level
+and place merge with each other, although the employers may differ. The snapshot has none.
 
 **Screening.** For each merged pair the report compares descriptions by shared 5-word sequences and
 flags pairs below 0.2 (Jaccard). Pairs with a truncated or under-200-character description are "not
