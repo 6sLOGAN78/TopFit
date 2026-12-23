@@ -136,14 +136,15 @@ async def _run_private(
 def make_memory_extract_handler(
     settings: Settings, engine: AsyncEngine, gateway: LLMGateway
 ) -> Handler:
-    from ranker.services.memory_extraction import extract_and_apply
-
     async def handler(task: Task) -> None:
         owner, message_id = task.payload.get("owner"), task.payload.get("message_id")
         if not isinstance(owner, str) or not isinstance(message_id, int):
             raise ValueError("invalid memory_extract payload")
 
         async def work() -> None:
+            # Imported on first use: these chat modules would slow every worker start.
+            from ranker.services.memory_extraction import extract_and_apply
+
             await extract_and_apply(engine, gateway, settings, UUID(owner), message_id)
 
         await _run_private(engine, task, work)
@@ -152,14 +153,14 @@ def make_memory_extract_handler(
 
 
 def make_conversation_summary_handler(engine: AsyncEngine, gateway: LLMGateway) -> Handler:
-    from ranker.agent.context import summarize_conversation
-
     async def handler(task: Task) -> None:
         owner, cid = task.payload.get("owner"), task.payload.get("conversation_id")
         if not isinstance(owner, str) or not isinstance(cid, str):
             raise ValueError("invalid conversation_summary payload")
 
         async def work() -> None:
+            from ranker.agent.context import summarize_conversation
+
             if await summarize_conversation(engine, gateway, UUID(owner), UUID(cid)):
                 raise TaskDeferred(_MIN_DEFER_S)  # more backlog, or the row changed
 
