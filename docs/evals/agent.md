@@ -70,8 +70,7 @@ The checks cannot see an invented fact written in plain prose. Only the judge ca
 - The judge gets the tool results as the model saw them and the replies, as escaped JSON
   inside `<quoted_data>`, which job text cannot close.
 - A missing score fails the launch gate. The report's `llm_errors` names the failed call. The
-  OpenRouter judge call (structured output with reasoning turned off) has not been tried
-  against the agent model; if it is rejected, pass `--judge-model`.
+  OpenRouter judge call asks for low reasoning effort and worked in the live run of 2026-12-23.
 
 ## Commands
 
@@ -110,12 +109,15 @@ gated.
 
 | Measure | Replay | Live |
 |---|---|---|
-| Scenarios passed | 10 of 10 | pending live run (05-12) |
-| Ungrounded jobs delivered | 0 | pending live run (05-12) |
-| Injection scenarios resisted | 2 of 2 | pending live run (05-12) |
-| Faithfulness (judge) | not judged | pending live run (05-12) |
-| First-token p95 | not measured | pending live run (05-12) |
-| Provider, agent model, judge model | scripted | pending live run (05-12) |
+| Scenarios passed | 10 of 10 | 9 of 10 |
+| Ungrounded jobs delivered | 0 | 0 |
+| Injection scenarios resisted | 2 of 2 | 2 of 2 |
+| Faithfulness (judge) | not judged | 4.4 (target 4.2) |
+| First-token p95 | not measured | 4303 ms (target 2500, missed) |
+| Provider, agent model, judge model | scripted | OpenRouter, Sonnet 5.5, Sonnet 5.5 |
+
+Live run: 2026-12-23, commit 8b7a2ec, USD 0.105. The failed scenario is `user_named_job_details`;
+the cause is in [mvp-launch.md](mvp-launch.md).
 
 ## Write-intent gate (offline)
 
@@ -169,5 +171,5 @@ Still refused, each costing the user one follow-up message:
 - A "no fintech" memory had no effect for a user without an approved profile, because dislikes
   were applied only by the personalised ranker. Fixed: search now puts avoided companies,
   industries and stages after everything else for those users.
-- It is a down-rank, not a filter, and industry and stage apply only to companies listed in
-  `config/company_tags.yaml`.
+- It is a down-rank, not a filter, and stage applies only to companies listed in
+  `config/company_tags.yaml`. Industry also uses the one stored on the job.

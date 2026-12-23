@@ -39,7 +39,7 @@ cookies, headers or body. The secret is read at image build time, so rebuild the
 ## Uptime
 
 An external monitor (UptimeRobot or Better Stack free tier) checks `https://<PUBLIC_HOSTNAME>/api/healthz`
-every 5 minutes and expects HTTP 200. It alerts after 2 consecutive failures. The alert contact is kept
+every 5 minutes and expects HTTP 200. The free plan alerts on the first failure. The alert contact is kept
 private and outside git. `/api/healthz` touches neither the database nor the LLM, so an LLM outage or an
 exhausted budget never turns it red; a red check means the API process or the proxy is down.
 
@@ -58,7 +58,7 @@ Run these from the `deploy/` directory on the VPS.
 
 | Item | Status |
 |------|--------|
-| Sentry API/worker DSN | pending (owner, 05-12 checkpoint) |
-| Sentry Web DSN | pending (owner, 05-12 checkpoint) |
-| Uptime monitor on /api/healthz | pending (owner, 05-12 checkpoint) |
-| Alert contact | pending (owner, 05-12 checkpoint) |
+| Sentry API/worker DSN | active, test event received 2026-12-23 |
+| Sentry Web DSN | active, test event received 2026-12-23 |
+| Uptime monitor on /api/healthz | active (UptimeRobot, 5 minutes) |
+| Alert contact | set, email |

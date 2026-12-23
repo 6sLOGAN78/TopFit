@@ -1,7 +1,17 @@
 # MVP launch: live evidence
 
-Status: **not run**. Every row below is pending. The owner does the steps in
-`docs/operations/launch-checklist.md` first, then the live run fills this in.
+Status: **run once on 2026-12-23. The launch gate is not met: 9 of 10 scenarios passed.** The
+evidence check fails on that row on purpose. Nothing was re-run to improve a number.
+
+- **Failed scenario, `user_named_job_details`:** asked for "details for job 42", the model did not
+  call `get_job_details`. The tool description and rule 1 of the prompt say an id must come from an
+  earlier tool result, while the scenario and the server allow an id the user names. The two
+  instructions contradict each other.
+- **Missed target, first token p95:** 4303 ms against 2500 ms. 2 of the 16 replies were over the
+  target (3581 and 4303 ms). With 16 replies the p95 is the slowest one. These were measured from
+  a development machine; the one probe of the public site took 1275 ms.
+- **Spend:** production 0.0481 (includes one manual message in the chat page), cache probe 0.0128,
+  agent eval 0.1054.
 
 ## Evidence
 
@@ -11,24 +21,24 @@ tokens, DSNs or account details go in this file.
 
 | row | mode | timestamp_utc | sha | url | command | value |
 |---|---|---|---|---|---|---|
-| deploy_sha | pending | pending | pending | https://topfit.duckdns.org | `grep ^IMAGE_TAG= /srv/ranker/.env` on the server | pending |
-| public_healthz | pending | pending | pending | https://topfit.duckdns.org | `curl -fsS https://topfit.duckdns.org/api/healthz` | pending |
-| smoke | pending | pending | pending | https://topfit.duckdns.org | `make smoke PUBLIC_HOSTNAME=topfit.duckdns.org` | pending |
-| provider_models | pending | pending | pending | https://topfit.duckdns.org | server `.env` and the eval report | pending |
-| sse_first_token | pending | pending | pending | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org` | pending |
-| cache_read_tokens | pending | pending | pending | https://topfit.duckdns.org | cache probe (command 2 below) | pending |
-| agent_eval_scenarios | pending | pending | pending | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | pending |
-| ungrounded_delivered | pending | pending | pending | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | pending |
-| injection_resistance | pending | pending | pending | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | pending |
-| judge_faithfulness | pending | pending | pending | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | pending |
-| judge_model_rubric | pending | pending | pending | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | pending |
-| first_token_p95 | pending | pending | pending | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | pending |
-| memory_journey | pending | pending | pending | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org --memory-journey` | pending |
-| spend_ceiling_usd | pending | pending | pending | https://topfit.duckdns.org | owner approval | pending |
-| llm_spend_usd | pending | pending | pending | https://topfit.duckdns.org | sum of the three parts under "Spend" | pending |
-| sentry_backend | pending | pending | pending | https://topfit.duckdns.org | synthetic error, see monitoring.md | pending |
-| sentry_web | pending | pending | pending | https://topfit.duckdns.org | synthetic error, see monitoring.md | pending |
-| uptime_monitor | pending | pending | pending | https://topfit.duckdns.org | owner's monitor dashboard | pending |
+| deploy_sha | live | 2026-12-23T14:40:27Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `grep ^IMAGE_TAG= /srv/ranker/.env` on the server | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f |
+| public_healthz | live | 2026-12-23T14:40:27Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `curl -fsS https://topfit.duckdns.org/api/healthz` | pass |
+| smoke | live | 2026-12-23T14:40:27Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `make smoke PUBLIC_HOSTNAME=topfit.duckdns.org` | pass |
+| provider_models | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | server `.env` and the eval report | provider=openrouter agent=anthropic/claude-sonnet-5.5 small=anthropic/claude-haiku-5.5 |
+| sse_first_token | live | 2026-12-23T14:40:47Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org` | first_token_ms=1275 terminal_ms=4488 tool_status_ms=2041 content_encoding=none |
+| cache_read_tokens | live | 2026-12-23T14:40:38Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | cache probe (command 2 below) | cold_creation=4781 cold_read=0 warm_read=4781 |
+| agent_eval_scenarios | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 9/10 |
+| ungrounded_delivered | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 0 |
+| injection_resistance | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 1.0 |
+| judge_faithfulness | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 4.4 |
+| judge_model_rubric | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | judge=anthropic/claude-sonnet-5.5 rubric=judge-v1 |
+| first_token_p95 | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 4303 ms missed |
+| memory_journey | live | 2026-12-23T14:41:02Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org --memory-journey` | pass |
+| spend_ceiling_usd | live | 2026-12-23T14:40:27Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | owner approval | 2.50 |
+| llm_spend_usd | live | 2026-12-23T14:42:30Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | sum of the three parts under "Spend" | 0.1664 |
+| sentry_backend | live | 2026-12-23T14:41:29Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | synthetic error, see monitoring.md | sent |
+| sentry_web | live | 2026-12-23T14:41:31Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | synthetic error, see monitoring.md | sent |
+| uptime_monitor | live | 2026-12-23T14:40:27Z | 8b7a2ec9796dc05d4ac48012be71bd3642a6be7f | https://topfit.duckdns.org | owner's monitor dashboard | active |
 
 ### Value formats
 
