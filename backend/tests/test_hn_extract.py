@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ranker.ingest import hn_extract as extract_module
 from ranker.ingest.hn_extract import (
     EMPTY,
     MAX_CHARS,
@@ -240,6 +241,16 @@ async def test_remote_needs_a_word_for_it(engine: AsyncEngine) -> None:
         "node.js-evil.com",
         "socket.io/evil",
         "node.js@evil",
+        "evil\u2060.com",  # word joiner
+        "evil\u00ad.com",  # soft hyphen
+        "evil\ufe0f.com",  # variation selector
+        "evil.\u200bcom",
+        "evil\u034f.com",
+        "evil\U000e0101.com",
+        "evil\u0335.com",  # combining mark
+        "w\u2060ww.evil",
+        "https:\u2060//evil",
+        "jobs\u2060@evil",
     ],
 )
 def test_url_check_rejects(value: str) -> None:
@@ -257,6 +268,7 @@ def test_url_check_rejects(value: str) -> None:
         "Python 3.11 Engineer, U.S.",
         "Engineer (C++, C#) @ Acme",
         "$120k - $150k + 0.5%",
+        "Engineer \u2764\ufe0f",
     ],
 )
 def test_url_check_allows(value: str) -> None:
@@ -270,6 +282,43 @@ async def test_url_in_any_field_drops_the_role(engine: AsyncEngine, field: str) 
     bad = role("Backend Engineer").model_copy(update={field: "evil.example"})
     out = await run(engine, found("Acme", bad), body)
     assert out.roles == []
+
+
+INVISIBLE = ["evil\u2060.com", "evil\u00ad.com", "evil\ufe0f.com"]
+
+
+@pytest.mark.usefixtures("clean_db")
+@pytest.mark.parametrize("value", INVISIBLE)
+@pytest.mark.parametrize("field", ["company", "title", "location", "remote_region", "salary_text"])
+async def test_invisible_characters_cannot_hide_a_domain(
+    engine: AsyncEngine, field: str, value: str
+) -> None:
+    body = f"Acme Backend Engineer {value}"  # verbatim in the comment, still refused
+    bad = role("Backend Engineer")
+    if field != "company":
+        bad = bad.model_copy(update={field: value})
+    out = await run(engine, found(value if field == "company" else "Acme", bad), body)
+    assert out.roles == []
+
+
+@pytest.mark.usefixtures("clean_db")
+@pytest.mark.parametrize("char", ["\u202e", "\u2066", "\u200b", "\x07"])
+async def test_control_characters_in_salary_drop_the_salary(engine: AsyncEngine, char: str) -> None:
+    salary = f"$100k{char}-$200k"
+    bad = role("Backend Engineer", salary_text=salary)
+    html = f"Acme Backend Engineer {salary}"
+    # Checked directly too, because cleaning may already have removed the character.
+    assert extract_module._Checker(html).role(bad) == role("Backend Engineer")  # pyright: ignore[reportPrivateUsage]
+    out = await run(engine, found("Acme", bad), html)
+    assert out.roles == [role("Backend Engineer")]
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_emoji_do_not_discard_the_comment(engine: AsyncEngine) -> None:
+    body = "Acme \u2764\ufe0f | Backend Engineer | \U0001f468\u200d\U0001f4bb $100k"
+    good = role("Backend Engineer", salary_text="$100k")
+    out = await run(engine, found("Acme", good), body)
+    assert (out.company, out.roles) == ("Acme", [good])
 
 
 @pytest.mark.usefixtures("clean_db")
