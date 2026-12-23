@@ -209,7 +209,7 @@ def test_run_retries_twice_then_reads_the_report(repo: Repo) -> None:
     good = repo.root / "good.json"
     good.write_text(json.dumps({**npm_report(), "vulnerabilities": {}}).replace("3}", "0}"))
     repo.tool("npm", f"echo x >> ../calls; [ $(wc -l < ../calls) -lt 3 ] && exit 1; cat {good}\n")
-    code, out = repo.run("npm", "--run", "out.json")
+    code, out = repo.run("npm", "out.json", "--run")
     assert (code, (repo.root / "calls").read_text()) == (0, "x\n" * 3), out
 
 
@@ -217,7 +217,7 @@ def test_run_never_reuses_an_old_report(repo: Repo) -> None:
     report = repo.report(pip_report(vulnerable=False))
     repo.tool("uv", "exit 0\n")
     repo.tool("uvx", "echo x >> ../calls; exit 1\n")
-    assert repo.run("pip", "--run", report)[0] == 2
+    assert repo.run("pip", report, "--run")[0] == 2
     assert (repo.root / "calls").read_text() == "x\n" * 3
 
 
@@ -226,7 +226,7 @@ def test_run_rejects_an_exit_code_that_contradicts_the_report(repo: Repo) -> Non
     source.write_text(json.dumps(pip_report(vulnerable=False)))
     repo.tool("uv", "exit 0\n")
     repo.tool("uvx", f'for last; do :; done; cp {source} "$last"; exit 1\n')
-    assert repo.run("pip", "--run", str(repo.root / "out.json"))[0] == 2
+    assert repo.run("pip", str(repo.root / "out.json"), "--run")[0] == 2
 
 
 def test_bundled_row_in_date_passes(repo: Repo) -> None:
