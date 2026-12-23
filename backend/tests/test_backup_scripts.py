@@ -699,9 +699,7 @@ def test_drill_containers_are_confined() -> None:
     assert script.count("docker run ") == script.count('"${CONFINED[@]}"') == 2
     # No published port, host folder, Docker socket or superuser restore.
     assert not re.search(r"--privileged|docker\.sock| -p | --publish", script)
-    assert re.findall(r" -v (\S+)", script.split("docker run ")[1]) == [
-        '"$run:/var/lib/postgresql"'
-    ]
+    assert re.findall(r" -v (\S+:\S+)", script) == ['"$run:/var/lib/postgresql"']
     assert "--no-comments -U ranker" in script
 
 
