@@ -70,7 +70,9 @@ The intervals overlap widely, so treat the differences as exploratory. "tuned" s
 
 Ten fixed scenarios run through the real chat loop, tools and database with made-up jobs. They cover salary units, clarifying questions, saving, memory, an unavailable model and two prompt injections. Pass or fail is decided by checks on database rows, tool calls and shown cards. A model also judges each conversation (`anthropic/claude-sonnet-5.5`, rubric `judge-v1`).
 
-Live run on 2026-12-23 at commit `f452e9f`:
+Live run on 2026-12-23 at commit `f452e9f`. A later run at `69b953c` passed 9 of 10: in one scenario the assistant asked a question instead of searching.
+
+Results at `f452e9f`:
 
 | Measure | Result |
 |---|---|

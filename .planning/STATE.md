@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 5 review and verification gaps fixed in c37c49f, committed locally. Waiting for the owner to approve the deploy.
+stopped_at: 69b953c is deployed. Its live run passed 9 of 10. Prompt fix agent-v1.4 is committed locally and waits for the owner to approve a deploy and a fifth live run.
 last_updated: "2026-12-23T11:50:00.000Z"
 last_activity: 2026-12-23
 progress:

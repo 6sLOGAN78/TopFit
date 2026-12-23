@@ -117,7 +117,7 @@ gated.
 | Provider, agent model, judge model | scripted | OpenRouter, Sonnet 5.5, Sonnet 5.5 |
 
 Live run: 2026-12-23, commit f452e9f, USD 0.113. Two earlier runs the same day passed 9 of 10 at
-8b7a2ec and 8 of 10 at 6b4d474; each led to a fix. All three are in [mvp-launch.md](mvp-launch.md).
+8b7a2ec and 8 of 10 at 6b4d474; each led to a fix. A later run at 69b953c passed 9 of 10. All four are in [mvp-launch.md](mvp-launch.md).
 
 ## Write-intent gate (offline)
 
