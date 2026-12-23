@@ -1,8 +1,9 @@
-"""Cross-source duplicate grouping (D-18). Fuzzy matching (ING-10) is Phase 6.
+"""Cross-source duplicate grouping (D-18, ING-10). Exact keys only: no fuzzy merging.
 
 ``dedupe_key`` already holds normalised company + title (seniority kept) + city/remote, so
 grouping is simply by that key across ALL sources. The canonical row is the newest posted,
-then longest description, then highest id. Nothing is deleted; non-canonical rows only point
+then longest description, then highest id, except that ``LAST_RESORT_SOURCES`` only win when
+no other source lists the job. Nothing is deleted; non-canonical rows only point
 at the canonical one, and the canonical row lists every source of its active group.
 """
 
@@ -12,11 +13,15 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+# An employer's own listing is a better place to apply than a forum comment about the job.
+LAST_RESORT_SOURCES = ("hn",)
+
 _GROUPED = """
     SELECT id, source, dedupe_key,
            first_value(id) OVER (
                PARTITION BY dedupe_key
-               ORDER BY posted_at DESC NULLS LAST, length(description_clean) DESC, id DESC
+               ORDER BY source = ANY(CAST(:last_resort AS text[])),
+                        posted_at DESC NULLS LAST, length(description_clean) DESC, id DESC
            ) AS canon
     FROM jobs
     WHERE status = 'active' AND dedupe_key = ANY(CAST(:keys AS text[]))
@@ -34,6 +39,7 @@ async def recompute_dedupe(conn: AsyncConnection, keys: Sequence[str]) -> Dedupe
     if not unique:
         return DedupeStats(0, 0)
     params = {"keys": unique}
+    grouped = {"keys": unique, "last_resort": list(LAST_RESORT_SOURCES)}
     changed = 0
     # Rows that are no longer active carry no group state.
     cleared = await conn.execute(
@@ -53,7 +59,7 @@ async def recompute_dedupe(conn: AsyncConnection, keys: Sequence[str]) -> Dedupe
             WHERE j.id = c.id AND j.canonical_job_id IS DISTINCT FROM NULLIF(c.canon, j.id)
             """  # noqa: S608 - module constant only
         ),
-        params,
+        grouped,
     )
     changed += int(pointers.rowcount)  # pyright: ignore[reportAttributeAccessIssue]
     sources = await conn.execute(
@@ -71,7 +77,7 @@ async def recompute_dedupe(conn: AsyncConnection, keys: Sequence[str]) -> Dedupe
                 CASE WHEN a.id = a.canon THEN g.srcs ELSE CAST('{{}}' AS text[]) END
             """  # noqa: S608 - module constant only
         ),
-        params,
+        grouped,
     )
     changed += int(sources.rowcount)  # pyright: ignore[reportAttributeAccessIssue]
     dup = (
