@@ -673,6 +673,17 @@ def eval_ablation_cmd(
     asyncio.run(run(out, ablate=True, live=live))
 
 
+@eval_app.command("diversity")
+def eval_diversity_cmd(
+    out: Annotated[Path, typer.Option(help="Directory for the reports")] = EVAL_RESULTS_DIR,
+) -> None:
+    """Compare MMR and the feedback vector with plain ranking on the frozen evaluation DB."""
+    from ranker.evals.diversity_eval import run
+
+    configure_logging(get_settings().log_level)
+    raise typer.Exit(0 if asyncio.run(run(out)) else EXIT_FAILED)
+
+
 @eval_app.command("ranking")
 def eval_ranking_cmd(
     personas: Annotated[Path, typer.Option(help="Personas JSONL")] = EVAL_DATA_DIR
