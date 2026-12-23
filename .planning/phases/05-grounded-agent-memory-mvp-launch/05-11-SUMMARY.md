@@ -112,3 +112,14 @@ None.
 ## Self-Check: PASSED
 
 The four created files exist and commits bccc986, 31cb104, 5d56286, 4173f1e and 3bdce21 are in `git log`.
+
+## Review follow-ups (after the executor's report)
+
+These replace the matching open points above.
+
+- **CSP `eval` report: fixed.** `instrumentation-client.ts` sets zod's `jitless` before any schema is created. No CSP violation is left, so 05-14 needs no exception.
+- **Onboarding heading:** takes focus only when the step changes, not on first load. The first Tab on `/onboarding` now reaches the skip link. `/` still autofocuses the search box.
+- **Filter chips:** still look 32px high, but every target measures 44px. The "Add filter" menu items are 44px.
+- **Search box on phones:** `flex-1` in a column squashed it below 44px on `/` and the results page. This predates 05-11. It now measures 44px at 360 and 1280.
+
+Evidence: vitest 253 passed; typecheck, lint, Prettier and build pass; production build in Chrome with a mocked API, 14 page states x 2 themes x 3 widths = 84 cases, with no axe A/AA violations, overflow, console errors or CSP violations.

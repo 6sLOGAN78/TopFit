@@ -78,7 +78,7 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
               maxLength={500}
               aria-invalid={error}
               aria-describedby={error ? errorId : undefined}
-              className="h-11 flex-1 bg-background text-base text-foreground"
+              className="h-11 bg-background sm:flex-1 text-base text-foreground"
             />
             <Button
               type="submit"

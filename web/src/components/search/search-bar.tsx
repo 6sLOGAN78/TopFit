@@ -50,7 +50,7 @@ export function SearchBar({
           maxLength={500}
           aria-invalid={error}
           aria-describedby={error ? errorId : undefined}
-          className="h-11 flex-1 bg-background text-base"
+          className="h-11 bg-background sm:flex-1 text-base"
         />
         <Button type="submit" className="h-11 px-4 max-sm:w-full">
           Search jobs

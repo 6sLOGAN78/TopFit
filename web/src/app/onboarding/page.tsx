@@ -44,7 +44,11 @@ export default function Onboarding() {
   const heading = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const client = useQueryClient();
+  // Announce a new step, but leave focus alone when the page first loads.
+  const shownStep = useRef(step);
   useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
     heading.current?.focus();
   }, [step]);
 

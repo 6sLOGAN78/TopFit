@@ -367,7 +367,9 @@ export function FilterChips({
   }
 
   return (
-    <div ref={rootRef} className="flex flex-wrap items-center gap-2">
+    // Chips look 32px high. Their ::after boxes make each target 44px, and the 12px row
+    // gap keeps those boxes from overlapping.
+    <div ref={rootRef} className="flex flex-wrap items-center gap-x-2 gap-y-3">
       {chips.map((chip, i) => {
         const model = modelName(chip.source);
         return (
@@ -381,7 +383,7 @@ export function FilterChips({
             >
               <PopoverTrigger
                 data-chip-label
-                className="inline-flex items-center gap-1 rounded-full pr-1"
+                className="relative inline-flex items-center gap-1 rounded-full pr-1 after:absolute after:top-1/2 after:h-11 after:-translate-y-1/2 after:right-0 after:-left-3"
               >
                 {model ? (
                   <>
@@ -404,7 +406,7 @@ export function FilterChips({
               type="button"
               aria-label={`Remove filter: ${FIELD_LABEL[chip.field]} ${chip.value}`}
               onClick={() => remove(chip, i)}
-              className="inline-flex size-6 items-center justify-center rounded-full hover:bg-background/15"
+              className="relative ml-1.5 inline-flex size-6 items-center justify-center rounded-full after:absolute after:top-1/2 after:h-11 after:-translate-y-1/2 after:-inset-x-2.5 hover:bg-background/15"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
@@ -422,7 +424,7 @@ export function FilterChips({
         >
           <PopoverTrigger
             data-add-filter
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-hairline-strong bg-transparent px-3 text-sm text-muted-foreground hover:bg-surface"
+            className="relative inline-flex h-8 items-center gap-1 rounded-full border border-hairline-strong bg-transparent px-3 text-sm text-muted-foreground after:absolute after:top-1/2 after:h-11 after:-translate-y-1/2 after:inset-x-0 hover:bg-surface"
           >
             <Plus aria-hidden="true" className="size-4" />
             Add filter
@@ -434,7 +436,7 @@ export function FilterChips({
                   key={f}
                   type="button"
                   onClick={() => setPicked(f)}
-                  className="h-9 rounded-md px-2 text-left text-sm hover:bg-surface"
+                  className="h-11 rounded-md px-2 text-left text-sm hover:bg-surface"
                 >
                   {FIELD_LABEL[f]}
                 </button>
