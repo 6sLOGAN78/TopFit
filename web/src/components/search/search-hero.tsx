@@ -112,7 +112,7 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
                   setValue(q);
                   submit(q);
                 }}
-                className="h-11 border-on-dark-muted bg-transparent px-4 text-on-dark hover:bg-on-dark/10 hover:text-on-dark"
+                className="h-11 border-on-dark-muted bg-transparent px-4 text-on-dark hover:bg-on-dark/10 hover:text-on-dark dark:border-on-dark-muted dark:bg-transparent dark:hover:bg-on-dark/10"
               >
                 {q}
               </Button>

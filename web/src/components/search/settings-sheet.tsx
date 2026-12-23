@@ -262,7 +262,7 @@ function Deletion({ account, done }: { account: boolean; done: () => void }) {
             Type DELETE to confirm
             <input
               autoComplete="off"
-              className="h-11 rounded-lg border border-input bg-background px-2 text-base"
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-base"
               value={confirmation}
               onChange={(e) => setConfirmation(e.target.value)}
             />
