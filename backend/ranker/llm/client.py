@@ -68,6 +68,12 @@ _RESERVE_SQL = text(
 BUDGET_LOCK_KEY = 727275
 
 
+async def month_spend(engine: AsyncEngine) -> Decimal:
+    """LLM spend this UTC month, as the budget check counts it. Read-only."""
+    async with engine.connect() as conn:
+        return Decimal((await conn.execute(_SPENT_SQL)).scalar_one())
+
+
 @dataclass(frozen=True)
 class TextDelta:
     text: str

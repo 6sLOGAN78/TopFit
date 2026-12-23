@@ -75,13 +75,14 @@ from ranker.evals.snapshot import (
 )
 from ranker.ingest.boards import boards_report, run_board_maintenance
 from ranker.ingest.expiry import ExpiryConfig, expire_ttl, purge_source
+from ranker.ingest.http import SourceHTTPError
 from ranker.ingest.pipeline import (
     RunQuotaReached,
     SourceLocked,
     SourceNotConfigured,
     run_ingest,
 )
-from ranker.ingest.sources import SourcesConfig, UnknownSource, get_adapter_factory
+from ranker.ingest.sources import SourcesConfig, UnknownSource, get_adapter_factory, hn
 from ranker.observability import configure_logging
 from ranker.settings import get_settings
 
@@ -915,6 +916,45 @@ def runs_report_cmd(
     """Print one JSON line per recent ingest run with the D-20 quality counters."""
     configure_logging(get_settings().log_level)
     raise typer.Exit(asyncio.run(_runs_report(since_hours)))
+
+
+async def _hn_estimate() -> int:
+    settings = get_settings()
+    engine = create_engine_from_settings(settings)
+    try:
+        est = await hn.estimate(engine, settings, datetime.now(UTC))
+    except SourceHTTPError as exc:
+        typer.echo(json.dumps({"source": "hn", "error": str(exc)}), err=True)
+        return EXIT_FAILED
+    finally:
+        await engine.dispose()
+    threads = cast(list[str], est["threads"])
+    extract = cast(dict[str, object], est["extract"])
+    if "unpriced" in extract:
+        cost = follow_on = "unpriced (add the model to llm_prices.yaml; until then no call runs)"
+    else:
+        cost = f"expected ${extract['expected_usd']:.4f}, worst ${extract['worst_usd']:.4f}"
+        follow_on = f"expected ${est['enrich_usd']:.4f} for about {est['enrich_calls']} jobs"
+    typer.echo(
+        f"Threads: {len(threads)} ({', '.join(threads)})\n"
+        f"Comments: {est['total_comments']}\n"
+        f"Already cached: {est['cached']}\n"
+        f"New extraction calls: {extract['comments']}\n"
+        f"Limit per run: {est['per_run']}\n"
+        f"Model: {extract['model']}\n"
+        f"Extraction input tokens: about {extract['input_tokens']}\n"
+        f"Extraction cost: {cost}\n"
+        f"Follow-on job enrichment: {follow_on}\n"
+        f"LLM spend this month: ${est['spent_usd']:.4f} of ${est['budget_usd']:.2f}"
+    )
+    return 0
+
+
+@app.command("hn-estimate")
+def hn_estimate_cmd() -> None:
+    """Print what reading the Hacker News hiring threads would cost. No LLM call, no writes."""
+    configure_logging(get_settings().log_level)
+    raise typer.Exit(asyncio.run(_hn_estimate()))
 
 
 async def _report_dedupe(as_json: bool) -> int:

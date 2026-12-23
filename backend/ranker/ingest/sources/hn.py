@@ -18,11 +18,16 @@ from typing import Any, Literal, cast
 import httpx
 import structlog
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ranker.config_loader import load_config
 from ranker.ingest.hn_extract import (
+    CHARS_PER_TOKEN,
     ExtractStats,
     HNExtraction,
     HNRole,
+    comment_text,
+    estimate_cost,
     extract_comment,
     load_cached,
     mentions_remote,
@@ -37,15 +42,19 @@ from ranker.ingest.sources.base import (
     FetchResult,
     RawJob,
     SourceAdapter,
+    SourcesConfig,
     register,
 )
-from ranker.llm.client import build_gateway
-from ranker.llm.errors import LLMError, LLMUnavailable
+from ranker.llm.client import build_gateway, month_spend
+from ranker.llm.cost import cost_usd
+from ranker.llm.errors import LLMError, LLMUnavailable, UnknownModelPrice
+from ranker.settings import Settings
 
 log = structlog.get_logger("ranker.ingest.hn")
 
 PERMALINK = "https://news.ycombinator.com/item?id="
 CONCURRENCY = 4
+ROLES_PER_COMMENT = 1.3  # estimate only, not measured yet
 ABROAD = "ZZ"  # ISO 3166 user-assigned code; only ever leads to a scope skip, never stored
 _TITLE = re.compile(r"\s*Ask HN: Who is hiring\?", re.I)  # not "Who wants to be hired?"
 
@@ -165,6 +174,40 @@ def _to_raw(comment: Comment, company: str, role: HNRole, ttl_days: int) -> RawJ
         salary_text=role.salary_text,
         employment_type_hint=None if role.employment_type == "unknown" else role.employment_type,
     )
+
+
+async def estimate(engine: AsyncEngine, settings: Settings, now: datetime) -> dict[str, object]:
+    """What a run would cost right now. Reads HN and the cache; no LLM call and no write."""
+    from ranker.ingest import enrich  # it imports the task queue, which adapters do not need
+
+    section = load_config("sources.yaml", SourcesConfig).root.get("hn") or BaseSourceConfig()
+    cfg = HNConfig.model_validate(section.model_dump())
+    async with build_client() as client:
+        threads = await list_threads(client, cfg, now)
+        comments = [c for t in threads for c in await fetch_comments(client, cfg, t)]
+    cached = await load_cached(engine, [(c.id, c.html) for c in comments])
+    texts = [comment_text(c.html) for c in comments if c.id not in cached]
+    model = build_gateway(engine, settings).model_for_provider(None, "fast")
+    out: dict[str, object] = {
+        "threads": [t.id for t in threads],
+        "total_comments": len(comments),
+        "cached": len(cached),
+        "per_run": cfg.max_comments_per_run,
+        "extract": estimate_cost(texts, model),
+        "spent_usd": await month_spend(engine),
+        "budget_usd": settings.llm_monthly_budget_usd,
+    }
+    # Every stored job with an unknown field costs one small enrichment call later.
+    jobs = round(len(texts) * ROLES_PER_COMMENT)
+    limit = enrich.HEAD_CHARS + enrich.TAIL_CHARS
+    chars = sum(min(len(t), limit) + len(enrich.SYSTEM_PROMPT) + 600 for t in texts)
+    tokens = round(chars * ROLES_PER_COMMENT) // CHARS_PER_TOKEN
+    try:
+        out["enrich_usd"] = cost_usd(model, input_tokens=tokens, output_tokens=jobs * 100)
+        out["enrich_calls"] = jobs
+    except UnknownModelPrice:
+        out["enrich_usd"] = None
+    return out
 
 
 class HNAdapter:
