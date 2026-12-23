@@ -97,7 +97,7 @@ const DARK_ONLY: [string, string[]][] = ["background", "popover"].flatMap(
       "destructive",
       [30, 50]
         .map((a) => `input/${a}/${under}`)
-        .concat([20, 30].map((a) => `destructive/${a}/${under}`)),
+        .concat([20, 25].map((a) => `destructive/${a}/${under}`)),
     ],
     ["foreground", [`input/30/${under}`, `input/50/${under}`]],
     ["muted-foreground", [`input/30/${under}`]],
