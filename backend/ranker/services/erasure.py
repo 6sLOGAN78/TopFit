@@ -15,6 +15,7 @@ OWNED_TABLES = frozenset(
         "sessions",
         "user_profiles",
         "interactions",
+        "job_impressions",
         "job_state",
         "rerank_cache",
         "tasks",
@@ -91,9 +92,10 @@ async def erase(engine: AsyncEngine, user_id: UUID, guest_id: UUID) -> bool:
         """),
             {
                 "buckets": [f"search:g:{gid}" for gid in aliases]
-                + [f"chat:g:{user_id}", f"chat:u:{user_id}"]
+                + [f"chat:g:{user_id}", f"chat:u:{user_id}", f"imp:u:{user_id}"]
             },
         )
         # Cascades cover sessions, profiles, interactions, job_state, and rerank_cache.
+        # Impressions went with their search logs.
         await conn.execute(text("DELETE FROM users WHERE id=:id"), owner)
         return True

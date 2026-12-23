@@ -142,7 +142,11 @@ async def reap_abandoned_runs(engine: AsyncEngine) -> int:
 
 
 async def prune_search_state(engine: AsyncEngine) -> tuple[int, int]:
-    """Drop old rate-limit windows and search_logs past retention; returns (counters, logs)."""
+    """Drop rate-limit windows, search logs and opened-job events past retention.
+
+    Seen jobs leave with their log. An open would outlive it and mean nothing on its own.
+    Returns (counters, logs).
+    """
     async with engine.begin() as conn:
         counters = await conn.execute(
             text(
@@ -150,6 +154,13 @@ async def prune_search_state(engine: AsyncEngine) -> tuple[int, int]:
                 "WHERE window_start < now() - make_interval(days => :d)"
             ),
             {"d": COUNTER_RETENTION_DAYS},
+        )
+        await conn.execute(
+            text(
+                "DELETE FROM interactions WHERE action IN ('click','apply_click') "
+                "AND created_at < now() - make_interval(days => :d)"
+            ),
+            {"d": SEARCH_LOG_RETENTION_DAYS},
         )
         logs = await conn.execute(
             text("DELETE FROM search_logs WHERE created_at < now() - make_interval(days => :d)"),

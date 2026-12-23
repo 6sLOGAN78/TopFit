@@ -7,7 +7,6 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx import Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -48,7 +47,7 @@ async def _seen(engine: AsyncEngine) -> list[tuple[Any, ...]]:
     )
 
 
-def _post(client: TestClient, headers: dict[str, str], log: object, ids: list[int]) -> Response:
+def _post(client: TestClient, headers: dict[str, str], log: object, ids: list[int]) -> Any:
     return client.post(URL, headers=headers, json={"search_log_id": str(log), "job_ids": ids})
 
 

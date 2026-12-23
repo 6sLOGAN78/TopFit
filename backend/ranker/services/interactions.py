@@ -28,7 +28,6 @@ class Interaction(BaseModel):
         "unskip",
         "click",
         "apply_click",
-        "impression",
         "thumbs_up",
         "thumbs_down",
     ]
@@ -73,6 +72,7 @@ async def load_feedback(conn: AsyncConnection, owner: UUID) -> FeedbackState:
 
 async def record(engine: AsyncEngine, owner: UUID, event: Interaction) -> None:
     params = {"owner": owner, **event.model_dump()}
+    opened = event.action in {"click", "apply_click"}
     async with engine.begin() as conn:
         if not await conn.scalar(text("SELECT id FROM users WHERE id=:owner FOR UPDATE"), params):
             raise MissingTarget
@@ -86,16 +86,26 @@ async def record(engine: AsyncEngine, owner: UUID, event: Interaction) -> None:
         ).one_or_none()
         if job is None:
             raise MissingTarget
-        if event.search_log_id is not None and not await conn.scalar(
+        if event.search_log_id is not None:
+            # The stored order decides. A position sent by the client may only agree with it.
+            position = await conn.scalar(
+                text("""
+                SELECT array_position(ranked_ids,CAST(:job_id AS bigint)) FROM search_logs
+                WHERE id=:search_log_id AND user_id=:owner FOR KEY SHARE
+            """),
+                params,
+            )
+            if position is None or event.position not in {None, position}:
+                raise MissingTarget
+            params["position"] = position
+        if opened and await conn.scalar(
             text("""
-            SELECT id FROM search_logs WHERE id=:search_log_id AND user_id=:owner
-              AND :job_id=ANY(ranked_ids)
-              AND (CAST(:position AS int) IS NULL OR ranked_ids[CAST(:position AS int)]=:job_id)
-            FOR KEY SHARE
+            SELECT 1 FROM interactions WHERE user_id=:owner AND action=:action AND job_id=:job_id
+              AND search_log_id IS NOT DISTINCT FROM CAST(:search_log_id AS uuid) LIMIT 1
         """),
             params,
         ):
-            raise MissingTarget
+            return  # Counted already; the lock on the user keeps two requests from racing.
         undoes = _UNDOES.get(event.action)
         stateful = undoes is not None or event.action in {"save", "skip"}
         if stateful:
