@@ -3,7 +3,7 @@ DEPLOY_USER ?= deploy
 DEPLOY_KEY ?= $(HOME)/.ssh/ranker_deploy
 IMAGE_TAG ?= sha-$(shell git rev-parse --short=7 HEAD)
 
-.PHONY: help dev down db test lint fmt typecheck web-check build selfcheck logs psql deploy smoke
+.PHONY: help dev down db test lint fmt typecheck web-check build selfcheck logs psql deploy smoke web-a11y
 .DEFAULT_GOAL := help
 
 help: ## List targets
@@ -35,6 +35,9 @@ typecheck: ## pyright + tsc
 
 web-check: ## Web lint, typecheck, build
 	cd web && npm run lint && npm run typecheck && npm run build
+
+web-a11y: ## Browser accessibility matrix (needs: npx playwright install chromium)
+	cd web && npm run test:a11y
 
 build: ## Build local api and web images
 	docker build -t ranker-api:dev backend
