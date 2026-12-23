@@ -335,7 +335,7 @@ export type Interaction = {
     /**
      * Action
      */
-    action: 'save' | 'skip' | 'unsave' | 'click' | 'apply_click' | 'impression' | 'thumbs_up' | 'thumbs_down';
+    action: 'save' | 'skip' | 'unsave' | 'unskip' | 'click' | 'apply_click' | 'impression' | 'thumbs_up' | 'thumbs_down';
     /**
      * Job Id
      */

@@ -590,6 +590,7 @@
               "save",
               "skip",
               "unsave",
+              "unskip",
               "click",
               "apply_click",
               "impression",

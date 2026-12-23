@@ -101,10 +101,7 @@ const cards = () =>
     .map((el) => Number(el.querySelector("h3")!.textContent!.split(" ")[1]));
 const bodies = () => api.post.mock.calls.map(([call]) => call.body);
 const status = () =>
-  screen
-    .getAllByRole("status")
-    .map((el) => el.textContent)
-    .join("");
+  document.querySelector('.sr-only[role="status"]')!.textContent;
 const focused = (el: () => HTMLElement) =>
   waitFor(() => expect(document.activeElement).toBe(el()));
 const undoButton = () => screen.getByRole("button", { name: "Undo" });
@@ -165,7 +162,7 @@ it("retries a failed Undo and keeps one Undo row", async () => {
   ]);
 });
 it("keeps a removed job away when more jobs load", async () => {
-  let more = (value: unknown) => void value;
+  let more: (value: unknown) => void = () => {};
   api.feed
     .mockResolvedValueOnce(page([1, 2], "abc"))
     .mockReturnValueOnce(new Promise(() => {}))

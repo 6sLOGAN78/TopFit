@@ -66,6 +66,20 @@ const FEED_DEGRADED = "Showing matches based on your skills and preferences.";
 const QUESTION = "What kind of job are you looking for?";
 const RESULTS = "/?q=backend+python";
 
+const undoButton = (page: Page) =>
+  page.getByRole("button", { name: "Undo", exact: true });
+
+/** Skip the first job with the keyboard. The dialog must not take focus back from Undo. */
+async function skipFirst(page: Page) {
+  await page.getByRole("button", { name: "Skip", exact: true }).first().focus();
+  await page.keyboard.press("Enter");
+  const popup = page.getByRole("dialog");
+  await popup.getByRole("radio", { name: "Not interested" }).press("Space");
+  await popup.getByRole("button", { name: "Skip job" }).press("Enter");
+  await expect(popup).toHaveCount(0);
+  await expect(undoButton(page)).toBeFocused();
+}
+
 async function ask(page: Page) {
   const box = page.getByRole("textbox", { name: QUESTION });
   await box.fill("backend python roles");
@@ -160,6 +174,15 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
       loaded: (page) => page.getByRole("article").first(),
       holds: (page) => visible(page, FEED_DEGRADED),
     },
+    skipped: {
+      path: "/feed",
+      loaded: (page) => page.getByRole("article").first(),
+      act: skipFirst,
+      holds: async (page) => {
+        await articles(page, 1);
+        await expect(undoButton(page)).toBeVisible();
+      },
+    },
   },
   saved: {
     populated: {
@@ -171,6 +194,22 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
       path: "/saved",
       loaded: heading("No saved jobs yet"),
       holds: (page) => articles(page, 0),
+    },
+    removed: {
+      path: "/saved",
+      loaded: (page) => page.getByRole("article").first(),
+      act: async (page) => {
+        await page
+          .getByRole("button", { name: "Remove" })
+          .first()
+          .press("Enter");
+        await expect(undoButton(page)).toBeFocused();
+      },
+      holds: async (page) => {
+        await articles(page, 1);
+        await visible(page, "Removed from saved.");
+        await expect(undoButton(page)).toBeVisible();
+      },
     },
   },
   chat: {
@@ -633,6 +672,30 @@ test.describe("keyboard", () => {
   }
 });
 
+// The dialog closes while the request runs, so a fast and a slow reply end differently.
+test.describe("undo", () => {
+  for (const delay of [0, 600])
+    test(`skip and undo with a ${delay} ms reply`, async ({
+      page,
+      problems,
+    }) => {
+      await page.route("**/api/interactions", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        await route.fallback();
+      });
+      const c = CASES.find((c) => c.state === "skipped")!;
+      await load(page, c, "light", problems);
+      const titles = () => page.getByRole("article").allInnerTexts();
+      const before = await titles();
+      await skipFirst(page);
+      await settle(page);
+      await expect(undoButton(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("article").first()).toBeFocused();
+      expect(await titles()).toEqual(before);
+    });
+});
+
 const DIALOGS = [
   {
     name: "delete memory",
@@ -764,6 +827,16 @@ test.describe("44px targets", () => {
       (page) => [
         page.getByRole("button", { name: "Save", exact: true }).first(),
         page.getByRole("button", { name: "Skip", exact: true }).first(),
+      ],
+    ],
+    ["Undo in the feed", "feed", "skipped", (page) => [undoButton(page)]],
+    [
+      "Remove and Undo in saved jobs",
+      "saved",
+      "removed",
+      (page) => [
+        page.getByRole("button", { name: "Remove", exact: true }),
+        undoButton(page),
       ],
     ],
     [

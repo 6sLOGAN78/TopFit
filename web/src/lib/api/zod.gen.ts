@@ -603,6 +603,7 @@ export const zInteraction = z.object({
         'save',
         'skip',
         'unsave',
+        'unskip',
         'click',
         'apply_click',
         'impression',

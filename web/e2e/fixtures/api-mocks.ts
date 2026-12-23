@@ -22,8 +22,8 @@ import type {
 export const MATRIX = {
   search: ["initial", "results", "empty", "degraded", "loading"],
   onboarding: ["upload", "review"],
-  feed: ["populated", "empty", "degraded"],
-  saved: ["populated", "empty"],
+  feed: ["populated", "empty", "degraded", "skipped"],
+  saved: ["populated", "empty", "removed"],
   chat: ["new", "streamed", "degraded", "unavailable", "interrupted"],
   profile: ["memories", "no-memories", "delete-dialog"],
 } as const;
@@ -274,6 +274,8 @@ export async function installMocks<R extends Route_>(
         } satisfies SearchResponse);
       case "GET /api/saved":
         return json(saved(state === "empty"));
+      case "POST /api/interactions":
+        return json(request.request().postDataJSON());
       case "GET /api/profile":
       case "PUT /api/profile":
         return json(PROFILE_VIEW);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import {
   Ban,
   Building2,
@@ -150,6 +150,7 @@ export function JobCard({
   closed = false,
   personal = false,
   headingId,
+  ref,
 }: {
   job: JobResult;
   now?: Date;
@@ -158,6 +159,7 @@ export function JobCard({
   personal?: boolean;
   /** Set to make the heading a focus target for links within the page. */
   headingId?: string;
+  ref?: Ref<HTMLElement>;
 }) {
   const generatedId = useId();
   const titleId = headingId ?? generatedId;
@@ -190,6 +192,7 @@ export function JobCard({
 
   return (
     <article
+      ref={ref}
       tabIndex={personal ? -1 : undefined}
       aria-labelledby={titleId}
       className="flex min-w-0 flex-col gap-2 rounded-xl bg-card wrap-anywhere p-4 ring-1 ring-border sm:p-6"
