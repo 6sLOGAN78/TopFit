@@ -10,8 +10,9 @@ import type {
 export const levels = ["intern", "junior", "mid", "senior", "lead"] as const;
 export function Field({
   label,
+  note,
   ...props
-}: ComponentProps<"input"> & { label: string }) {
+}: ComponentProps<"input"> & { label: string; note?: string }) {
   const id = useId();
   const [error, setError] = useState("");
   return (
@@ -24,11 +25,23 @@ export function Field({
         className="h-11 bg-background md:text-base"
         maxLength={4000}
         {...props}
-        aria-describedby={error ? id + "-error" : undefined}
+        aria-describedby={
+          [note && id + "-note", error && id + "-error"]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         aria-invalid={!!error}
         onInvalid={(e) => setError(e.currentTarget.validationMessage)}
         onInput={() => setError("")}
       />
+      {note && (
+        <p
+          id={id + "-note"}
+          className="text-sm text-muted-foreground wrap-anywhere"
+        >
+          {note}
+        </p>
+      )}
       {error && (
         <p id={id + "-error"} className="text-sm text-destructive">
           {error}
