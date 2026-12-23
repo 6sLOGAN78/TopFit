@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from ranker.services import erasure, feedback_vector
+from ranker.search.rank import rank
+from ranker.services import erasure, feedback_vector, recommendations
 from ranker.services.feedback_vector import recompute_feedback, rocchio
 from ranker.services.interactions import Interaction, record
 from ranker.settings import get_settings
@@ -22,6 +23,7 @@ from ranker.tasks.consumer import consume_lanes
 from ranker.tasks.handlers import FAST_KINDS, build_handlers
 from tests.fixtures.search.jobs_seed import add_job
 from tests.test_feedback import WRITE, guest
+from tests.test_personal_feed import approve
 
 NOW = datetime(2026, 12, 23, tzinfo=UTC)
 MODEL = "fake"
@@ -357,3 +359,138 @@ async def test_migration_round_trip(engine: AsyncEngine, client: TestClient) -> 
         await asyncio.to_thread(command.upgrade, cfg, "head")
     await act(engine, owner, a, "unskip")  # nothing is skipped, and the new action is legal again
     assert await version(engine, owner) == 2
+
+
+# --- scoring -------------------------------------------------------------------------------
+
+
+class Feed:
+    """A guest whose feed vector and jobs are laid out on known axes."""
+
+    def __init__(self, client: TestClient, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch):
+        self.client, self.engine = client, engine
+        self.model = get_settings().embed_model
+        self.ranked: list[tuple[Sequence[float], list[int]]] = []
+        self.features: dict[int, float] = {}
+
+        def spy(candidates: Any, user: Any, *args: Any, **kwargs: Any) -> Any:
+            out = rank(candidates, user, *args, **kwargs)
+            self.ranked.append((user.query_vector, [c.id for c in candidates]))
+            self.features = {r.candidate.id: r.features["feedback"] for r in out}
+            return out
+
+        monkeypatch.setattr(recommendations, "rank", spy)
+
+    async def start(self) -> UUID:
+        owner = UUID(approve(self.client) and self.client.get("/api/auth/me").json()["user"]["id"])
+        await run(
+            self.engine,
+            "UPDATE user_profiles SET embedding=CAST(:v AS vector),embedding_model=:m",
+            v=json.dumps(axis(0)),
+            m=self.model,
+        )
+        return owner
+
+    async def job(self, like: int, **kw: Any) -> int:
+        """Equally close to the profile whatever ``like`` is."""
+        company = kw.pop("company", f"Company {like}")
+        return await job(self.engine, axis(0, like), self.model, company=company, **kw)
+
+    def order(self) -> list[int]:
+        response = self.client.get("/api/recommendations")
+        assert response.status_code == 200, response.text
+        return [item["id"] for item in response.json()["items"]]
+
+
+@pytest.fixture
+def feed(client: TestClient, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch) -> Feed:
+    return Feed(client, engine, monkeypatch)
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_saves_and_skips_change_the_order_until_undone(
+    feed: Feed, engine: AsyncEngine
+) -> None:
+    owner = await feed.start()
+    first, second, third = [await feed.job(n) for n in (1, 2, 3)]
+    liked, disliked = await feed.job(1, company="Liked"), await feed.job(3, company="Disliked")
+    before = feed.order()
+    assert before == [disliked, liked, third, second, first]  # all equal, so newest first
+    assert set(feed.features.values()) == {0.5}
+
+    await act(engine, owner, liked, "save")
+    await act(engine, owner, disliked, "skip", "not_interested")
+    # Until the recompute runs, the two jobs are gone and nothing else has moved.
+    assert feed.order() == [third, second, first]
+    await recompute(engine, owner, feed.model)
+    assert feed.order() == [first, second, third]
+    assert feed.features[first] == 1 and feed.features[third] == 0
+    assert 0 < feed.features[second] < 1
+
+    await act(engine, owner, liked, "unsave")
+    await act(engine, owner, disliked, "unskip")
+    await recompute(engine, owner, feed.model)
+    assert feed.order() == before
+    assert set(feed.features.values()) == {0.5}
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_the_vector_never_reaches_retrieval(feed: Feed, engine: AsyncEngine) -> None:
+    owner = await feed.start()
+    jobs = [await feed.job(n) for n in range(1, 6)]
+    await act(engine, owner, jobs[4], "save")
+
+    def look() -> list[tuple[Sequence[float], list[int]]]:
+        feed.ranked.clear()
+        feed.order()
+        assert feed.client.get("/api/jobs/search?q=engineer").status_code == 200
+        return list(feed.ranked)
+
+    without = look()
+    assert await recompute(engine, owner, feed.model) is not None
+    assert look() == without and len(without) == 2
+    assert without[0][0] == pytest.approx(axis(0))
+    # A vector made by another embedding model is not comparable, so it is ignored.
+    look()
+    assert set(feed.features.values()) != {0.5}
+    await run(engine, "UPDATE user_profiles SET feedback_vector_model='old'")
+    look()
+    assert set(feed.features.values()) == {0.5}
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_an_avoided_attribute_counts_once(feed: Feed, engine: AsyncEngine) -> None:
+    owner = await feed.start()
+    skipped = await feed.job(1, seniority="lead")
+    alike, other = await feed.job(1, seniority="lead"), await feed.job(2, seniority="lead")
+    neutral = await feed.job(3)
+    await act(engine, owner, skipped, "skip", "too_senior")
+    assert await recompute(engine, owner, feed.model) is None
+    feed.order()
+    assert feed.features == {alike: 0, other: 0, neutral: 0.5}
+    # Disliking similar jobs as well cannot push the avoided ones below zero.
+    await act(engine, owner, await feed.job(1, company="X"), "skip", "not_interested")
+    await recompute(engine, owner, feed.model)
+    feed.order()
+    assert (feed.features[alike], feed.features[other]) == (0, 0)
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_guests_without_a_profile_are_unaffected(
+    feed: Feed, engine: AsyncEngine, client: TestClient
+) -> None:
+    jobs = [await feed.job(n) for n in (1, 2, 3)]
+    owner, _ = guest(client)
+    url = "/api/jobs/search?q=engineer"
+    before = [item["id"] for item in client.get(url).json()["items"]]
+    await act(engine, owner, jobs[2], "click")
+    await run(
+        engine,
+        """INSERT INTO user_profiles(user_id,feedback_vector,feedback_vector_model)
+        VALUES (:id,CAST(:v AS vector),:m)""",
+        id=owner,
+        v=json.dumps(axis(3)),
+        m=feed.model,
+    )
+    assert [item["id"] for item in client.get(url).json()["items"]] == before
+    assert sorted(before) == jobs and feed.ranked == []
