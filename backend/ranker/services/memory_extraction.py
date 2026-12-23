@@ -35,19 +35,6 @@ _SYSTEM = (
     "Write content as one short sentence. Put searchable values in structured, using empty "
     "lists and null for everything the user did not state. Salaries are yearly, in rupees."
 )
-_LABELS = {
-    "target_roles": "Looking for {} roles",
-    "cities": "Prefers to work in {}",
-    "remote_types": "Prefers {} work",
-    "employment_types": "Prefers {} positions",
-    "min_salary_inr_annual": "Wants at least {} INR a year",
-    "seniority": "Targets {} level",
-    "include_industries": "Interested in the {} industry",
-    "exclude_industries": "Avoids the {} industry",
-    "avoid_company_stages": "Avoids {}-stage companies",
-    "must_have_skills": "Wants to use {}",
-    "disliked_companies": "Dislikes the company {}",
-}
 
 
 class MemoryOp(BaseModel):
@@ -69,12 +56,6 @@ class MemoryExtraction(BaseModel):
     preference_patch: StructuredPref | None
 
 
-def _key(effect: PreferenceEffect) -> tuple[str, str]:
-    # Salary holds one value, so any op that sets it covers the patch's salary.
-    value = "" if effect.field == "min_salary_inr_annual" else str(effect.value).casefold()
-    return effect.field, value
-
-
 def _clean(content: str) -> str:
     return " ".join(content.replace("\x00", "").split())[:_MAX_CONTENT]
 
@@ -92,7 +73,7 @@ def _planned(result: MemoryExtraction) -> list[tuple[MemoryKind, str, list[Prefe
         if not content:
             continue
         effects = memory.structured_to_effects(op.structured) if op.structured else []
-        covered.update(_key(e) for e in effects)
+        covered.update(memory.effect_key(e) for e in effects)
         out.append((op.kind, content, effects))
     if ignored:
         log.info("memory_ops_ignored", count=ignored)
@@ -100,10 +81,10 @@ def _planned(result: MemoryExtraction) -> list[tuple[MemoryKind, str, list[Prefe
         rest = [
             e
             for e in memory.structured_to_effects(result.preference_patch)
-            if _key(e) not in covered
+            if memory.effect_key(e) not in covered
         ]
         if rest:
-            content = _clean("; ".join(_LABELS[e.field].format(e.value) for e in rest))
+            content = _clean(memory.describe_effects(rest))
             out.append(("preference", content, rest))
     return out
 
@@ -166,6 +147,11 @@ async def extract_and_apply(
         ):
             return 0
         for kind, text_, effects in planned:
+            # The agent's update_preferences tool may already have stored this message's facts.
+            if effects:
+                effects = await memory.unstored_effects(conn, owner, message_id, effects)
+                if not effects:
+                    continue
             memory_id = await memory.add_memory(
                 conn,
                 owner,

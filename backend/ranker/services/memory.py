@@ -48,6 +48,19 @@ MemoryKind = Literal["preference", "dislike", "fact", "goal"]
 _FIELDS: tuple[str, ...] = get_args(PrefField)
 _SALARY = "min_salary_inr_annual"
 _MAX_CITIES = 10  # Preferences.cities max_length
+_LABELS = {
+    "target_roles": "Looking for {} roles",
+    "cities": "Prefers to work in {}",
+    "remote_types": "Prefers {} work",
+    "employment_types": "Prefers {} positions",
+    "min_salary_inr_annual": "Wants at least {} INR a year",
+    "seniority": "Targets {} level",
+    "include_industries": "Interested in the {} industry",
+    "exclude_industries": "Avoids the {} industry",
+    "avoid_company_stages": "Avoids {}-stage companies",
+    "must_have_skills": "Wants to use {}",
+    "disliked_companies": "Dislikes the company {}",
+}
 
 
 @dataclass(frozen=True)
@@ -98,6 +111,17 @@ def _checked(effect: PreferenceEffect) -> list[str | int]:
         unmapped: list[str] = []
         return [*canonical_skills(value, unmapped), *unmapped]
     return value
+
+
+def describe_effects(effects: Sequence[PreferenceEffect]) -> str:
+    """One readable sentence per effect, for a memory's content."""
+    return "; ".join(_LABELS[e.field].format(e.value) for e in effects)
+
+
+def effect_key(effect: PreferenceEffect) -> tuple[str, str]:
+    # Salary holds one value, so any effect that sets it covers any other salary.
+    value = "" if effect.field == _SALARY else str(effect.value).casefold()
+    return effect.field, value
 
 
 def _guard_key(source_key: str) -> str:
@@ -237,6 +261,33 @@ async def add_memory(
         )
     await _refresh_hash(conn, owner)
     return memory_id
+
+
+async def unstored_effects(
+    conn: AsyncConnection, owner: UUID, message_id: int, effects: Sequence[PreferenceEffect]
+) -> list[PreferenceEffect]:
+    """The valid effects that no memory taken from this message holds yet.
+
+    Call under ``lock_profile``: the chat tool and the extraction task both store facts from
+    one message, and whichever runs second must not store them again.
+    """
+    rows = await conn.execute(
+        text("""
+        SELECT e.field,e.value_key FROM memory_effects e
+        JOIN user_memories m ON m.id=e.memory_id AND m.user_id=e.user_id
+        WHERE m.user_id=:owner AND m.source_message_id=:message
+    """),
+        {"owner": owner, "message": message_id},
+    )
+    seen = {(r.field, "" if r.field == _SALARY else r.value_key) for r in rows}
+    out: list[PreferenceEffect] = []
+    for effect in effects:
+        for value in _checked(effect):
+            checked = PreferenceEffect(effect.field, value)
+            if effect_key(checked) not in seen:
+                seen.add(effect_key(checked))
+                out.append(checked)
+    return out
 
 
 async def list_memories(

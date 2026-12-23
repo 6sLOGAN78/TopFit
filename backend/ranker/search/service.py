@@ -106,6 +106,10 @@ class SearchOptions:
     log: bool = True
     now: datetime | None = None
     page_size: int | None = None
+    # The chat tool passes filters that already hold the user's preferences.
+    merge_preferences: bool = True
+    # Exact annual salary floor behind a whole-lakh ``min_salary_lpa`` filter.
+    min_salary_inr: int | None = None
 
 
 class _EmbedCache:
@@ -415,15 +419,23 @@ async def search(
         settings=settings,
     )
     parse_ms = int((time.perf_counter() - parse_started) * 1000)
-    filters = ctx.filters(parse.filters) if ctx and ctx.profile else parse.filters
+    filters = (
+        ctx.filters(parse.filters)
+        if ctx and ctx.profile and options.merge_preferences
+        else parse.filters
+    )
     skills = parse.skills
     tokens = skill_tokens(skills, default_matcher())
     compiled = compile_filters(filters, now=now)
 
     # Keep the exact annual floor, even though public chips use whole lakhs.
     salary = filters.min_salary_lpa * 100000 if filters.min_salary_lpa is not None else None
-    if (
-        ctx
+    if options.min_salary_inr is not None:
+        salary = options.min_salary_inr
+        compiled.params["f_min_inr"] = salary
+    elif (
+        options.merge_preferences
+        and ctx
         and ctx.profile
         and parse.filters.min_salary_lpa is None
         and ctx.prefs.min_salary_inr_annual
