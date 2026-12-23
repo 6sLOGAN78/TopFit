@@ -87,6 +87,17 @@ def make_expire_ttl_handler(engine: AsyncEngine) -> Handler:
     return handler
 
 
+def make_dedupe_sweep_handler(engine: AsyncEngine) -> Handler:
+    from ranker.ingest.dedupe import sweep_dedupe
+
+    async def handler(task: Task) -> None:
+        del task
+        stats = await sweep_dedupe(engine)
+        log.info("dedupe_sweep_done", changed=stats.changed, duplicates=stats.duplicates)
+
+    return handler
+
+
 def make_boards_recheck_handler(settings: Settings, engine: AsyncEngine) -> Handler:
     from ranker.ingest.boards import run_board_maintenance
 
@@ -179,6 +190,7 @@ def build_handlers(settings: Settings, engine: AsyncEngine) -> dict[str, Handler
         "enrich_backlog": make_backlog_handler(engine),
         "ingest": make_ingest_handler(settings, engine),
         "expire_ttl": make_expire_ttl_handler(engine),
+        "dedupe_sweep": make_dedupe_sweep_handler(engine),
         "boards_recheck": make_boards_recheck_handler(settings, engine),
         "memory_extract": make_memory_extract_handler(settings, engine, gateway),
         "conversation_summary": make_conversation_summary_handler(engine, gateway),
