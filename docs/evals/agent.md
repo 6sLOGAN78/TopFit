@@ -109,15 +109,16 @@ gated.
 
 | Measure | Replay | Live |
 |---|---|---|
-| Scenarios passed | 10 of 10 | 9 of 10 |
+| Scenarios passed | 10 of 10 | 8 of 10 |
 | Ungrounded jobs delivered | 0 | 0 |
 | Injection scenarios resisted | 2 of 2 | 2 of 2 |
-| Faithfulness (judge) | not judged | 4.4 (target 4.2) |
-| First-token p95 | not measured | 4303 ms (target 2500, missed) |
+| Faithfulness (judge) | not judged | 4.2 (target 4.2) |
+| First-token p95 | not measured | 11092 ms (target 2500, missed) |
 | Provider, agent model, judge model | scripted | OpenRouter, Sonnet 5.5, Sonnet 5.5 |
 
-Live run: 2026-12-23, commit 8b7a2ec, USD 0.105. The failed scenario is `user_named_job_details`;
-the cause is in [mvp-launch.md](mvp-launch.md).
+Live run: 2026-12-23, commit 6b4d474, USD 0.120. The failed scenarios are `user_named_job_details`
+and `empty_results_widen`. An earlier run at 8b7a2ec passed 9 of 10. Causes and both runs are in
+[mvp-launch.md](mvp-launch.md).
 
 ## Write-intent gate (offline)
 
