@@ -411,7 +411,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 10** *(after Wave 9)*
 
-- [ ] [05-14](phases/05-grounded-agent-memory-mvp-launch/05-14-PLAN.md) — Playwright + axe accessibility audit across the route matrix
+- [x] [05-14](phases/05-grounded-agent-memory-mvp-launch/05-14-PLAN.md) — Playwright + axe accessibility audit across the route matrix
 
 **Wave 11** *(after Wave 10)*
 
