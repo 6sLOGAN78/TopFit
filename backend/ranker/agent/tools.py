@@ -356,4 +356,8 @@ class ToolExecutor:
         except interactions.MissingTarget:
             raise _Refused("unknown job") from None
         self._saved.add(args.job_id)
-        return _result(call, f"job {args.job_id} saved", job_ids=[args.job_id], wrote=True)
+        # Name the job from its record, so the reply cannot misreport what was saved.
+        async with self._engine.connect() as conn:
+            job = await get_active_job(conn, args.job_id)
+        tag = f"\n{_NOTICE}\n{_job_tag(job.id, _summary(job))}" if job else ""
+        return _result(call, f"job {args.job_id} saved{tag}", job_ids=[args.job_id], wrote=True)

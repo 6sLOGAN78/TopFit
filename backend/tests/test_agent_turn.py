@@ -1079,7 +1079,12 @@ SHOWN = [
         ("save the Pune one", SHOWN, [], 22),
         ("save it", SHOWN[:1], [], 11),
         ("please save this job for me", SHOWN[:1], [], 11),
-        ("find python jobs and save the best one", SHOWN, [44, 55], 55),
+        ("find python jobs and save the best one", SHOWN, [44, 55], 44),
+        ("save the second best one", SHOWN, [], 22),
+        ("can you save the second one?", SHOWN, [], 22),
+        ("could you find python jobs and save the best one?", SHOWN, [44, 55], 44),
+        ("find python jobs and save one", SHOWN, [44], 44),
+        ("save the second one, ok?", SHOWN, [], 22),
         ("search for go roles and save the top one", [], [44], 44),
         ("find python jobs and save the second one", SHOWN, [44, 55], 55),
         ("save job 42", [], [42], 42),
@@ -1112,6 +1117,16 @@ def test_save_target_allowed(
         ("save the best one", [], [44], 44),
         ("don't save the second one", SHOWN, [], 22),
         ("did you save the second one?", SHOWN, [], 22),
+        ("should I save the second one?", SHOWN, [], 22),
+        ("do you think I should save the second one?", SHOWN, [], 22),
+        ("can you tell me if I should save the second one?", SHOWN, [], 22),
+        ("is it worth it to save the second one?", SHOWN, [], 22),
+        ("which one should I save, the second one?", SHOWN, [], 22),
+        ("what happens if I save the second one", SHOWN, [], 22),
+        ("save the second one?", SHOWN, [], 22),
+        ("save the second best one", SHOWN, [], 11),
+        ("find python jobs and save the best one", SHOWN, [44, 55], 55),
+        ("find python jobs and save one", SHOWN, [44, 55], 44),
         ("tell me about job 22", SHOWN, [], 22),
     ],
 )
@@ -1154,9 +1169,12 @@ async def test_tool_saves_only_the_job_meant_and_only_once(engine: AsyncEngine) 
 
     ex = await executor(engine, owner, "find jobs and save the best one")
     await ex.execute(call("search_jobs", {"query": "engineer", "filters": None, "limit": None}))
-    one_saved = await ex.execute(call("save_job", {"job_id": first}, "tu_3"))
-    another = await ex.execute(call("save_job", {"job_id": second}, "tu_4"))
-    assert one_saved.wrote and failed(another)
+    top, other = ex._found  # pyright: ignore[reportPrivateUsage]
+    not_best = await ex.execute(call("save_job", {"job_id": other}, "tu_3"))
+    best = await ex.execute(call("save_job", {"job_id": top}, "tu_4"))
+    assert failed(not_best) and best.wrote
+    names = {first: "Backend", second: "Data Engineer"}
+    assert names[top] in body(best) and names[other] not in body(best)
 
 
 async def test_save_binds_to_the_previous_reply_in_a_turn(engine: AsyncEngine) -> None:

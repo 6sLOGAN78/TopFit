@@ -268,9 +268,34 @@ def _statements(said: str) -> list[tuple[str, bool]]:
     return out
 
 
+# "should I save it?" asks for advice; "can you save it?" is a request.
+_ADVICE = re.compile(
+    r"^\s*(?:did|have|has|was|were|is|are|does|which|why|how|when|where|who)\b"
+    r"|\b(?:should|shall|whether|worth)\b|\bif (?:i|we|you)\b"
+)
+_POLITE = re.compile(r"\b(?:can|could|would|will) you\b|\bplease\b")
+
+
+def _save_requests(text: str) -> list[tuple[int, int]]:
+    """(start of the save verb, end of its clause) for every request to save."""
+    out: list[tuple[int, int]] = []
+    start = 0
+    for end in [*_CLAUSE.finditer(text), None]:
+        stop = end.start() if end else len(text)
+        clause, ending = text[start:stop], end[0] if end else ""
+        verb = _SAVE.search(clause)
+        if verb is not None:
+            before = clause[: verb.start()]
+            asking = "?" in ending and not _POLITE.search(clause)
+            if not (asking or _NEGATION.search(before) or _ADVICE.search(before)):
+                out.append((start + verb.start(), stop))
+        start = end.end() if end else stop
+    return out
+
+
 def save_intent(said: str) -> bool:
     """True when the message asks to save or bookmark something."""
-    return _asked(said, _SAVE)[0]
+    return bool(_save_requests(_plain(said)))
 
 
 def stated_effects(effects: Sequence[PreferenceEffect], said: str) -> list[PreferenceEffect]:
@@ -325,7 +350,6 @@ _JOB_ID = re.compile(r"\b(?:job|id)\s*(?:id\s*)?#?\s*(\d+)\b")
 _NUMBERED = re.compile(r"(?:#|\bnumber\s+)(\d+)\b")
 _PLURAL = re.compile(r"\b(?:all|both|these|those|them|every)\b")
 _EXCEPTION = re.compile(r"\b(?:except|excluding|without|not|other than|apart from)\b")
-_DID_IT = re.compile(r"^\s*(?:did|have|has|was|were|is|are)\b")
 _LOOKUP = re.compile(r"\b(?:find|search|look for|show|get)\b")
 _ANY_OF_THESE = re.compile(r"\b(?:best|top|one|match|result)\b")
 # Words that say nothing about which job is meant.
@@ -353,11 +377,8 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
     targets: set[int] = set()
     several = False
     requests = 0
-    for clause in _CLAUSE.split(text):
-        verb = _SAVE.search(clause)
-        if verb is None or _NEGATION.search(clause[: verb.start()]) or _DID_IT.search(clause):
-            continue
-        wanted = clause[verb.start() :]
+    for start, stop in _save_requests(text):
+        wanted = text[start:stop]
         if _EXCEPTION.search(wanted):
             return _NOTHING
         ids = [int(i) for i in _JOB_ID.findall(wanted)]
@@ -366,10 +387,10 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
         ]
         for number in (int(n) for n in _NUMBERED.findall(_JOB_ID.sub(" ", wanted))):
             (positions if number <= max(len(shown), len(found)) else ids).append(number)
-        lookup = _LOOKUP.search(text[: text.find(clause) + verb.start()])
+        lookup = _LOOKUP.search(text[:start])
         fresh = bool(lookup and (positions or _ANY_OF_THESE.search(wanted)))
         pool = list(found) if fresh else shown_ids
-        if not fresh and re.search(r"\b(?:best|top)\b", wanted):
+        if not positions and re.search(r"\b(?:best|top)\b", wanted):
             positions.append(1)
         if re.search(r"\blast\b", wanted):
             positions.append(len(pool))
@@ -382,7 +403,7 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
         elif positions:
             picked = {pool[p - 1] for p in positions if 0 < p <= len(pool)}
         elif fresh:
-            picked = set(pool)
+            picked = set(pool) if len(pool) == 1 else set[int]()  # "one" of several: ask which
         elif words - known:
             picked = set[int]()  # names something that was not shown
         elif known:

@@ -1,6 +1,7 @@
 """Agent tool schemas, cache-eligible prefix and the streaming run_tools primitive."""
 
 import json
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -274,7 +275,8 @@ async def test_cancel_mid_stream_settles_once(engine: AsyncEngine) -> None:
     rows = await _llm_rows(engine)
     assert len(rows) == 1
     assert rows[0]["error"] == "Cancelled" and rows[0]["input_tokens"] == 1000
-    assert rows[0]["cost_usd"] > 0
+    # Reserved worst case: 2000*2 + 500*10 per million. The partial usage alone is less.
+    assert rows[0]["cost_usd"] >= Decimal("0.009")
 
 
 @pytest.mark.usefixtures("clean_db")
