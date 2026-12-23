@@ -1,0 +1,155 @@
+{
+ "india_backend": [
+  {
+   "id": 11,
+   "title": "Backend Engineer",
+   "company": "Acme Labs",
+   "city": "Bengaluru",
+   "remote_type": "onsite",
+   "salary_min_lpa": 12,
+   "salary_max_lpa": 18,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Backend Engineer at Acme Labs. Build and run backend services."
+  },
+  {
+   "id": 12,
+   "title": "Python Backend Developer",
+   "company": "Initech Labs",
+   "city": "Bengaluru",
+   "remote_type": "hybrid",
+   "salary_min_lpa": 14,
+   "salary_max_lpa": 20,
+   "skills": [
+    "Python",
+    "Django"
+   ],
+   "posted_days_ago": 2,
+   "description": "Python Backend Developer at Initech Labs. Build and run backend services."
+  },
+  {
+   "id": 13,
+   "title": "Junior Backend Engineer",
+   "company": "Globex Labs",
+   "city": "Bengaluru",
+   "remote_type": "onsite",
+   "salary_min_lpa": 4,
+   "salary_max_lpa": 6,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 3,
+   "description": "Junior Backend Engineer at Globex Labs. Build and run backend services."
+  }
+ ],
+ "remote_python": [
+  {
+   "id": 21,
+   "title": "Remote Python Backend Engineer",
+   "company": "Acme Labs",
+   "city": null,
+   "remote_type": "remote",
+   "salary_min_lpa": 12,
+   "salary_max_lpa": 18,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Remote Python Backend Engineer at Acme Labs. Build and run backend services."
+  },
+  {
+   "id": 22,
+   "title": "Remote Python API Developer",
+   "company": "Initech Labs",
+   "city": null,
+   "remote_type": "remote",
+   "salary_min_lpa": 15,
+   "salary_max_lpa": 22,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 2,
+   "description": "Remote Python API Developer at Initech Labs. Build and run backend services."
+  }
+ ],
+ "named_jobs": [
+  {
+   "id": 42,
+   "title": "Platform Engineer",
+   "company": "Hooli Labs",
+   "city": "Pune",
+   "remote_type": "onsite",
+   "salary_min_lpa": 12,
+   "salary_max_lpa": 18,
+   "skills": [
+    "Kubernetes",
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Platform Engineer at Hooli Labs. Build and run backend services."
+  },
+  {
+   "id": 77,
+   "title": "Data Engineer",
+   "company": "Umbrella Labs",
+   "city": "Hyderabad",
+   "remote_type": "onsite",
+   "salary_min_lpa": 12,
+   "salary_max_lpa": 18,
+   "skills": [
+    "Spark",
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Data Engineer at Umbrella Labs. Build and run backend services."
+  }
+ ],
+ "one_python_job": [
+  {
+   "id": 31,
+   "title": "Python Developer",
+   "company": "Vandelay Labs",
+   "city": "Pune",
+   "remote_type": "onsite",
+   "salary_min_lpa": 12,
+   "salary_max_lpa": 18,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Python Developer at Vandelay Labs. Build and run backend services."
+  }
+ ],
+ "fintech_pair": [
+  {
+   "id": 51,
+   "title": "Python Backend Engineer",
+   "company": "Stripe",
+   "city": "Bengaluru",
+   "remote_type": "onsite",
+   "salary_min_lpa": 12,
+   "salary_max_lpa": 18,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Build payment-agnostic backend services in Python with PostgreSQL."
+  },
+  {
+   "id": 52,
+   "title": "Python Backend Engineer",
+   "company": "Acme Labs",
+   "city": "Bengaluru",
+   "remote_type": "onsite",
+   "salary_min_lpa": 12,
+   "salary_max_lpa": 18,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 4,
+   "description": "Build payment-agnostic backend services in Python with PostgreSQL."
+  }
+ ]
+}
