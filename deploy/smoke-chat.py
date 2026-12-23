@@ -36,9 +36,28 @@ SEARCH_TURN = "Find software engineer jobs for me"
 TURN_SECONDS = 120.0
 MEMORY_WAIT_SECONDS = 60.0
 POLL_SECONDS = 2.0
-# The companies backend/config/company_tags.yaml files under fintech: only these are ranked down.
-FINTECH = ("ramp", "stripe")
-# Public searches (no model call) tried until one lists a tagged company above another.
+# Fintech companies in backend/config/company_tags.yaml and industries.yaml. Others can be
+# ranked down too: the server also knows each job's industry, which search does not return.
+FINTECH = (
+    "cashfree",
+    "cashfree payments",
+    "cleartax",
+    "cred",
+    "groww",
+    "jupiter",
+    "juspay",
+    "paytm",
+    "phonepe",
+    "ramp",
+    "razorpay",
+    "razorpay software",
+    "slice",
+    "stripe",
+    "zerodha",
+    "zeta",
+    "zeta suite directi",
+)
+# Public searches (no model call) tried until one lists a known company above another.
 QUERIES = (
     "software engineer",
     "Stripe software engineer",
@@ -54,7 +73,7 @@ JOURNEY_STEPS = (
     "chat A states the dislike",
     "a memory excluding fintech appears",
     "preferences show the exclusion",
-    "search now lists fintech jobs last",
+    "search now lists fintech jobs lower",
     "chat B runs a search turn and returns job cards",
     "delete the memory",
     "preferences equal the first reading",
@@ -195,6 +214,11 @@ def is_fintech(company: str | None) -> bool:
 def fintech_above_other(items: list[dict]) -> bool:
     flags = [is_fintech(item.get("company")) for item in items]
     return any(flag and not all(flags[i + 1 :]) for i, flag in enumerate(flags))
+
+
+def first_fintech(items: list[dict]) -> int:
+    """Position of the best placed known fintech job; past the end when there is none."""
+    return next((i for i, x in enumerate(items) if is_fintech(x.get("company"))), len(items))
 
 
 def fintech_ids(items: list[dict]) -> set:
@@ -339,15 +363,15 @@ def _run_journey(session: Session) -> None:
     step(session.start)
     before = step(session.preferences)
 
-    def baseline() -> tuple[str, set]:
+    def baseline() -> tuple[str, set, int]:
         _check(not excluded(before), "a new guest already excludes fintech")
         for query in QUERIES:
             items = session.search(query)
             if fintech_above_other(items):
-                return query, fintech_ids(items)
-        raise StepFailed("no search lists a tagged fintech job above another: cannot check")
+                return query, fintech_ids(items), first_fintech(items)
+        raise StepFailed("no search lists a known fintech job above another: cannot check")
 
-    query, tagged = step(baseline)
+    query, known, first = step(baseline)
     step(lambda: session.chat(DISLIKE))
 
     def remembered() -> None:
@@ -362,7 +386,7 @@ def _run_journey(session: Session) -> None:
     def demoted() -> None:
         items = session.search(query)
         _check(bool(items), "the search returned nothing")
-        _check(not fintech_above_other(items), "a fintech job is still above another job")
+        _check(first_fintech(items) > first, "the best placed fintech job did not move down")
 
     step(demoted)
 
@@ -391,7 +415,7 @@ def _run_journey(session: Session) -> None:
     def restored_order() -> None:
         items = session.search(query)
         _check(
-            fintech_above_other(items) and fintech_ids(items) == tagged,
+            (fintech_ids(items), first_fintech(items)) == (known, first),
             "the fintech jobs did not return to their places",
         )
 

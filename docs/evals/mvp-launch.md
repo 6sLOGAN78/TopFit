@@ -109,7 +109,8 @@ PY
 
 3. Agent eval, in the same shell:
    `uv run ranker eval agent --live --max-usd 2 --out ../docs/evals/agent-latest.json`.
-   The judge is the agent model. That judge call has never been made against a real provider. If
+   The judge is the agent model. That judge call has never been made against a real provider. It asks for low
+   reasoning effort, because Sonnet 5.5 does not allow reasoning to be switched off. If
    scenarios come back unjudged, read `llm_errors` in the report before spending more; rerunning
    with `--judge-model anthropic/claude-haiku-5.5` is a second paid run and needs room under the
    ceiling.
@@ -152,7 +153,7 @@ after each step and stop before the approved ceiling.
   order and the preferences. It proves chat B completes a search turn with job cards. It does
   **not** prove that the model's wording or choice of cards in chat B changed: two model replies
   cannot be compared reliably.
-- Only companies tagged `fintech` in `backend/config/company_tags.yaml` are affected, which today
-  means Stripe and Ramp. Fintech companies listed only in `industries.yaml` (Razorpay, PhonePe,
-  Paytm and others) are **not** ranked down. If the index has no open Stripe or Ramp job, the
-  journey fails and says so.
+- Ranking takes a company's industry from its reviewed tag, else from the industry stored on the
+  job at ingestion. A job whose industry is unknown is **not** ranked down. The journey can only
+  recognise the companies in the two config files, so it checks that the best placed one moves
+  down. If the index has no open job from any of them, the journey fails and says so.

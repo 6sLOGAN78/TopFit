@@ -22,11 +22,13 @@ import uvicorn
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ranker.config_loader import load_config
 from ranker.evals.agent_eval import (
     EvalDatabase,
     _seed,  # pyright: ignore[reportPrivateUsage]
     load_scenarios,
 )
+from ranker.ingest.normalize.dealbreakers import IndustriesConfig
 from ranker.llm.client import LLMGateway
 from ranker.llm.providers import (
     BlockDelta,
@@ -167,9 +169,19 @@ def test_probe_sends_a_guest_turn_and_reports_without_text(
 # ---- the memory journey, against local servers only ----
 
 
-def test_tagged_companies_match_the_reviewed_fintech_tags() -> None:
-    tags = company_tags().companies
-    assert set(smoke.FINTECH) == {name for name, t in tags.items() if t.industry == "fintech"}
+def test_fintech_names_match_both_company_lists() -> None:
+    known = {name for name, tag in company_tags().companies.items() if tag.industry == "fintech"}
+    listed = load_config("industries.yaml", IndustriesConfig).companies
+    known |= {c.normalized_name for c in listed if c.industry == "fintech"}
+    assert set(smoke.FINTECH) == known
+
+
+def test_journey_accepts_a_fintech_company_it_does_not_know(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Ranking also reads each job's stored industry, so an unlisted name can sink too."""
+    code, out = journey(Stub(unlisted_fintech=True), monkeypatch, capsys)
+    assert code == 0, out
 
 
 @pytest.mark.parametrize("extra", [["--memory-journey"], []])
@@ -208,6 +220,11 @@ class Stub:
         if self.faults.get("no_fintech_jobs"):
             return [other]
         excluded = any(m["effects"] for m in self.memories)
+        if self.faults.get("memory_changes_nothing"):
+            return [stripe, other]
+        if self.faults.get("unlisted_fintech"):
+            sunk = {"id": 3, "company": "Unlisted Pay"}
+            return [other, stripe, sunk] if excluded else [stripe, sunk, other]
         return [other, stripe] if excluded else [stripe, other]
 
     def preferences(self) -> dict[str, Any]:
@@ -310,6 +327,7 @@ def test_journey_passes_and_deletes_the_guest(
         {"no_memory": True},
         {"no_fintech_jobs": True},
         {"delete_keeps_effect": True},
+        {"memory_changes_nothing": True},
         {"chat_status": 429},
         {"chat_status": 500},
     ],

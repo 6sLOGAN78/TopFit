@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.embeddings.embedder import Embedder
 from ranker.ingest.normalize.company import normalize_company_name
+from ranker.ingest.normalize.dealbreakers import industry_key
 from ranker.ingest.normalize.location import normalize_location
 from ranker.ingest.skills import default_matcher
 from ranker.llm.client import LLMGateway
@@ -22,13 +23,22 @@ from ranker.llm.schemas import CandidateProfile
 from ranker.search.config import RankingConfig
 from ranker.search.models import SearchFilters
 from ranker.search.rank import ProfileCandidate, Ranked, RankUser, apply_company_cap, rank
-from ranker.services.company_tags import company_tags
+from ranker.services.company_tags import CompanyTag, company_tags
 from ranker.services.interactions import load_feedback
 from ranker.services.memory import effective_preferences
 from ranker.services.preferences import FeedbackState
 from ranker.services.profile_models import Preferences
 from ranker.services.rerank import rerank
 from ranker.services.rerank_cache import PostgresRerankCache
+
+
+def _industry(tag: CompanyTag | None, job_industry: str | None) -> str | None:
+    """The reviewed company tag, else what ingestion stored on the job."""
+    return industry_key(tag.industry if tag else None) or industry_key(job_industry)
+
+
+def _industry_keys(values: list[str]) -> list[str]:
+    return [key for value in values if (key := industry_key(value))]
 
 
 @dataclass(frozen=True)
@@ -63,16 +73,16 @@ class Context:
             )
         )
 
-    def dislikes(self, company_key: str) -> bool:
+    def dislikes(self, company_key: str, job_industry: str | None) -> bool:
         """The user asked to avoid this company, its industry or its stage."""
         p = self.prefs
         if company_key in {normalize_company_name(name) for name in p.disliked_companies}:
             return True
         tag = company_tags().companies.get(company_key)
-        if tag is None:
-            return False
-        industries = {v.casefold() for v in p.exclude_industries}
-        return (tag.industry or "").casefold() in industries or tag.stage in p.avoid_company_stages
+        if tag and tag.stage in p.avoid_company_stages:
+            return True
+        industry = _industry(tag, job_industry)
+        return industry is not None and industry in _industry_keys(p.exclude_industries)
 
 
 async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
@@ -165,8 +175,8 @@ async def personalize(
         cities=filters.cities,
         remote_types=filters.work_modes,
         min_salary_inr_annual=salary,
-        include_industries=p.include_industries,
-        exclude_industries=p.exclude_industries,
+        include_industries=_industry_keys(p.include_industries),
+        exclude_industries=_industry_keys(p.exclude_industries),
         avoid_company_stages=p.avoid_company_stages,
         disliked_companies=[normalize_company_name(name) for name in p.disliked_companies],
         avoided_skills=fb.avoided_skills.difference(query_skills),
@@ -194,7 +204,7 @@ async def personalize(
                 cities=r["cities"] or ([r["city"]] if r["city"] else []),
                 remote_type=r["remote_type"],
                 salary_max_inr_annual=r["salary_max_inr_annual"],
-                industry=tag.industry if tag else None,
+                industry=_industry(tag, r["industry"]),
                 stage=tag.stage if tag else "unknown",
             )
         )

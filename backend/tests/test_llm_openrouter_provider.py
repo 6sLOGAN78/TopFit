@@ -85,6 +85,26 @@ async def test_reasoning_disabled_in_request() -> None:
 
 
 @respx.mock
+@pytest.mark.parametrize(
+    ("model", "reasoning"),
+    [
+        ("anthropic/claude-haiku-5.5", {"enabled": False}),
+        ("anthropic/claude-sonnet-5.5", {"effort": "low"}),  # it cannot be switched off there
+    ],
+)
+async def test_reasoning_follows_the_model(model: str, reasoning: dict[str, Any]) -> None:
+    route = respx.post(URL).mock(return_value=_ok())
+    await OpenRouterProvider(SecretStr(KEY), 5.0).parse(
+        model=model,
+        schema=JobEnrichment,
+        system="s",
+        messages=[{"role": "user", "content": "u"}],
+        max_tokens=50,
+    )
+    assert json.loads(route.calls.last.request.content)["reasoning"] == reasoning
+
+
+@respx.mock
 @pytest.mark.parametrize("content", ["not json", "", json.dumps({**GOOD, "seniority": "wizard"})])
 async def test_invalid_output(content: str) -> None:
     respx.post(URL).mock(return_value=_ok(content))

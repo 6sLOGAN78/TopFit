@@ -5,7 +5,7 @@ Nothing here is configured until the owner completes the 05-12 checkpoint. See "
 
 ## Sentry
 
-Three DSNs or projects: API, worker and web.
+Two DSNs: one shared by the API and the worker (told apart by the `component` tag), one for the web.
 
 | Component | Where the DSN is set |
 |-----------|----------------------|

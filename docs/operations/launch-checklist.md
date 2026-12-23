@@ -38,7 +38,7 @@ Production runs `37ce52a` (image tag `sha-37ce52a`). Compared with it:
 
 3. **Sentry.** Create a Sentry project for the backend and one for the web.
    The API and the worker share one DSN (one `SENTRY_DSN` in the one `.env` both read), and are
-   told apart by the `component` tag. (`monitoring.md` speaks of three DSNs; there are two.)
+   told apart by the `component` tag.
 
    On the server, add to `/srv/ranker/.env`:
 

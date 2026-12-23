@@ -6,6 +6,7 @@ from ranker.ingest.normalize.dealbreakers import (
     company_profile,
     detect_relocation,
     detect_visa_sponsorship,
+    industry_key,
     infer_industry,
     normalize_company_size,
     normalize_company_stage,
@@ -76,6 +77,24 @@ def test_industry_self_description() -> None:
     assert infer_industry(company_normalized="acme", description=desc, hint=None) == "fintech"
     desc2 = "We are an AI company building agents."
     assert infer_industry(company_normalized="acme", description=desc2, hint=None) == "ai_ml"
+
+
+@pytest.mark.parametrize(
+    ("value", "key"),
+    [
+        ("Payments", "fintech"),
+        ("e-commerce", "ecommerce"),
+        ("AI", "ai_ml"),
+        ("ai_ml", "ai_ml"),
+        ("quantum computing", "quantum computing"),
+        ("software development", "software development"),
+        ("other", None),
+        ("unknown", None),
+        (None, None),
+    ],
+)
+def test_industry_key_gives_one_name_per_industry(value: str | None, key: str | None) -> None:
+    assert industry_key(value) == key
 
 
 def test_industry_mention_without_self_description_is_unknown() -> None:
