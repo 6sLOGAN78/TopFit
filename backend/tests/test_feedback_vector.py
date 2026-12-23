@@ -351,12 +351,16 @@ async def test_migration_round_trip(engine: AsyncEngine, client: TestClient) -> 
     a = await job(engine, axis(1))
     await act(engine, owner, a, "skip", "not_interested")
     await act(engine, owner, a, "unskip")
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET expires_at = now() - interval '1 day'"))
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     try:
         await asyncio.to_thread(command.downgrade, cfg, "0014")
         assert await scalar(engine, "SELECT string_agg(action,',') FROM interactions") == "skip"
     finally:
         await asyncio.to_thread(command.upgrade, cfg, "head")
+    # An outdated date must not close the job at the next TTL sweep.
+    assert await scalar(engine, "SELECT expires_at FROM jobs") is None
     await act(engine, owner, a, "unskip")  # nothing is skipped, and the new action is legal again
     assert await version(engine, owner) == 2
 

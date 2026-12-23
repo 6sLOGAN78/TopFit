@@ -19,6 +19,10 @@ def upgrade() -> None:
         ADD COLUMN feedback_vector_version bigint NOT NULL DEFAULT 0,
         ADD COLUMN feedback_vector_model text
     """)
+    # The TTL sweep now obeys expires_at. Until now nothing read it, and it was not updated when
+    # a source changed posted_at, so an old value could close an open job early. The next sweep
+    # fills it again from the current dates. Hacker News rows get theirs from the source.
+    op.execute("UPDATE jobs SET expires_at = NULL WHERE expires_at IS NOT NULL AND source <> 'hn'")
 
 
 def downgrade() -> None:
