@@ -399,7 +399,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 7** *(after Wave 6)*
 
-- [ ] [05-08](phases/05-grounded-agent-memory-mvp-launch/05-08-PLAN.md) — Build accessible chat with verified job cards
+- [x] [05-08](phases/05-grounded-agent-memory-mvp-launch/05-08-PLAN.md) — Build accessible chat with verified job cards
 
 **Wave 8** *(after Wave 7)*
 
