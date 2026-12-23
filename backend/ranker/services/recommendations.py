@@ -3,6 +3,7 @@
 import json
 import struct
 from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import lru_cache
@@ -54,6 +55,7 @@ class Context:
     vector: list[float]
     version: str | None
     feedback: FeedbackState
+    feedback_vector: Sequence[float] = ()
 
     def query(self) -> str:
         if not self.profile:
@@ -96,7 +98,8 @@ async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
             (
                 await conn.execute(
                     text("""SELECT profile,preferences,profile_hash,embedding_model,
-        embedding::text AS vec FROM user_profiles WHERE user_id=:owner"""),
+        embedding::text AS vec,feedback_vector::text AS feedback_vec,feedback_vector_model
+        FROM user_profiles WHERE user_id=:owner"""),
                     {"owner": owner},
                 )
             )
@@ -106,6 +109,13 @@ async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
         state = await load_feedback(conn, owner)
         stored = Preferences.model_validate(row["preferences"]) if row else Preferences()
         prefs = await effective_preferences(conn, owner, stored)
+    # The vector may trail the latest save or skip until its task runs. The saved or skipped job
+    # itself is already hidden through ``state``.
+    learned = (
+        json.loads(row["feedback_vec"])
+        if row and row["feedback_vec"] and row["feedback_vector_model"] == model
+        else ()
+    )
     return Context(
         owner,
         CandidateProfile.model_validate(row["profile"]) if row and row["profile"] else None,
@@ -113,6 +123,7 @@ async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
         json.loads(row["vec"]) if row and row["vec"] and row["embedding_model"] == model else [],
         row["profile_hash"] if row else None,
         state,
+        learned,
     )
 
 
@@ -187,6 +198,7 @@ async def personalize(
         avoided_skills=fb.avoided_skills.difference(query_skills),
         avoided_cities=fb.avoided_cities.difference(filters.cities),
         avoided_seniority=fb.avoided_seniority.difference(filters.seniority),
+        feedback_vector=ctx.feedback_vector,
         feed=feed,
     )
     tags = company_tags().companies

@@ -382,7 +382,8 @@ class Feed:
         monkeypatch.setattr(recommendations, "rank", spy)
 
     async def start(self) -> UUID:
-        owner = UUID(approve(self.client) and self.client.get("/api/auth/me").json()["user"]["id"])
+        approve(self.client)
+        owner = UUID(self.client.get("/api/auth/me").json()["user"]["id"])
         await run(
             self.engine,
             "UPDATE user_profiles SET embedding=CAST(:v AS vector),embedding_model=:m",
@@ -437,8 +438,9 @@ async def test_saves_and_skips_change_the_order_until_undone(
 @pytest.mark.usefixtures("clean_db")
 async def test_the_vector_never_reaches_retrieval(feed: Feed, engine: AsyncEngine) -> None:
     owner = await feed.start()
-    jobs = [await feed.job(n) for n in range(1, 6)]
-    await act(engine, owner, jobs[4], "save")
+    for n in range(1, 5):
+        await feed.job(n)
+    await act(engine, owner, await feed.job(1, company="Saved"), "save")
 
     def look() -> list[tuple[Sequence[float], list[int]]]:
         feed.ranked.clear()
