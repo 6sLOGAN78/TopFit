@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 5 wave 10 of 12 merged; wave 11 (05-12) rehearsal next, then the owner checkpoint.
+stopped_at: Phase 5 wave 11 of 12 (05-12) rehearsal merged; waiting at the owner checkpoint in docs/operations/launch-checklist.md.
 last_updated: "2026-12-23T11:50:00.000Z"
 last_activity: 2026-12-23
 progress:
