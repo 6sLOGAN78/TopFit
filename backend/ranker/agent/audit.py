@@ -39,7 +39,9 @@ def audit_reply(
         jid = int(m.group(1))
         if jid not in attempted:
             attempted.append(jid)
-    violations = sum(1 for i in result.emitted_ids if i not in tool_job_ids)
+    # Check the delivered text itself, not only the filter's own record of it.
+    delivered = {int(m.group(1)) for m in MARKER_RE.finditer(result.text)}
+    violations = len((delivered | set(result.emitted_ids)) - tool_job_ids)
     return GroundingAudit(
         attempted_ids=attempted,
         blocked_ids=list(result.blocked_ids),

@@ -1,5 +1,11 @@
+import re
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
 from ranker.agent.audit import NEUTRAL_FALLBACK, audit_reply, decide, fallback_text, needs_repair
-from ranker.agent.grounding import MarkerFilter
+from ranker.agent.grounding import FilterResult, MarkerFilter
 
 REPLY = (
     "Try [[job:3]] first. Skip [[job:999]] ok. See [docs](http://evil.com/x) and "
@@ -82,3 +88,77 @@ def test_all_blocked_fallback():
     res = f.close()
     a = audit_reply(raw, res, frozenset(), 1)
     assert fallback_text(a) == NEUTRAL_FALLBACK
+
+
+LONG = "a" * 40
+
+
+@pytest.mark.parametrize(
+    "attack",
+    [
+        "<[[script>alert(1)",
+        "<[[job:999]]script>",
+        "<[x](y)script>",
+        "h[[ttp://evil.com",
+        "htt<b>ps://evil.com",
+        "http[[job:999]]://evil.com",
+        "[h](u)ttps://evil.com",
+        "[<x>[job:999]]",
+        "[[[job:999]][job:999]]",
+        "[<x>[job:3]]",
+        f"[{LONG}](//evil.com/x)",
+        f"[{LONG}](javascript:alert(1))",
+        f"[{LONG}]<b>(//evil.com)",
+        f"[{LONG}](a)(//evil.com)",
+        "[[job:3]](//evil.com)",
+        "[ref]: //evil.com",
+    ],
+)
+def test_filter_removal_cannot_build_new_markup(attack: str) -> None:
+    whole, res, _ = full([attack])
+    for bad in (r"<[a-zA-Z/!]", r"(?i)https?://", r"\](\(|:)", r"\[\[job:(?!3\]\])"):
+        assert not re.search(bad, whole), (bad, whole)
+    assert audit_reply(attack, res, frozenset({3}), 0).delivered_violations == 0
+    assert full(list(attack))[0] == whole
+    for i in range(len(attack) + 1):
+        assert full([attack[:i], attack[i:]])[0] == whole
+
+
+@settings(max_examples=400, deadline=None)
+@given(
+    st.lists(
+        st.sampled_from(
+            [
+                *"[]()<>3hsx :/!",
+                "[[",
+                "]]",
+                "job:",
+                "999",
+                "http",
+                "ttp",
+                "://",
+                "//",
+                "script",
+                LONG,
+            ]
+        ),
+        max_size=14,
+    )
+)
+def test_filter_output_is_safe_for_any_input(parts: list[str]) -> None:
+    raw = "".join(parts)
+    whole, _, streamed = full([raw])
+    assert not re.search(r"<[a-zA-Z/!]|(?i:https?://)|\]\(", whole), whole
+    assert {int(m) for m in re.findall(r"\[\[job:(\d+)\]\]", whole)} <= {3}
+    assert whole.startswith(streamed)
+    assert full(parts)[0] == whole == full(list(raw))[0]
+
+
+def test_filter_keeps_normal_prose_unchanged() -> None:
+    text = "[[job:3]]: strong match (a[0] < 3, see [note]). The [[job:3]]'s pay, ok?"
+    assert full([text])[0] == text
+
+
+def test_audit_scans_delivered_text() -> None:
+    res = FilterResult(text="see [[job:999]]")
+    assert audit_reply("", res, frozenset({3}), 0).delivered_violations == 1
