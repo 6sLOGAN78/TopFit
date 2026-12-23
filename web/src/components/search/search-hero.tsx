@@ -45,7 +45,7 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
   }
 
   return (
-    <section className="bg-navy text-on-dark">
+    <section data-surface="navy" className="bg-navy text-on-dark">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12 sm:px-6 sm:py-16 sm:text-center">
         <div className="flex flex-col gap-2">
           <h1 className="text-[36px] leading-[1.2] font-semibold tracking-[-0.5px] text-on-dark">
@@ -78,11 +78,11 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
               maxLength={500}
               aria-invalid={error}
               aria-describedby={error ? errorId : undefined}
-              className="h-11 flex-1 border-transparent bg-on-dark text-base text-foreground focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+              className="h-11 flex-1 bg-background text-base text-foreground"
             />
             <Button
               type="submit"
-              className="h-11 bg-on-dark px-4 text-foreground hover:bg-surface focus-visible:ring-on-dark active:bg-hairline max-sm:w-full"
+              className="h-11 bg-on-dark px-4 text-navy hover:bg-on-dark/90 max-sm:w-full"
             >
               Search jobs
             </Button>
@@ -112,7 +112,7 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
                   setValue(q);
                   submit(q);
                 }}
-                className="h-10 border-on-dark-muted bg-transparent px-4 text-on-dark hover:bg-white/10 hover:text-on-dark focus-visible:ring-on-dark"
+                className="h-11 border-on-dark-muted bg-transparent px-4 text-on-dark hover:bg-on-dark/10 hover:text-on-dark"
               >
                 {q}
               </Button>
@@ -121,7 +121,7 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
         </div>
 
         {meta.isPending ? (
-          <Skeleton className="h-5 w-56 bg-white/15 sm:mx-auto" />
+          <Skeleton className="h-5 w-56 bg-on-dark/15 sm:mx-auto" />
         ) : meta.data ? (
           <p className="text-sm leading-normal text-on-dark-muted">
             <span className="font-semibold text-on-dark tabular-nums">

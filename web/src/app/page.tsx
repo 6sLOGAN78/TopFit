@@ -7,10 +7,10 @@ function PageFallback() {
 
 export default function Home() {
   return (
-    <main>
+    <>
       <Suspense fallback={<PageFallback />}>
         <SearchPage />
       </Suspense>
-    </main>
+    </>
   );
 }

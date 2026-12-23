@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CircleAlert } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -107,14 +108,10 @@ export default function Onboarding() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[688px] space-y-8 px-4 py-8 md:px-6">
+    <div className="mx-auto w-full max-w-[688px] space-y-8 px-4 py-8 md:px-6">
       <header className="space-y-2">
         <p className="text-sm text-muted-foreground">Step {step} of 3</p>
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="text-base font-semibold outline-none"
-        >
+        <h1 ref={heading} tabIndex={-1} className="text-base font-semibold">
           {headings[step - 1]}
         </h1>
         <div className="flex gap-2" aria-hidden>
@@ -123,7 +120,7 @@ export default function Onboarding() {
               key={h}
               className={
                 "h-1 flex-1 rounded-full " +
-                (i < step ? "bg-brand" : "bg-muted")
+                (i < step ? "bg-primary" : "bg-border")
               }
             />
           ))}
@@ -140,7 +137,7 @@ export default function Onboarding() {
             PDF, DOCX or TXT · Up to 5 MB and 10 pages
             <input
               ref={file}
-              className="w-full min-w-0 cursor-pointer rounded-lg border pr-2 font-normal file:mr-2 file:min-h-11 file:cursor-pointer file:bg-brand file:px-3 file:font-semibold file:text-white focus-visible:ring-2 focus-visible:ring-brand"
+              className="w-full min-w-0 cursor-pointer rounded-lg border border-input pr-2 font-normal file:mr-2 file:min-h-11 file:cursor-pointer file:bg-primary file:px-3 file:font-semibold file:text-primary-foreground"
               type="file"
               accept=".pdf,.docx,.txt"
               disabled={!!busy}
@@ -203,7 +200,7 @@ export default function Onboarding() {
               >
                 Back
               </Button>
-              <Button type="submit" className="h-11 bg-brand text-white">
+              <Button type="submit" className="h-11">
                 Set preferences
               </Button>
             </div>
@@ -241,7 +238,7 @@ export default function Onboarding() {
               >
                 Back
               </Button>
-              <Button type="submit" className="h-11 bg-brand text-white">
+              <Button type="submit" className="h-11">
                 Save and view jobs
               </Button>
             </div>
@@ -250,10 +247,11 @@ export default function Onboarding() {
       )}
       {busy && <p role="status">{busy}</p>}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="flex gap-2 text-sm text-destructive">
+          <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
           {error}
         </p>
       )}
-    </main>
+    </div>
   );
 }

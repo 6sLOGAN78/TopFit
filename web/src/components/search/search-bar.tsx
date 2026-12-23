@@ -50,12 +50,9 @@ export function SearchBar({
           maxLength={500}
           aria-invalid={error}
           aria-describedby={error ? errorId : undefined}
-          className="h-11 flex-1 bg-background text-base focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+          className="h-11 flex-1 bg-background text-base"
         />
-        <Button
-          type="submit"
-          className="h-11 bg-brand px-4 text-brand-foreground hover:bg-brand-pressed active:bg-brand-pressed max-sm:w-full"
-        >
+        <Button type="submit" className="h-11 px-4 max-sm:w-full">
           Search jobs
         </Button>
       </div>

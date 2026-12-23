@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Check, CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getProfileApiProfileGet, updateProfileApiProfilePut } from "@/lib/api";
 import type { Preferences, ProfileView } from "@/lib/api/types.gen";
@@ -89,10 +90,10 @@ export function PreferenceEditor({
               {options.map((v) => (
                 <label
                   key={v}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm capitalize has-checked:border-brand has-checked:bg-brand-tint"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm capitalize has-checked:border-primary has-checked:bg-brand-tint"
                 >
                   <input
-                    className="size-4 accent-brand"
+                    className="size-4 accent-primary"
                     type="checkbox"
                     value={v}
                     name={k}
@@ -285,14 +286,15 @@ export function PreferenceForm({
         className="text-sm text-muted-foreground empty:sr-only"
       />
       {state === "failed" && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="flex gap-2 text-sm text-destructive">
+          <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
           Couldn’t save your preferences. Your changes are still here.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
-          className="h-11 bg-brand px-4 text-brand-foreground hover:bg-brand-pressed aria-disabled:opacity-50"
+          className="h-11 px-4 aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
         >
@@ -302,7 +304,10 @@ export function PreferenceForm({
               ? "Retry"
               : "Save preferences"}
         </Button>
-        <p role="status" className="text-sm">
+        <p role="status" className="flex items-center gap-1 text-sm">
+          {state === "saved" && (
+            <Check aria-hidden="true" className="size-4 text-success" />
+          )}
           {state === "saved" ? "Preferences saved" : ""}
         </p>
       </div>

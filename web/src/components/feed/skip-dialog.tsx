@@ -66,7 +66,7 @@ export function SkipDialog({
                 checked={choice === value}
                 value={value}
                 onChange={() => setChoice(value)}
-                className="size-4 accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="size-4 accent-primary"
               />
               {label}
             </label>

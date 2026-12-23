@@ -40,7 +40,7 @@ export function RelaxSuggestions({
               requestFocus({ kind: "heading" });
               onApply(applyRelax(stateFromFilters(q, filters), item.filter));
             }}
-            className="h-10 px-4 font-semibold"
+            className="h-11 px-4 font-semibold"
           >
             {item.label}
           </Button>

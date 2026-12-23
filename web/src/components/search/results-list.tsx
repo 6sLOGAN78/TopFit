@@ -130,7 +130,7 @@ export function ResultsList({
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="text-base leading-normal font-semibold outline-none"
+          className="text-base leading-normal font-semibold"
         >
           Top matches
         </h2>
@@ -175,7 +175,7 @@ export function ResultsList({
                   type="button"
                   variant="outline"
                   onClick={() => onSearch(q)}
-                  className="h-10 px-4 font-semibold"
+                  className="h-11 px-4 font-semibold"
                 >
                   {q}
                 </Button>

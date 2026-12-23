@@ -109,7 +109,7 @@ function Lines({
     <label className="grid gap-1 text-sm font-semibold">
       {label}
       <textarea
-        className="min-h-24 rounded-lg border bg-background p-2 text-base font-normal focus-visible:ring-2 focus-visible:ring-brand"
+        className="min-h-24 rounded-lg border border-input bg-background p-2 text-base font-normal"
         name={name}
         defaultValue={items?.join("\n")}
         placeholder="One per line"
@@ -169,7 +169,7 @@ export function ProfileEditor({
             id="level"
             required
             name="seniority"
-            className="h-11 rounded-lg border bg-background px-2 focus-visible:ring-2 focus-visible:ring-brand"
+            className="h-11 rounded-lg border border-input bg-background px-2"
             defaultValue={profile?.seniority ?? ""}
             aria-invalid={levelError}
             aria-describedby={levelError ? "level-error" : undefined}
