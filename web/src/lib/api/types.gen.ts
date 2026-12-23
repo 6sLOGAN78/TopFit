@@ -329,13 +329,29 @@ export type HealthResponse = {
 };
 
 /**
+ * Impressions
+ *
+ * Jobs the user saw in one of their own lists. The server knows their positions.
+ */
+export type Impressions = {
+    /**
+     * Job Ids
+     */
+    job_ids: Array<number>;
+    /**
+     * Search Log Id
+     */
+    search_log_id: string;
+};
+
+/**
  * Interaction
  */
 export type Interaction = {
     /**
      * Action
      */
-    action: 'save' | 'skip' | 'unsave' | 'unskip' | 'click' | 'apply_click' | 'impression' | 'thumbs_up' | 'thumbs_down';
+    action: 'save' | 'skip' | 'unsave' | 'unskip' | 'click' | 'apply_click' | 'thumbs_up' | 'thumbs_down';
     /**
      * Job Id
      */
@@ -1472,6 +1488,47 @@ export type CreateInteractionApiInteractionsPostResponses = {
 };
 
 export type CreateInteractionApiInteractionsPostResponse = CreateInteractionApiInteractionsPostResponses[keyof CreateInteractionApiInteractionsPostResponses];
+
+export type CreateImpressionsApiInteractionsImpressionsPostData = {
+    body: Impressions;
+    path?: never;
+    query?: never;
+    url: '/api/interactions/impressions';
+};
+
+export type CreateImpressionsApiInteractionsImpressionsPostErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Origin or CSRF verification failed
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+};
+
+export type CreateImpressionsApiInteractionsImpressionsPostError = CreateImpressionsApiInteractionsImpressionsPostErrors[keyof CreateImpressionsApiInteractionsImpressionsPostErrors];
+
+export type CreateImpressionsApiInteractionsImpressionsPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CreateImpressionsApiInteractionsImpressionsPostResponse = CreateImpressionsApiInteractionsImpressionsPostResponses[keyof CreateImpressionsApiInteractionsImpressionsPostResponses];
 
 export type SearchJobsApiJobsSearchGetData = {
     body?: never;

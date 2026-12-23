@@ -171,6 +171,16 @@ export const zHealthResponse = z.object({
 });
 
 /**
+ * Impressions
+ *
+ * Jobs the user saw in one of their own lists. The server knows their positions.
+ */
+export const zImpressions = z.object({
+    job_ids: z.array(z.int().gt(0).lte(9223372036854776000)).min(1).max(50),
+    search_log_id: z.uuid()
+});
+
+/**
  * JobResult
  */
 export const zJobResult = z.object({
@@ -655,7 +665,6 @@ export const zInteraction = z.object({
         'unskip',
         'click',
         'apply_click',
-        'impression',
         'thumbs_up',
         'thumbs_down'
     ]),
@@ -759,6 +768,13 @@ export const zCreateInteractionApiInteractionsPostBody = zInteraction;
  * Successful Response
  */
 export const zCreateInteractionApiInteractionsPostResponse = zInteraction;
+
+export const zCreateImpressionsApiInteractionsImpressionsPostBody = zImpressions;
+
+/**
+ * Successful Response
+ */
+export const zCreateImpressionsApiInteractionsImpressionsPostResponse = z.void();
 
 export const zSearchJobsApiJobsSearchGetQuery = z.object({
     q: z.string().min(1).max(500),

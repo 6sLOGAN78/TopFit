@@ -9,13 +9,18 @@ const api = vi.hoisted(() => ({
   feed: vi.fn(),
   saved: vi.fn(),
   post: vi.fn(),
+  seen: vi.fn(),
+  open: vi.fn(),
 }));
 vi.mock("@/lib/session", () => ({
   guestSession: async () => ({ user: { id: "guest" } }),
+  trackingClient: {},
 }));
 vi.mock("@/lib/api", () => ({
   recommendationsApiRecommendationsGet: api.feed,
   savedJobsApiSavedGet: api.saved,
+  createImpressionsApiInteractionsImpressionsPost: api.seen,
+  createInteractionApiInteractionsPost: api.open,
 }));
 vi.mock("@/lib/api/@tanstack/react-query.gen", () => ({
   createInteractionApiInteractionsPostMutation: () => ({
@@ -25,6 +30,7 @@ vi.mock("@/lib/api/@tanstack/react-query.gen", () => ({
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function job(id: number) {
@@ -401,4 +407,61 @@ it("shows the expired message when a restarted page is refused", async () => {
   await screen.findByText("This list has expired.");
   expect(cards()).toEqual([2]);
   expect(status()).toBe("Job saved.");
+});
+
+/** Every card is in view at once, for longer than the second that counts, then all go. */
+async function lookAtAll() {
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  cleanup();
+}
+function everythingInView() {
+  api.seen.mockResolvedValue({});
+  api.open.mockResolvedValue({});
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private report: (entries: object[]) => void) {}
+      observe(target: Element) {
+        this.report([{ target, intersectionRatio: 1 }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
+const sent = (fn: { mock: { calls: { body: unknown }[][] } }) =>
+  fn.mock.calls.map(([call]) => call.body);
+
+it("links feed cards to their search and records views and opens", async () => {
+  everythingInView();
+  api.feed.mockResolvedValue(page([1, 2, 3]));
+  api.post.mockResolvedValue({});
+  const u = show();
+  // A job that leaves before its second is up was not seen.
+  await u.click((await screen.findAllByText("Save"))[1]);
+  await focused(undoButton);
+  const title = screen.getByRole("link", { name: "Engineer 3" });
+  expect(title.getAttribute("href")).toBe("/jobs/3?from=log");
+  await u.click(title);
+  await u.click(screen.getAllByRole("link", { name: /^Open/ })[0]);
+  expect(sent(api.open)).toEqual([
+    { job_id: 3, action: "click", search_log_id: "log" },
+    { job_id: 1, action: "apply_click", search_log_id: "log" },
+  ]);
+  await lookAtAll();
+  expect(sent(api.seen)).toEqual([{ search_log_id: "log", job_ids: [1, 3] }]);
+});
+it("never links or records saved jobs as search results", async () => {
+  everythingInView();
+  api.saved.mockResolvedValue({
+    data: { items: [job(1)], next_cursor: null },
+  });
+  const u = show(true);
+  const title = await screen.findByRole("link", { name: "Engineer 1" });
+  expect(title.getAttribute("href")).toBe("/jobs/1");
+  await u.click(title);
+  await u.click(screen.getByRole("link", { name: /^Open/ }));
+  await lookAtAll();
+  expect(api.seen).not.toHaveBeenCalled();
+  expect(api.open).not.toHaveBeenCalled();
 });

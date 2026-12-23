@@ -582,6 +582,34 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "Impressions": {
+        "additionalProperties": false,
+        "description": "Jobs the user saw in one of their own lists. The server knows their positions.",
+        "properties": {
+          "job_ids": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "maximum": 9.223372036854776e+18,
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Job Ids",
+            "type": "array"
+          },
+          "search_log_id": {
+            "format": "uuid",
+            "title": "Search Log Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search_log_id",
+          "job_ids"
+        ],
+        "title": "Impressions",
+        "type": "object"
+      },
       "Interaction": {
         "additionalProperties": false,
         "properties": {
@@ -593,7 +621,6 @@
               "unskip",
               "click",
               "apply_click",
-              "impression",
               "thumbs_up",
               "thumbs_down"
             ],
@@ -2875,6 +2902,80 @@
           }
         },
         "summary": "Create Interaction",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/interactions/impressions": {
+      "post": {
+        "operationId": "create_impressions_api_interactions_impressions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Impressions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Origin or CSRF verification failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Create Impressions",
         "tags": [
           "feedback"
         ]

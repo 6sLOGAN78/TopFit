@@ -10,6 +10,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
+import { useImpressions } from "@/lib/impressions";
 import { guestSession } from "@/lib/session";
 import {
   recommendationsApiRecommendationsGet,
@@ -121,6 +122,10 @@ export function JobList({ saved = false }: { saved?: boolean }) {
       return true;
     });
   const first = pages[0];
+  // Saved jobs come from many searches, so that list has none.
+  const searchLogId =
+    first && "search_log_id" in first ? first.search_log_id : null;
+  const tracker = useImpressions(searchLogId);
   const missing =
     (jobs.error as { error?: { message?: string } } | null)?.error?.message ===
     "profile_required";
@@ -199,8 +204,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
         const event = {
           job_id: job.id,
           position: job.position ?? index + 1,
-          search_log_id:
-            first && "search_log_id" in first ? first.search_log_id : null,
+          search_log_id: searchLogId,
         };
         const retry =
           mutation.isError && mutation.variables.body.job_id === job.id ? (
@@ -246,6 +250,8 @@ export function JobList({ saved = false }: { saved?: boolean }) {
             key={job.id}
             ref={job.id === restored ? focusOnMount : undefined}
             job={job}
+            searchLogId={searchLogId}
+            tracker={tracker}
             personal
             closed={"closed" in job && job.closed === true}
             actions={

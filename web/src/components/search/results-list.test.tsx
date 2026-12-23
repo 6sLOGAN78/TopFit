@@ -6,8 +6,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readSearchParams } from "@/lib/search-params";
 import { ResultsList } from "./results-list";
 
-const api = vi.hoisted(() => ({ session: vi.fn(), search: vi.fn() }));
-vi.mock("@/lib/session", () => ({ guestSession: api.session }));
+const api = vi.hoisted(() => ({
+  session: vi.fn(),
+  search: vi.fn(),
+  seen: vi.fn(),
+  open: vi.fn(),
+}));
+vi.mock("@/lib/session", () => ({
+  guestSession: api.session,
+  trackingClient: {},
+}));
+vi.mock("@/lib/api", () => ({
+  createImpressionsApiInteractionsImpressionsPost: api.seen,
+  createInteractionApiInteractionsPost: api.open,
+}));
 vi.mock("@/lib/api/@tanstack/react-query.gen", () => ({
   metaApiMetaGetOptions: () => ({
     queryKey: ["meta"],
@@ -21,6 +33,7 @@ vi.mock("@/lib/api/@tanstack/react-query.gen", () => ({
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function show() {
@@ -192,4 +205,68 @@ it("offers a retry when the refresh itself fails", async () => {
   await user.click(button("Retry search"));
   await screen.findByText("Engineer 2");
   expect(cards()).toEqual([1, 2]);
+});
+
+/** Every card is in view at once, for longer than the second that counts, then all go. */
+async function lookAtAll() {
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  cleanup();
+}
+function everythingInView() {
+  api.seen.mockResolvedValue({});
+  api.open.mockResolvedValue({});
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private report: (entries: object[]) => void) {}
+      observe(target: Element) {
+        this.report([{ target, intersectionRatio: 1 }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
+const sent = (fn: { mock: { calls: { body: unknown }[][] } }) =>
+  fn.mock.calls.map(([call]) => call.body);
+
+it("links results to their search and records views and opens", async () => {
+  everythingInView();
+  const user = userEvent.setup();
+  api.session.mockResolvedValue({ user: { id: "owner" } });
+  show();
+  api.search
+    .mockReset()
+    .mockResolvedValueOnce({ ...page(1, 2, "one"), search_log_id: "log" })
+    .mockResolvedValueOnce({ ...page(5, 5), search_log_id: "log" });
+  await user.click(await screen.findByText("Load more jobs"));
+  // Jobs 3 and 4 closed in between. The server knows the position of job 5; we do not.
+  const title = await screen.findByRole("link", { name: "Engineer 5" });
+  expect(title.getAttribute("href")).toBe("/jobs/5?from=log");
+  title.focus();
+  await user.keyboard("{Enter}");
+  await user.click(screen.getAllByRole("link", { name: /^View posting/ })[0]);
+  expect(sent(api.open)).toEqual([
+    { job_id: 5, action: "click", search_log_id: "log" },
+    { job_id: 1, action: "apply_click", search_log_id: "log" },
+  ]);
+  await lookAtAll();
+  expect(sent(api.seen)).toEqual([
+    { search_log_id: "log", job_ids: [1, 2, 5] },
+  ]);
+});
+
+it("records nothing for a search that belongs to nobody", async () => {
+  everythingInView();
+  api.session.mockRejectedValue(new Error());
+  show();
+  api.search
+    .mockReset()
+    .mockResolvedValue({ ...page(1, 1), search_log_id: "log" });
+  const title = await screen.findByRole("link", { name: "Engineer 1" });
+  expect(title.getAttribute("href")).toBe("/jobs/1");
+  await userEvent.setup().click(title);
+  await lookAtAll();
+  expect(api.seen).not.toHaveBeenCalled();
+  expect(api.open).not.toHaveBeenCalled();
 });

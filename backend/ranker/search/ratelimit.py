@@ -1,8 +1,9 @@
-"""Search, job page and chat rate limits on a Postgres fixed-window counter table (SEC-04).
+"""Search, job page, impression and chat limits on a Postgres fixed-window counter (SEC-04).
 
 Search has two hourly buckets per new search: a signed ``rk_gid`` guest cookie and an HMAC of
 the client IP (never the raw IP). Cursor (load-more) requests are not counted, and a refused
 search is. Job pages have one hourly bucket per IP, apart from the search ones.
+Batches of seen jobs have one hourly bucket per user, which holds no address.
 
 Chat has two daily (UTC) buckets per new turn: the account and an HMAC of the client IP. They
 are counted together or not at all, so a refused message uses no allowance.
@@ -137,6 +138,18 @@ async def rate_limit_job(request: Request) -> None:
     bucket = _ip_bucket(settings, client_ip(request, settings), prefix="job:ip:")
     count, start = await _hit(request.app.state.engine, bucket, now)
     if count > settings.rate_limit_job_ip_per_hour:
+        wait = max(1, math.ceil((start + WINDOW - now).total_seconds()))
+        raise RateLimited(retry_after=wait)
+
+
+async def rate_limit_impressions(request: Request, owner: UUID) -> None:
+    """Browsers send views on their own, so they never count against searching or chat."""
+    settings: Settings = request.app.state.settings
+    if not settings.rate_limit_enabled:
+        return
+    now = datetime.now(UTC)
+    count, start = await _hit(request.app.state.engine, f"imp:u:{owner}", now)
+    if count > settings.rate_limit_impressions_per_hour:
         wait = max(1, math.ceil((start + WINDOW - now).total_seconds()))
         raise RateLimited(retry_after=wait)
 

@@ -1,4 +1,5 @@
 import { bootstrapGuestApiAuthGuestPost } from "./api";
+import { createClient } from "./api/client";
 import { client } from "./api/client.gen";
 import type { GuestSession } from "./api/types.gen";
 
@@ -30,9 +31,14 @@ export function clearGuestSession() {
   current = undefined;
 }
 
+/**
+ * For requests the user did not ask for. A refused one must not clear the session, because
+ * that would empty the page the user is reading.
+ */
+export const trackingClient = createClient();
+
 if (typeof window !== "undefined") {
-  client.setConfig({ credentials: "include" });
-  client.interceptors.request.use(async (request) => {
+  const authorize = async (request: Request) => {
     const url = new URL(request.url);
     if (url.origin !== window.location.origin) {
       throw new Error("Expected same-origin API request");
@@ -46,7 +52,11 @@ if (typeof window !== "undefined") {
       request.headers.set("X-CSRF-Token", session.csrf_token);
     }
     return request;
-  });
+  };
+  for (const c of [client, trackingClient]) {
+    c.setConfig({ credentials: "include" });
+    c.interceptors.request.use(authorize);
+  }
   client.interceptors.response.use((response, request) => {
     if (
       [401, 403].includes(response.status) &&

@@ -5,13 +5,15 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.api.auth import require_user
 from ranker.search.models import ErrorResponse, JobResult
+from ranker.search.ratelimit import rate_limit_impressions
 from ranker.search.service import _job_result  # pyright: ignore[reportPrivateUsage]
+from ranker.services.impressions import record_impressions
 from ranker.services.interactions import MAX_ID, Interaction, MissingTarget, record
 
 router = APIRouter(
@@ -41,6 +43,30 @@ async def create_interaction(
     except MissingTarget:
         raise HTTPException(404, "unknown_target", headers=_PRIVATE) from None
     return event
+
+
+class Impressions(BaseModel):
+    """Jobs the user saw in one of their own lists. The server knows their positions."""
+
+    model_config = ConfigDict(extra="forbid")
+    search_log_id: UUID
+    job_ids: list[Annotated[int, Field(gt=0, le=MAX_ID, strict=True)]] = Field(
+        min_length=1, max_length=50
+    )
+
+
+@router.post(
+    "/interactions/impressions", status_code=204, responses={429: {"model": ErrorResponse}}
+)
+async def create_impressions(
+    request: Request, response: Response, user: Owner, seen: Impressions
+) -> None:
+    response.headers.update(_PRIVATE)
+    await rate_limit_impressions(request, user)
+    try:
+        await record_impressions(request.app.state.engine, user, seen.search_log_id, seen.job_ids)
+    except MissingTarget:
+        raise HTTPException(404, "unknown_target", headers=_PRIVATE) from None
 
 
 @router.get("/saved")

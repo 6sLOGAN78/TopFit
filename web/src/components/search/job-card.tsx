@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useId, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   Ban,
   Building2,
@@ -22,6 +29,7 @@ import {
   staleReasons,
   type RegionTag,
 } from "@/lib/format";
+import { onOpened, type ImpressionTracker } from "@/lib/impressions";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -251,6 +259,7 @@ export function JobCard({
   personal = false,
   headingId,
   searchLogId,
+  tracker,
   ref,
 }: {
   job: JobResult;
@@ -262,14 +271,19 @@ export function JobCard({
   headingId?: string;
   /** The user's own search that listed this job, when known. */
   searchLogId?: string | null;
+  /** Counts the card as seen. Only for lists that come from a search. */
+  tracker?: ImpressionTracker | null;
   ref?: Ref<HTMLElement>;
 }) {
   const generatedId = useId();
   const titleId = headingId ?? generatedId;
+  const card = useRef<HTMLElement>(null);
+  useImperativeHandle(ref, () => card.current!, []);
+  useEffect(() => tracker?.observe(card.current!, job.id), [tracker, job.id]);
 
   return (
     <article
-      ref={ref}
+      ref={card}
       tabIndex={personal ? -1 : undefined}
       aria-labelledby={titleId}
       className="flex min-w-0 flex-col gap-2 rounded-xl bg-card wrap-anywhere p-4 ring-1 ring-border sm:p-6"
@@ -283,6 +297,7 @@ export function JobCard({
         <Link
           href={jobPath(job.id, searchLogId)}
           prefetch={false}
+          {...onOpened(job.id, searchLogId, "click")}
           className="relative block rounded-sm underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline"
         >
           <span className="line-clamp-2">{job.title}</span>
@@ -324,6 +339,7 @@ export function JobCard({
               href={job.url}
               target="_blank"
               rel="noopener noreferrer"
+              {...onOpened(job.id, searchLogId, "apply_click")}
               className={cn(
                 buttonVariants({ variant: "outline" }),
                 "h-11 shrink-0 px-4 text-sm font-semibold",

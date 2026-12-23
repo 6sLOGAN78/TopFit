@@ -8,6 +8,8 @@ import type {
   DonePayload,
   ErrorPayload,
   GuestSession,
+  Impressions,
+  Interaction,
   JobDetail,
   JobResult,
   JobsPayload,
@@ -21,9 +23,17 @@ import type {
 } from "../../src/lib/api/types.gen";
 
 export const MATRIX = {
-  search: ["initial", "results", "empty", "degraded", "loading"],
+  search: [
+    "initial",
+    "results",
+    "empty",
+    "degraded",
+    "loading",
+    "expired",
+    "page-failed",
+  ],
   onboarding: ["upload", "review"],
-  feed: ["populated", "empty", "degraded", "skipped"],
+  feed: ["populated", "empty", "degraded", "skipped", "expired"],
   saved: ["populated", "empty", "removed"],
   chat: ["new", "streamed", "degraded", "unavailable", "interrupted"],
   profile: ["memories", "no-memories", "delete-dialog"],
@@ -79,10 +89,13 @@ function job(id: number): JobResult {
 
 const JOBS = [job(1), job(2)];
 
+/** The search log behind every list, and behind the "search-match" link. */
+export const LOG_ID = "2f8fad5b-d9cb-469f-a165-70867728950e";
+
 const SEARCH: SearchResponse = {
   items: JOBS,
   next_cursor: "next",
-  search_log_id: null,
+  search_log_id: LOG_ID,
   parsed: {
     chips: [
       {
@@ -248,9 +261,6 @@ function saved(empty: boolean): SavedPage {
   };
 }
 
-/** The search log behind the "search-match" link. */
-export const LOG_ID = "2f8fad5b-d9cb-469f-a165-70867728950e";
-
 const FEATURES: [string, number, number][] = [
   ["sem", 0.181, 0.22],
   ["lex", 0.08, 0.08],
@@ -324,6 +334,23 @@ function detail(state: RouteState): JobDetail {
   };
 }
 
+/** What the browser may record: opens and views of listed jobs, and never their position. */
+function checkTracking(
+  route: Route_,
+  body: Interaction | Impressions,
+  csrf: string | undefined,
+  problems: string[],
+) {
+  const seen = "job_ids" in body;
+  if (!seen && body.action !== "click" && body.action !== "apply_click") return;
+  const lists = seen ? ["search", "feed"] : ["search", "feed", "/jobs"];
+  if (!lists.includes(route)) problems.push(`${route} recorded a view or open`);
+  if (body.search_log_id !== LOG_ID)
+    problems.push("tracking did not name the search log");
+  if (csrf !== SESSION.csrf_token) problems.push("tracking had no CSRF token");
+  if ("position" in body) problems.push("tracking sent a position");
+}
+
 /** Call before `page.goto`. Anything unexpected is pushed to `problems`. */
 export async function installMocks<R extends Route_>(
   page: Page,
@@ -342,6 +369,20 @@ export async function installMocks<R extends Route_>(
     if (!url.pathname.startsWith("/api/")) return request.continue();
 
     const json = (body: unknown) => request.fulfill({ json: body });
+    const nextPage = () => {
+      const expired = state === "expired";
+      if (!expired && state !== "page-failed")
+        problems.push("an unexpected request for another page");
+      return request.fulfill({
+        status: expired ? 422 : 503,
+        json: {
+          error: {
+            code: expired ? "http_error" : "unavailable",
+            message: expired ? "invalid_cursor" : "",
+          },
+        },
+      });
+    };
     switch (`${method} ${url.pathname.replace(/\/\d+$/, "/{id}")}`) {
       case "POST /api/auth/guest":
         return json(SESSION);
@@ -350,6 +391,7 @@ export async function installMocks<R extends Route_>(
       case "GET /api/jobs/search":
         // Never answered: the skeleton stays for as long as the checks take.
         if (state === "loading") return;
+        if (url.searchParams.get("cursor")) return nextPage();
         return json(search(state));
       case "GET /api/jobs/{id}":
         if (state === "loading") return;
@@ -370,16 +412,24 @@ export async function installMocks<R extends Route_>(
           problems.push("the job page did not send its search log");
         return json(detail(state));
       case "GET /api/recommendations":
+        if (url.searchParams.get("cursor")) return nextPage();
         return json({
           ...SEARCH,
           items: state === "empty" ? [] : JOBS,
-          next_cursor: null,
+          next_cursor: state === "expired" ? "next" : null,
           degraded: state === "degraded",
         } satisfies SearchResponse);
       case "GET /api/saved":
         return json(saved(state === "empty"));
       case "POST /api/interactions":
-        return json(request.request().postDataJSON());
+      case "POST /api/interactions/impressions": {
+        const body = request.request().postDataJSON();
+        const csrf = request.request().headers()["x-csrf-token"];
+        checkTracking(route, body, csrf, problems);
+        return "job_ids" in body
+          ? request.fulfill({ status: 204 })
+          : json(body);
+      }
       case "GET /api/profile":
       case "PUT /api/profile":
         return json(PROFILE_VIEW);
