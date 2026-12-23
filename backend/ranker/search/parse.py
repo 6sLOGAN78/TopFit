@@ -764,6 +764,9 @@ async def _model_fallback(
                     max_tokens=_FALLBACK_MAX_TOKENS,
                     est_input_tokens=_FALLBACK_EST_INPUT_TOKENS,
                     provider=provider,
+                    # Only the typed search text is sent: no account id, profile or resume
+                    # (user_id is budget accounting). The owner's deployment uses a paid model.
+                    # A search derived from chat must not use this path as non-private.
                     private=False,
                 )
             if engine is not None and user_id is None and not force_fallback:
