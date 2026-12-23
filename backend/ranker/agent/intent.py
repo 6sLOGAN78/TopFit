@@ -1,0 +1,424 @@
+"""Deterministic checks that the user asked for a write (T-05-05-02).
+
+Only the latest user message is ever passed in: never tool results, notes or summaries, so
+text in a job posting cannot make a write look requested. Model arguments are accepted only
+where the message itself says the same thing, with the same polarity, about the same job.
+Both checks refuse when unsure: a refusal costs one follow-up message, a wrong write alters
+the user's profile.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import cache
+
+from ranker.config_loader import load_config
+from ranker.ingest.normalize.location import CitiesConfig
+from ranker.ingest.skills import SkillEntry, SkillsConfig, default_matcher
+from ranker.services.memory import PreferenceEffect, valid_value
+
+# ---- shared ----
+
+_CLAUSE = re.compile(r"[.!?;,\n]+(?=\s|$)|\bbut\b")
+_NEGATION = re.compile(r"\b(?:no|not|never|stop|without|cannot|avoid|dont|rather than)\b|n't\b")
+_SAVE = re.compile(
+    r"(?<!\bmy )(?<!\bthe )(?<!\ba )\b(?:save|bookmark|shortlist)\b(?!\s+(?:money|time)\b)"
+    r"|\bkeep\s+(?:(?:this|that|it)\b(?!\s+(?:short|brief|simple|in mind))|job\b|#?\d"
+    r"|the\s+(?:\w+\s+){0,3}?(?:one|job|role|posting)\b)"
+    r"|\badd\b.{0,40}?\bto\s+(?:my\s+|the\s+)?(?:shortlist|saved|bookmarks)\b"
+)
+_REMEMBER = re.compile(
+    r"\b(?:remember|store|record)\b"
+    r"|\b(?:save|update|change)\s+(?:(?:this|that|it|my|the|any|these)\s+)?"
+    r"(?:preferences?|settings?|profile)\b"
+)
+
+
+def _plain(said: str) -> str:
+    return said.casefold().replace("\u2019", "'")
+
+
+def _asked(said: str, wanted: re.Pattern[str]) -> tuple[bool, bool]:
+    """Whether ``wanted`` appears (asked for, refused), judged clause by clause."""
+    asked = refused = False
+    for clause in _CLAUSE.split(_plain(said)):
+        found = wanted.search(clause)
+        if found is None:
+            continue
+        if _NEGATION.search(clause[: found.start()]):
+            refused = True
+        else:
+            asked = True
+    return asked, refused
+
+
+def _find(text: str, phrase: str) -> re.Match[str] | None:
+    return re.search(rf"(?<![\w+#]){re.escape(phrase)}(?![\w+#])", text)
+
+
+# ---- preferences ----
+
+_REWRITES = (
+    (re.compile(r"\b(?:anything|anyone|anywhere|everything|all) but\b"), "not"),
+    (re.compile(r"\bnothing but\b"), "only"),
+    (re.compile(r"\b(?:other than|apart from|instead of|rather than)\b"), "not"),
+    (re.compile(r"(?<=\d),(?=\d)"), ""),
+)
+_SENTENCE_END = re.compile(r"((?:[!?;\n]|\.(?=\s|$))+)")
+_CONTRAST = re.compile(r"\b(?:but|however|although|though)\b")
+_POLITE_REQUEST = re.compile(
+    r"^(?:(?:hi|hello|hey)\W+)?(?:can|could|would|will) (?:you )?(?:please )?"
+    r"(?:find|search|get|show|give)\b"
+)
+_QUESTION = re.compile(
+    r"^(?:is|are|am i|was|were|does|did|do(?! not)|what|which|who|whom|why|how|when|where"
+    r"|can|could|would|will|has (?:it|the)|have you|should|any)\b"
+)
+_ABOUT = re.compile(
+    r"^(?:please )?(?:tell|explain|describe|compare|summari[sz]e|define)\b"
+    r"|\bdetails?\b|\bmore about\b"
+)
+# A statement of wants. A bare name or a remark about one is not a preference.
+_WANT = re.compile(
+    r"\b(?:want|wanna|need|prefer\w*|like|love|enjoy|looking|seeking|show|find|search"
+    r"|interested|roles?|jobs?|openings?|positions?|work\w*|only|least|minimum|min|lpa"
+    r"|lakhs?|lacs?|crores?|salary|i am|i'm|im|live|based|switch\w*|move|relocat\w*"
+    r"|fine|ok|okay|wfh|under|below)\b"
+)
+_NEGATORS = frozenset(
+    "no not never without except excluding exclude avoid avoiding hate hates dislike skip "
+    "block cannot cant dont nor neither stop nothing".split()
+)
+_AFFIRMERS = frozenset(
+    "want wants like likes love prefer prefers show find search looking need give get "
+    "interested only enjoy seeking least minimum min above over".split()
+)
+_SUBJECTS = frozenset(("i", "i'm", "im", "my", "we"))
+_TRAILING = r"^\s*(?:(?:companies|company|roles?|jobs?|industry|stuff|work)\s+)?(?:(?:is|are)\s+)?"
+_DENIED_AFTER = re.compile(_TRAILING + r"(?:not\b|a no\b|out\b|off\b|no go\b|no thanks\b)")
+_ALLOWED_AFTER = re.compile(_TRAILING + r"(?:fine|ok|okay|good|welcome)\b")
+_NEGATIVE_FIELDS = frozenset(("exclude_industries", "disliked_companies", "avoid_company_stages"))
+_WORDING: dict[str, dict[str, tuple[str, ...]]] = {
+    "remote_types": {
+        "remote": ("remote", "remotely", "wfh", "work from home"),
+        "hybrid": ("hybrid",),
+        "onsite": ("onsite", "on-site", "on site", "office", "in person"),
+    },
+    "employment_types": {
+        "full_time": ("full time", "full-time", "fulltime", "permanent"),
+        "part_time": ("part time", "part-time", "parttime"),
+        "contract": ("contract", "contractual", "freelance", "freelancing"),
+        "internship": ("intern", "interns", "internship", "internships"),
+    },
+    "seniority": {
+        "intern": ("intern", "interns", "internship", "internships", "trainee"),
+        "junior": ("junior", "jr", "fresher", "freshers", "entry level", "entry-level", "graduate"),
+        "mid": ("mid", "mid-level", "mid level", "intermediate"),
+        "senior": ("senior", "sr"),
+        "lead": ("lead", "staff", "principal"),
+    },
+    "avoid_company_stages": {
+        "early": ("early", "seed", "startup", "startups"),
+        "growth": ("growth", "series"),
+        "late": ("late",),
+        "public": ("public", "listed"),
+    },
+}
+# Role words a value may add without the user having typed them.
+_GENERIC = frozenset(
+    "engineer engineers engineering developer developers development software role roles "
+    "job jobs position positions".split()
+)
+# In "10-15 lakhs" the unit belongs to the lower figure; the upper one is not a floor.
+_AMOUNT = re.compile(
+    r"(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?"
+    r"\s*(lpa\b|lakhs?\b|lacs?\b|crores?\b|cr\b|l\b|k\b)?"
+)
+# What marks a number without a unit as pay, rather than a count, an id or years.
+_PAY_CUE = re.compile(
+    r"(?:\b(?:at ?least|minimum|min|above|over|salary|ctc|package|pay|paying|under|below"
+    r"|less than|up ?to|max(?:imum)?|at most|rs|inr)\b|₹)\W{0,3}(?:(?:of|is)\s+)?$"
+)
+_RUPEES = 100_000  # a figure this large can only be rupees
+_CEILING = re.compile(
+    r"\b(?:under|below|less than|up ?to|max(?:imum)?|at most)\W{0,3}(?:(?:rs|inr)\.?\s*)?$"
+)
+_UNITS = {
+    **dict.fromkeys(("lpa", "lakh", "lakhs", "lac", "lacs", "l"), 1e5),
+    **dict.fromkeys(("cr", "crore", "crores"), 1e7),
+    "k": 1e3,
+}
+_MONTHLY = re.compile(r"\bmonth(?:ly)?\b|/\s*mo\b|\bpm\b")
+
+
+@cache
+def _city_aliases() -> dict[str, tuple[str, ...]]:
+    """Every known spelling of a city, to all the spellings of that city."""
+    out: dict[str, tuple[str, ...]] = {}
+    for entry in load_config("cities.yaml", CitiesConfig).cities:
+        names = tuple(n.casefold() for n in (entry.canonical, *entry.aliases))
+        out.update(dict.fromkeys(names, names))
+    return out
+
+
+@cache
+def _skill_aliases() -> dict[str, SkillEntry]:
+    out: dict[str, SkillEntry] = {}
+    for entry in load_config("skills.yaml", SkillsConfig).skills:
+        for name in (entry.canonical, *entry.aliases, *entry.strong_aliases):
+            out[name.casefold()] = entry
+    return out
+
+
+def _skill_names(value: str, clause: str, said: str) -> tuple[str, ...] | None:
+    """Spellings that may stand for a known skill, or None to match the words as typed."""
+    entry = _skill_aliases().get(value)
+    if entry is None:
+        return None
+    names = tuple(n.casefold() for n in (entry.canonical, *entry.aliases, *entry.strong_aliases))
+    if not entry.ambiguous:
+        return names
+    # "go" and "r" are ordinary words: need a distinctive spelling or skill context.
+    strong = tuple(n.casefold() for n in entry.strong_aliases)
+    if any(_find(clause, n) for n in strong) or entry.canonical in default_matcher().extract(said):
+        return names
+    return strong
+
+
+def _mentions(effect_field: str, value: str, clause: str, said: str) -> list[tuple[int, int]]:
+    """Where the clause says ``value``: every significant word, or a known alias of it."""
+    names: tuple[str, ...] | None = None
+    if wording := _WORDING.get(effect_field):
+        names = wording.get(value, ())
+    elif effect_field == "cities":
+        names = _city_aliases().get(value)
+    elif effect_field == "must_have_skills":
+        names = _skill_names(value, clause, said)
+    if names is not None:
+        for name in names:
+            if found_name := _find(clause, name):
+                return [found_name.span()]
+        return []
+    words = [w.strip(".") or w for w in re.findall(r"[^\s/&'()\-]+", value)]
+    significant = [w for w in words if w not in _GENERIC] or words
+    found = [_find(clause, w) for w in significant]
+    return [m.span() for m in found if m is not None] if all(found) else []
+
+
+def _negated(clause: str, start: int, end: int) -> bool:
+    """The nearest cue before the words, or a remark right after them, rejects them."""
+    after = clause[end:].split(",")[0]
+    if _DENIED_AFTER.search(after):
+        return True
+    if _ALLOWED_AFTER.search(after):
+        return False
+    negated = False
+    recent: list[str] = []  # words since the last comma
+    for word in re.findall(r"[\w']+|,", clause[:start]):
+        if word == ",":
+            recent = []
+            continue
+        if word in _NEGATORS or word.endswith("n't"):
+            negated = True
+        elif word in _AFFIRMERS:
+            negated = any(t in _NEGATORS or t.endswith("n't") for t in recent[-3:])
+        elif word in _SUBJECTS:
+            negated = False
+        recent.append(word)
+    return negated
+
+
+def _salary_verdicts(value: int, clause: str) -> list[bool]:
+    """One entry per amount in the clause equal to ``value``: is it stated as a floor?"""
+    months = (1, 12) if _MONTHLY.search(clause) else (1,)
+    out: list[bool] = []
+    for found in _AMOUNT.finditer(clause):
+        amount, unit = float(found[1]), found[2]
+        before = clause[: found.start()][-30:]
+        if not unit and amount < _RUPEES and not _PAY_CUE.search(before):
+            continue
+        # A bare small number is lakhs ("at least 10"); a large one is rupees.
+        scales = (_UNITS[unit],) if unit else (1, 1e5) if amount < 200 else (1,)
+        if not any(abs(amount * s * m - value) <= value * 0.01 for s in scales for m in months):
+            continue
+        if ceiling := _CEILING.search(before):
+            # "nothing under 10" is a floor; "under 10" is not.
+            out.append(bool(re.search(r"\b(?:no|not|nothing|never)\b", before[: ceiling.end()])))
+        else:
+            out.append(not _negated(clause, found.start(), found.end()))
+    return out
+
+
+def _statements(said: str) -> list[tuple[str, bool]]:
+    """(clause, its sentence states a want), leaving out questions and requests for facts."""
+    text = _plain(said)
+    for pattern, replacement in _REWRITES:
+        text = pattern.sub(replacement, text)
+    parts = [*_SENTENCE_END.split(text), ""]
+    out: list[tuple[str, bool]] = []
+    for sentence, end in zip(parts[::2], parts[1::2], strict=False):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        polite = _POLITE_REQUEST.search(sentence)
+        if not polite and ("?" in end or _QUESTION.search(sentence) or _ABOUT.search(sentence)):
+            continue
+        wants = bool(_WANT.search(sentence))
+        out.extend((clause, wants) for clause in _CONTRAST.split(sentence))
+    return out
+
+
+# "should I save it?" asks for advice; "can you save it?" is a request.
+_ADVICE = re.compile(
+    r"^\s*(?:did|have|has|was|were|is|are|does|which|why|how|when|where|who)\b"
+    r"|\b(?:should|shall|whether|worth)\b|\bif (?:i|we|you)\b"
+)
+_POLITE = re.compile(r"\b(?:can|could|would|will) you\b|\bplease\b")
+
+
+def _save_requests(text: str) -> list[tuple[int, int]]:
+    """(start of the save verb, end of its clause) for every request to save."""
+    out: list[tuple[int, int]] = []
+    start = 0
+    for end in [*_CLAUSE.finditer(text), None]:
+        stop = end.start() if end else len(text)
+        clause, ending = text[start:stop], end[0] if end else ""
+        verb = _SAVE.search(clause)
+        if verb is not None:
+            before = clause[: verb.start()]
+            asking = "?" in ending and not _POLITE.search(clause)
+            if not (asking or _NEGATION.search(before) or _ADVICE.search(before)):
+                out.append((start + verb.start(), stop))
+        start = end.end() if end else stop
+    return out
+
+
+def save_intent(said: str) -> bool:
+    """True when the message asks to save or bookmark something."""
+    return bool(_save_requests(_plain(said)))
+
+
+def stated_effects(effects: Sequence[PreferenceEffect], said: str) -> list[PreferenceEffect]:
+    """The effects the message itself states, with the right polarity."""
+    if _asked(said, _REMEMBER)[1]:
+        return []
+    statements = _statements(said)
+
+    def stated(effect: PreferenceEffect) -> bool:
+        verdicts: list[bool] = []
+        if isinstance(effect.value, int):
+            if effect.value <= 0:
+                return False
+            for clause, wants in statements:
+                verdicts.extend(v and wants for v in _salary_verdicts(effect.value, clause))
+            return bool(verdicts) and all(verdicts)
+        if not valid_value(effect.value):
+            return False
+        value = " ".join(_plain(effect.value).split())
+        negative = effect.field in _NEGATIVE_FIELDS
+        for clause, wants in statements:
+            spans = _mentions(effect.field, value, clause, said)
+            if not spans:
+                continue
+            rejected = [_negated(clause, *span) for span in spans]
+            verdicts.append(all(rejected) if negative else wants and not any(rejected))
+        return bool(verdicts) and all(verdicts)
+
+    return [e for e in effects if stated(e)]
+
+
+# ---- which job to save ----
+
+
+@dataclass(frozen=True)
+class SaveScope:
+    """The jobs the message points at, and how many of them may be saved."""
+
+    ids: frozenset[int]
+    limit: int
+
+
+_NOTHING = SaveScope(frozenset(), 0)
+_ORDINALS = {
+    word: number
+    for number, word in enumerate(
+        "first second third fourth fifth sixth seventh eighth ninth tenth".split(), 1
+    )
+}
+_ORDINAL = re.compile(rf"\b(?:({'|'.join(_ORDINALS)})|(\d+)(?:st|nd|rd|th))\b")
+_JOB_ID = re.compile(r"\b(?:job|id)\s*(?:id\s*)?#?\s*(\d+)\b")
+_NUMBERED = re.compile(r"(?:#|\bnumber\s+)(\d+)\b")
+_PLURAL = re.compile(r"\b(?:all|both|these|those|them|every)\b")
+_EXCEPTION = re.compile(r"\b(?:except|excluding|without|not|other than|apart from)\b")
+_LOOKUP = re.compile(r"\b(?:find|search|look for|show|get)\b")
+_ANY_OF_THESE = re.compile(r"\b(?:best|top|one|match|result)\b")
+# Words that say nothing about which job is meant.
+_FILLER = frozenset(
+    "save bookmark shortlist keep add saved bookmarks list the a an one ones job jobs role "
+    "roles posting position it this that these those them all both every of and or at in from "
+    "with to for me my please also too as well now later thanks thank you can could would "
+    "will best top last number id match result results".split()
+)
+
+
+def _words(text: str) -> set[str]:
+    return {w.strip(".") for w in re.findall(r"[\w+#.]+", text)} - {""}
+
+
+def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]) -> SaveScope:
+    """Resolve "save ..." to job IDs.
+
+    ``shown`` is (id, searchable text) for the last reply that had cards, in display order.
+    ``found`` is this turn's search results, best first, for "find X and save the best one".
+    """
+    text = _plain(said).replace("all but", "all except")
+    shown_ids = [i for i, _ in shown]
+    cards = {i: _words(_plain(about)) for i, about in shown}
+    targets: set[int] = set()
+    several = False
+    requests = 0
+    for start, stop in _save_requests(text):
+        wanted = text[start:stop]
+        if _EXCEPTION.search(wanted):
+            return _NOTHING
+        ids = [int(i) for i in _JOB_ID.findall(wanted)]
+        positions = [
+            _ORDINALS.get(word) or int(digits) for word, digits in _ORDINAL.findall(wanted)
+        ]
+        for number in (int(n) for n in _NUMBERED.findall(_JOB_ID.sub(" ", wanted))):
+            (positions if number <= max(len(shown), len(found)) else ids).append(number)
+        lookup = _LOOKUP.search(text[:start])
+        fresh = bool(lookup and (positions or _ANY_OF_THESE.search(wanted)))
+        pool = list(found) if fresh else shown_ids
+        if not positions and re.search(r"\b(?:best|top)\b", wanted):
+            positions.append(1)
+        if re.search(r"\blast\b", wanted):
+            positions.append(len(pool))
+        plural = bool(_PLURAL.search(wanted))
+        words = {w for w in _words(wanted) - _FILLER - set(_ORDINALS) if not w[0].isdigit()}
+        known = {w for w in words if any(w in card for card in cards.values())}
+        matching = {i for i, card in cards.items() if known <= card}
+        if ids:
+            picked = {i for i in ids if not shown or i in cards}
+        elif positions:
+            picked = {pool[p - 1] for p in positions if 0 < p <= len(pool)}
+        elif fresh:
+            picked = set(pool) if len(pool) == 1 else set[int]()  # "one" of several: ask which
+        elif words - known:
+            picked = set[int]()  # names something that was not shown
+        elif known:
+            picked = matching if plural or len(matching) == 1 else set[int]()
+        elif plural:
+            picked = set[int]() if "both" in wanted and len(pool) != 2 else set(pool)
+        else:
+            picked = set(pool) if len(pool) == 1 else set[int]()
+        if known and not fresh:
+            picked &= matching
+        if not picked:
+            continue
+        requests += 1
+        targets |= picked
+        several |= (plural and not fresh) or len(set(ids)) > 1 or len(set(positions)) > 1
+    if not targets:
+        return _NOTHING
+    return SaveScope(frozenset(targets), len(targets) if several or requests > 1 else 1)

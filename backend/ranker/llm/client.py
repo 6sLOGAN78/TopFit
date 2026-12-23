@@ -508,8 +508,10 @@ class LLMGateway:
                 raise LLMOutputInvalid("stream ended before the message completed")
             error = None
             settled = True
-            await self._settle_round(
-                row_id, user_id, purpose, model, started, usage, None, fallback_cost, False
+            await asyncio.shield(
+                self._settle_round(
+                    row_id, user_id, purpose, model, started, usage, None, fallback_cost, False
+                )
             )
             yield ended
         except LLMOutputInvalid:
