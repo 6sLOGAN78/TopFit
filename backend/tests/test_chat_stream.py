@@ -5,7 +5,7 @@ import json
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
@@ -14,10 +14,18 @@ import fastapi.routing
 import httpx
 import pytest
 import uvicorn
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.datastructures import State
+from starlette.requests import Request
+from starlette.responses import Response
 
 from ranker.agent.tools import ToolExecutor
+from ranker.api.chat import ChatRequest, _admit  # pyright: ignore[reportPrivateUsage]
+from ranker.api.chat import chat as chat_endpoint
+from ranker.llm.client import LLMGateway
 from ranker.llm.errors import LLMUnavailable
 from ranker.llm.providers import (
     BlockDelta,
@@ -154,7 +162,8 @@ def test_llm_faults_end_in_one_llm_unavailable_error(
     provider.rounds = [LLMUnavailable("secret provider detail")]
     use_provider(client.app, provider)
     if fault == "no_gateway":
-        client.app.state.gateway = None  # pyright: ignore[reportAttributeAccessIssue]
+        assert isinstance(client.app, FastAPI)
+        client.app.state.gateway = None
     got = send(client, bootstrap(client), message="hi").events
     assert [n for n, _ in got if n in TERMINAL] == ["error"]
     assert got[-1][0] == "error"
@@ -187,6 +196,37 @@ def test_openapi_has_the_payload_models() -> None:
     for status in ("403", "404", "409", "422", "429"):
         ref = op["responses"][status]["content"]["application/json"]["schema"]
         assert ref == {"$ref": "#/components/schemas/ErrorResponse"}
+
+
+async def test_a_turn_left_paused_between_events_is_stored(engine: AsyncEngine, db: Engine) -> None:
+    """A disconnect can find the endpoint parked at ``yield``, where no cancellation reaches
+    it. The dependency's teardown must close the turn, not leave it to the garbage collector."""
+    provider = Gated()
+    owner = scalar(db, "SELECT gen_random_uuid()")
+    with db.begin() as conn:
+        conn.execute(text("INSERT INTO users(id) VALUES (:id)"), {"id": owner})
+
+    class App:
+        state = State()
+
+    App.state.engine = engine
+    App.state.settings = get_settings()
+    App.state.gateway = LLMGateway(engine, get_settings(), provider)
+    request = Request({"type": "http", "app": App, "headers": [], "client": ("10.0.0.1", 1)})
+    body = ChatRequest(message="hi", turn_key=uuid4())
+    scope = asynccontextmanager(_admit)(request, Response(), body, owner)
+    async with scope as admitted:
+        stream = chat_endpoint(request, admitted)
+        first = await anext(stream)
+        assert first.event == "token"  # pyright: ignore[reportAttributeAccessIssue]
+        assert not stored(db)
+    for _ in range(100):
+        if stored(db):
+            break
+        await asyncio.sleep(0.02)
+    assert stored(db)
+    assert scalar(db, "SELECT content FROM messages WHERE role='assistant'") == "Looking "
+    await stream.aclose()  # pyright: ignore[reportAttributeAccessIssue]
 
 
 # ---- over a real connection ----

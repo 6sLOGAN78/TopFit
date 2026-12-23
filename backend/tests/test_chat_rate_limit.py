@@ -1,5 +1,6 @@
 """POST /api/chat: rejections happen before anything is stored, reserved or sent (SEC-04)."""
 
+import json
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -48,7 +49,7 @@ def footprint(db: Engine) -> tuple[int, int, int]:
 
 
 def owner_of(db: Engine) -> UUID:
-    return scalar(db, "SELECT user_id FROM sessions ORDER BY created_at DESC LIMIT 1")
+    return scalar(db, "SELECT user_id FROM sessions ORDER BY expires_at DESC LIMIT 1")
 
 
 def add_conversation(db: Engine, owner: UUID, user_messages: int = 0) -> UUID:
@@ -69,7 +70,9 @@ def add_conversation(db: Engine, owner: UUID, user_messages: int = 0) -> UUID:
 
 def post(client: TestClient, headers: dict[str, str], **body: Any) -> Any:
     body = {"message": "hi", "turn_key": str(uuid4()), **body}
-    return client.post(CHAT, headers=headers, json=body)
+    # Encoded here so that a lone surrogate reaches the server as the escape a client can send.
+    headers = {**headers, "Content-Type": "application/json"}
+    return client.post(CHAT, headers=headers, content=json.dumps(body))
 
 
 def refused(response: Any, status: int, code: str) -> None:

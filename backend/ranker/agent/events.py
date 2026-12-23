@@ -39,7 +39,7 @@ class Done:
 class Error:
     """``rate_limited`` also means another reply is still being written."""
 
-    code: Literal["llm_unavailable", "rate_limited", "internal"]
+    code: Literal["llm_unavailable", "rate_limited", "internal", "conversation_full"]
     message: str
 
 

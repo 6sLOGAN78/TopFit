@@ -47,8 +47,9 @@ _MAX_CARDS = 8
 # Refreshed every round; only a dead process ever lets it run out.
 _LEASE_SECONDS = 600
 _TITLE_CHARS = 60
-_UNAVAILABLE = "Chat is unavailable right now. You can still search jobs."
+UNAVAILABLE = "Chat is unavailable right now. You can still search jobs."
 _INTERNAL = "Something went wrong. Please try again."
+FULL = "This conversation is full. Start a new chat."
 _BUSY = "A reply is still being written. Wait for it to finish, then send again."
 _INTERRUPTED = "That reply was interrupted. Send your message again."
 _UNFINISHED = "I couldn't finish that. Please try rephrasing your request."
@@ -135,12 +136,76 @@ async def _set_lease(conn: AsyncConnection, tool_row_id: int) -> None:
     )
 
 
+async def _existing(
+    conn: AsyncConnection, owner: UUID, conversation_id: UUID | None, turn_key: UUID
+) -> _Replay | Literal["busy"] | None:
+    """The turn already admitted under this key, if any.
+
+    One statement, so a turn that finishes meanwhile cannot be read as interrupted and idle.
+    """
+    done = (
+        await conn.execute(
+            text("""
+        SELECT a.conversation_id,a.id,a.content,a.cited_job_ids,a.status,
+            EXISTS(SELECT 1 FROM messages t
+                WHERE t.conversation_id=a.conversation_id AND t.role='tool'
+                  AND t.tool_calls->0->>'type'='lease'
+                  AND CAST(t.tool_calls->0->>'until' AS timestamptz) > clock_timestamp()) AS leased
+        FROM messages u
+        JOIN messages a ON a.conversation_id=u.conversation_id AND a.turn_key=u.turn_key
+            AND a.role='assistant'
+        WHERE u.user_id=:owner AND u.turn_key=:key AND u.role='user'
+          AND (CAST(:cid AS uuid) IS NULL OR u.conversation_id=CAST(:cid AS uuid))
+        LIMIT 1
+    """),
+            {"owner": owner, "key": turn_key, "cid": conversation_id},
+        )
+    ).first()
+    if done is None:
+        return None
+    if done.status == "interrupted" and done.leased:
+        return "busy"
+    return _Replay(
+        done.conversation_id, done.id, done.content, list(done.cited_job_ids), done.status
+    )
+
+
+async def _replayed(engine: AsyncEngine, turn: _Replay) -> list[AgentEvent]:
+    async with engine.connect() as conn:
+        items, _ = await conversations.job_cards(conn, turn.cited)
+    events: list[AgentEvent] = []
+    if turn.content:
+        events.append(Token(turn.content))
+    if items:
+        events.append(Jobs(items))
+    if turn.status == "complete":
+        events.append(Done(turn.conversation_id, turn.message_id, False))
+    else:
+        events.append(Error("internal", _INTERRUPTED))
+    return events
+
+
+async def replay_turn(
+    engine: AsyncEngine, owner: UUID, conversation_id: UUID | None, turn_key: UUID
+) -> list[AgentEvent] | None:
+    """Events for a ``turn_key`` already admitted, else None. Reads only: nothing can run,
+    so a caller may skip its admission limits when this answers."""
+    async with engine.connect() as conn:
+        found = await _existing(conn, owner, conversation_id, turn_key)
+    if found is None:
+        return None
+    if isinstance(found, str):
+        return [Error("rate_limited", _BUSY)]
+    return await _replayed(engine, found)
+
+
 async def _claim(
     engine: AsyncEngine,
     owner: UUID,
     conversation_id: UUID | None,
     message: str,
     turn_key: UUID,
+    max_user_messages: int,
 ) -> _Turn | _Replay | str:
     """Admit the turn once. A string is the reason it was refused."""
     async with engine.begin() as conn:
@@ -149,26 +214,8 @@ async def _claim(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
             {"key": f"chat-turn:{owner}"},
         )
-        done = (
-            await conn.execute(
-                text("""
-            SELECT a.conversation_id,a.id,a.content,a.cited_job_ids,a.status
-            FROM messages u
-            JOIN messages a ON a.conversation_id=u.conversation_id AND a.turn_key=u.turn_key
-                AND a.role='assistant'
-            WHERE u.user_id=:owner AND u.turn_key=:key AND u.role='user'
-              AND (CAST(:cid AS uuid) IS NULL OR u.conversation_id=CAST(:cid AS uuid))
-            LIMIT 1
-        """),
-                {"owner": owner, "key": turn_key, "cid": conversation_id},
-            )
-        ).first()
-        if done is not None:
-            if done.status == "interrupted" and await _live_lease(conn, done.conversation_id):
-                return "busy"
-            return _Replay(
-                done.conversation_id, done.id, done.content, list(done.cited_job_ids), done.status
-            )
+        if found := await _existing(conn, owner, conversation_id, turn_key):
+            return found
         if conversation_id is None:
             title = " ".join(message.split())[:_TITLE_CHARS]
             conversation_id = await conversations.create_conversation(conn, owner, title)
@@ -176,6 +223,11 @@ async def _claim(
             return "missing"
         elif await _live_lease(conn, conversation_id):
             return "busy"
+        elif (
+            await conversations.count_user_messages(conn, owner, conversation_id)
+            >= max_user_messages
+        ):
+            return "full"
         ids: list[int] = []
         rows: tuple[tuple[Literal["user", "assistant", "tool"], str, Status], ...] = (
             ("user", message, "complete"),
@@ -471,7 +523,7 @@ async def _converse(
                 yield event
     except LLMError as exc:
         log.warning("agent_turn_interrupted", error_type=type(exc).__name__)
-        status, error = "interrupted", Error("llm_unavailable", _UNAVAILABLE)
+        status, error = "interrupted", Error("llm_unavailable", UNAVAILABLE)
     except Exception as exc:
         log.error("agent_turn_failed", error_type=type(exc).__name__)
         status, error = "failed", Error("internal", _INTERNAL)
@@ -512,7 +564,14 @@ async def run_turn(
     message = message.replace("\x00", "")
     try:
         claim, cancelled = await _uncancelled(
-            _claim(engine, owner, conversation_id, message, turn_key)
+            _claim(
+                engine,
+                owner,
+                conversation_id,
+                message,
+                turn_key,
+                settings.chat_max_user_messages,
+            )
         )
     except Exception as exc:
         log.error("agent_turn_not_started", error_type=type(exc).__name__)
@@ -521,20 +580,14 @@ async def run_turn(
     if isinstance(claim, str):
         if claim == "busy":
             yield Error("rate_limited", _BUSY)
+        elif claim == "full":
+            yield Error("conversation_full", FULL)
         else:
             yield Error("internal", "Conversation not found.")
         return
     if isinstance(claim, _Replay):
-        async with engine.connect() as conn:
-            items, _ = await conversations.job_cards(conn, claim.cited)
-        if claim.content:
-            yield Token(claim.content)
-        if items:
-            yield Jobs(items)
-        if claim.status == "complete":
-            yield Done(claim.conversation_id, claim.message_id, False)
-        else:
-            yield Error("internal", _INTERRUPTED)
+        for event in await _replayed(engine, claim):
+            yield event
         return
     try:
         if cancelled:
