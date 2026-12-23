@@ -49,7 +49,7 @@ timedatectl set-timezone UTC || true
 
 echo "== packages =="
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl jq ufw unattended-upgrades openssl
+apt-get install -y -qq ca-certificates curl jq ufw unattended-upgrades openssl age cron
 
 echo "== deploy user =="
 if ! id deploy >/dev/null 2>&1; then
@@ -166,6 +166,17 @@ ENVFILE
   ENV_STATE="created"
 fi
 
+echo "== backup cron =="
+CRON_STATE="not installed (no /srv/ranker/backup.env, see docs/runbook.md)"
+if [ -f /srv/ranker/backup.env ]; then
+  # 20:30 UTC, before the nightly ingest. Replaces an earlier entry and keeps any other.
+  {
+    crontab -u deploy -l 2>/dev/null | grep -v 'backup\.sh' || true
+    echo '30 20 * * * cd /srv/ranker && timeout 2h ./backup.sh >> backup.log 2>&1'
+  } | crontab -u deploy -
+  CRON_STATE="daily at 20:30 UTC, log in /srv/ranker/backup.log"
+fi
+
 echo
 echo "== summary =="
 echo "user:   $(id deploy)"
@@ -173,6 +184,7 @@ echo "ufw:    $(ufw status | head -1)"
 echo "docker: $(docker --version)"
 echo "swap:   $(swapon --show --noheadings | tr -s ' ' | head -1)"
 echo ".env:   ${ENV_STATE} (/srv/ranker/.env, mode 600)"
+echo "backup: ${CRON_STATE}"
 echo
 echo "Provider notes (nothing provider-specific was executed):"
 echo "  GCP:    also allow tcp:80,443 in the VPC firewall and reserve a static IP."
