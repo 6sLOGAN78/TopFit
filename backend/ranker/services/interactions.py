@@ -10,15 +10,27 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from ranker.services import memory
 from ranker.services.preferences import FeedbackState, SkipReason, merge_preferences
 from ranker.services.profile_models import Preferences
+from ranker.tasks.queue import enqueue_on
 
 MAX_ID = 2**63 - 1
+# Saves and skips come in bursts; one recompute then covers all of them.
+FEEDBACK_DELAY_SECONDS = 30
+_UNDOES = {"unsave": "save", "unskip": "skip"}
 
 
 class Interaction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     job_id: int = Field(gt=0, le=MAX_ID, strict=True)
     action: Literal[
-        "save", "skip", "unsave", "click", "apply_click", "impression", "thumbs_up", "thumbs_down"
+        "save",
+        "skip",
+        "unsave",
+        "unskip",
+        "click",
+        "apply_click",
+        "impression",
+        "thumbs_up",
+        "thumbs_down",
     ]
     reason: SkipReason | None = None
     search_log_id: UUID | None = None
@@ -84,7 +96,8 @@ async def record(engine: AsyncEngine, owner: UUID, event: Interaction) -> None:
             params,
         ):
             raise MissingTarget
-        stateful = event.action in {"save", "skip", "unsave"}
+        undoes = _UNDOES.get(event.action)
+        stateful = undoes is not None or event.action in {"save", "skip"}
         if stateful:
             current = (
                 await conn.execute(
@@ -96,7 +109,7 @@ async def record(engine: AsyncEngine, owner: UUID, event: Interaction) -> None:
             ).first()
             if current == (event.action, event.reason):
                 return
-            if event.action == "unsave" and (not current or current.action != "save"):
+            if undoes and (not current or current.action != undoes):
                 return
         event_id = await conn.scalar(
             text("""
@@ -107,7 +120,7 @@ async def record(engine: AsyncEngine, owner: UUID, event: Interaction) -> None:
         )
         if not stateful:
             return
-        if event.action == "unsave":
+        if undoes:
             await conn.execute(
                 text("""
                 DELETE FROM job_state WHERE user_id=:owner AND job_id=:job_id
@@ -131,10 +144,21 @@ async def record(engine: AsyncEngine, owner: UUID, event: Interaction) -> None:
             """),
                 {**params, "id": event_id, "observed": observed},
             )
-        await conn.execute(
+        version = await conn.scalar(
             text("""
             INSERT INTO user_profiles(user_id,feedback_version) VALUES (:owner,1)
             ON CONFLICT(user_id) DO UPDATE SET feedback_version=user_profiles.feedback_version+1
+            RETURNING feedback_version
         """),
             params,
+        )
+        # One key per version: a key per user would be ignored while its task is running, and
+        # this change would be lost. Tasks whose version is already covered exit early.
+        await enqueue_on(
+            conn,
+            "feedback_recompute",
+            {"user_id": str(owner), "version": version},
+            dedupe_key=f"feedback:{owner}:{version}",
+            delay_seconds=FEEDBACK_DELAY_SECONDS,
+            user_id=owner,
         )

@@ -302,8 +302,11 @@ async def test_feedback_does_not_wait_for_ingest(engine: AsyncEngine, client: Te
     )
     async with asyncio.timeout(10):
         await started.wait()
-        while await stored(engine, owner) is None:
+        for _ in range(400):
+            if await stored(engine, owner):
+                break
             await asyncio.sleep(0.02)
+        assert await stored(engine, owner) == pytest.approx(axis(1))
         # An expired lease puts the ingest back in the queue while it is still running. Only the
         # busy lane may take it, so it cannot run twice at once.
         await run(engine, "UPDATE tasks SET locked_at=now()-interval '1 hour' WHERE kind='ingest'")

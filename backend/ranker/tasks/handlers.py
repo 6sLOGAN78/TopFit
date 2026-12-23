@@ -1,4 +1,4 @@
-"""Task handler registry: ingestion, enrichment, expiry and chat memory."""
+"""Task handler registry: ingestion, enrichment, expiry, chat memory and feedback."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -19,6 +19,9 @@ from ranker.settings import Settings
 from ranker.tasks.queue import Task, TaskDeferred
 
 Handler = Callable[[Task], Awaitable[None]]
+
+# Kinds a user is waiting for. They get their own lane; every other kind shares the second.
+FAST_KINDS = frozenset({"feedback_recompute", "memory_extract", "conversation_summary"})
 
 log = structlog.get_logger("ranker.tasks.handlers")
 
@@ -180,6 +183,18 @@ def make_conversation_summary_handler(engine: AsyncEngine, gateway: LLMGateway) 
     return handler
 
 
+def make_feedback_handler(settings: Settings, engine: AsyncEngine) -> Handler:
+    from ranker.services.feedback_vector import recompute_feedback
+
+    async def handler(task: Task) -> None:
+        owner, version = task.payload.get("user_id"), task.payload.get("version")
+        if not isinstance(owner, str) or not isinstance(version, int):
+            raise ValueError("invalid feedback_recompute payload")
+        await recompute_feedback(engine, UUID(owner), settings.embed_model, version)
+
+    return handler
+
+
 def build_handlers(settings: Settings, engine: AsyncEngine) -> dict[str, Handler]:
     from ranker.ingest.enrich import make_backlog_handler, make_enrich_handler
     from ranker.llm.client import build_gateway
@@ -194,4 +209,5 @@ def build_handlers(settings: Settings, engine: AsyncEngine) -> dict[str, Handler
         "boards_recheck": make_boards_recheck_handler(settings, engine),
         "memory_extract": make_memory_extract_handler(settings, engine, gateway),
         "conversation_summary": make_conversation_summary_handler(engine, gateway),
+        "feedback_recompute": make_feedback_handler(settings, engine),
     }
