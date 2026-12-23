@@ -2,7 +2,7 @@
 phase: 05-grounded-agent-memory-mvp-launch
 plan: "12"
 subsystem: ops
-status: "Task 1 complete, checkpoint pending"
+status: "complete"
 tags: [launch, evidence, smoke, rollback]
 requires: ["05-07", "05-14", "05-15"]
 provides:
@@ -13,9 +13,28 @@ provides:
 requirements-completed: []
 ---
 
-# Phase 5 Plan 12: Launch rehearsal (Task 1 of 3)
+# Phase 5 Plan 12: Launch rehearsal and live evidence
 
-**Task 1 complete, checkpoint pending.** This plan is not finished. Task 2 (owner setup and
+**Complete on 2026-12-23.** Tasks 2 and 3 are summarised here; everything below "Task 1" is the
+rehearsal as written before the live run, kept as history.
+
+- **Owner setup:** Sentry (backend and web), an UptimeRobot monitor, and approval in chat:
+  "approved: spend $2.50, deploy 8b7a2ec". The owner approved each later deploy with "Yes, fix and
+  redeploy" and "Fix and redeploy".
+- **Live runs:** three, one per deployed version: 9/10 at `8b7a2ec`, 8/10 at `6b4d474`, 10/10 at
+  `f452e9f`. The launch gate is met at `f452e9f`. USD 0.4873 spent of the 2.50 ceiling.
+- **Fixed on the way:** the judge call (finding 2 below), industry preferences beyond Stripe and
+  Ramp (finding 1), the job-id wording, saved filters that could not be dropped in chat, and the
+  refusal that led to a question.
+- **Missed target:** first token p95 4843 ms against 2500 ms in the eval.
+- **Open:** the synthetic events of the second and third runs were accepted but not looked up in
+  Sentry; the owner checks that in 05-16. The job-details scenario scored 2 of 5 for faithfulness.
+
+Numbers and causes: `docs/evals/mvp-launch.md`.
+
+## Task 1: rehearsal
+
+At this point Task 2 (owner setup and
 approvals) and Task 3 (live run) were not started. No live host was contacted, no paid call was
 made, no `.env` was read and nothing was pushed.
 

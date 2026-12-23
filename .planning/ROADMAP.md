@@ -415,7 +415,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 11** *(after Wave 10)*
 
-- [ ] [05-12](phases/05-grounded-agent-memory-mvp-launch/05-12-PLAN.md) — Local rehearsal, owner setup checkpoint, live production evidence
+- [x] [05-12](phases/05-grounded-agent-memory-mvp-launch/05-12-PLAN.md) — Local rehearsal, owner setup checkpoint, live production evidence
 
 **Wave 12** *(after Wave 11)*
 

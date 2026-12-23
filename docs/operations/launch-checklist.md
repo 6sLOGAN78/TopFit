@@ -1,6 +1,6 @@
 # Launch checklist (owner)
 
-Do these in order. Nothing live has been run yet. Keys, DSNs and contact details go only where a
+Do these in order. First done on 2026-12-23 (see `docs/evals/mvp-launch.md`). Keys, DSNs and contact details go only where a
 step says, never into git or a chat.
 
 **Pushing to `main` deploys to production by itself.** Do not push until steps 1 to 6 are done.
