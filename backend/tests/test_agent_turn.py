@@ -1194,3 +1194,14 @@ async def test_save_binds_to_the_previous_reply_in_a_turn(engine: AsyncEngine) -
     await run(engine, provider, owner, "save the first one", done.conversation_id)
     saved = await rows(engine, "SELECT job_id FROM interactions")
     assert [r["job_id"] for r in saved] == [second]
+
+
+async def test_message_cap_holds_at_the_claim(engine: AsyncEngine) -> None:
+    """The endpoint's 409 check can be overtaken; the claim is made under the owner's lock."""
+    owner = await new_owner(engine)
+    cid, _ = await user_message(engine, owner, "first")
+    provider = Scripted(says("no"))
+    events = await run(engine, provider, owner, "second", cid, chat_max_user_messages=1)
+    assert [e.code for e in events if isinstance(e, Error)] == ["conversation_full"]
+    assert provider.requests == []
+    assert await one(engine, "SELECT count(*) FROM messages") == 1
