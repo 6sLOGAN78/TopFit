@@ -13,6 +13,7 @@ from ranker.llm.errors import LLMUnavailable
 from ranker.llm.providers.fake import FakeProvider
 from ranker.search import ratelimit
 from ranker.services import erasure
+from ranker.services.impressions import record_impressions
 from ranker.services.interactions import Interaction, record
 from ranker.services.rerank_cache import PostgresRerankCache
 from ranker.settings import get_settings
@@ -84,8 +85,17 @@ async def seed(engine: AsyncEngine, uid: UUID, gid: UUID, job: int):
             """INSERT INTO memory_effects(memory_id,user_id,field,value_int,value_key)
             SELECT id,user_id,'min_salary_inr_annual',1,'1' FROM user_memories WHERE user_id=:id""",
             "INSERT INTO memory_source_guards(user_id,source_key) VALUES (:id,'k')",
+            "INSERT INTO rate_limit_counters VALUES ('imp:u:'||CAST(:id AS text),now(),1)",
+            "UPDATE search_logs SET ranked_ids=ARRAY[CAST(:job AS bigint)] WHERE user_id=:id",
         ]:
-            await conn.execute(text(sql), {"id": uid, "gid": gid, "bucket": f"search:g:{gid}"})
+            await conn.execute(
+                text(sql), {"id": uid, "gid": gid, "job": job, "bucket": f"search:g:{gid}"}
+            )
+        log = await conn.scalar(text("SELECT id FROM search_logs WHERE user_id=:id"), {"id": uid})
+    await record_impressions(engine, uid, log, [job])
+    for action in ("click", "apply_click"):
+        event = {"job_id": job, "action": action, "search_log_id": log}
+        await record(engine, uid, Interaction.model_validate(event))
 
 
 async def test_erasure(engine: AsyncEngine, client: TestClient):
@@ -118,9 +128,7 @@ async def test_erasure(engine: AsyncEngine, client: TestClient):
             column = "id" if table == "users" else "user_id"
             statement = text(f"SELECT {column} FROM {table}")  # noqa: S608 - fixed registry
             ids = (await conn.execute(statement)).scalars().all()
-            assert ids == [b] or (table in {"tasks", "search_logs"} and set(ids) == {b, None}), (
-                table
-            )
+            assert set(ids) == ({b, None} if table in {"tasks", "search_logs"} else {b}), table
         assert await conn.scalar(text("SELECT count(*) FROM tasks")) == 3
         assert (
             await conn.scalar(
@@ -129,7 +137,7 @@ async def test_erasure(engine: AsyncEngine, client: TestClient):
             == 0
         )
         buckets = set(await conn.scalars(text("SELECT bucket FROM rate_limit_counters")))
-        assert buckets == {f"search:g:{gb}", f"chat:g:{b}", f"chat:u:{b}"}
+        assert buckets == {f"search:g:{gb}", f"chat:g:{b}", f"chat:u:{b}", f"imp:u:{b}"}
         assert await conn.scalar(text("SELECT sum(cost_usd) FROM llm_monthly_spend")) == Decimal(
             "0.25"
         )
