@@ -352,6 +352,34 @@ export type Interaction = {
 };
 
 /**
+ * JobDetail
+ */
+export type JobDetail = {
+    /**
+     * Canonical Id
+     */
+    canonical_id: number;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Description Truncated
+     */
+    description_truncated: boolean;
+    job: JobResult;
+    match: MatchBreakdown | null;
+    /**
+     * Sources
+     */
+    sources: Array<JobSource>;
+    /**
+     * Status
+     */
+    status: 'open' | 'closed';
+};
+
+/**
  * JobResult
  */
 export type JobResult = {
@@ -480,6 +508,28 @@ export type JobResult = {
 };
 
 /**
+ * JobSource
+ */
+export type JobSource = {
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Source Display Name
+     */
+    source_display_name: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * JobsPayload
  */
 export type JobsPayload = {
@@ -491,6 +541,58 @@ export type JobsPayload = {
      * Items
      */
     items: Array<JobResult>;
+};
+
+/**
+ * MatchBreakdown
+ */
+export type MatchBreakdown = {
+    /**
+     * Basis
+     */
+    basis: 'search' | 'profile';
+    /**
+     * Concerns
+     */
+    concerns?: Array<string>;
+    /**
+     * Features
+     */
+    features: Array<MatchFeature>;
+    /**
+     * Fit Label
+     */
+    fit_label?: 'Strong fit' | 'Good fit' | 'Stretch' | null;
+    /**
+     * Missing Skills
+     */
+    missing_skills?: Array<string>;
+    /**
+     * Omitted
+     */
+    omitted?: Array<string>;
+    /**
+     * Reasons
+     */
+    reasons?: Array<string>;
+};
+
+/**
+ * MatchFeature
+ */
+export type MatchFeature = {
+    /**
+     * Contribution
+     */
+    contribution: number;
+    /**
+     * Maximum
+     */
+    maximum: number | null;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -1452,6 +1554,47 @@ export type SearchJobsApiJobsSearchGetResponses = {
 };
 
 export type SearchJobsApiJobsSearchGetResponse = SearchJobsApiJobsSearchGetResponses[keyof SearchJobsApiJobsSearchGetResponses];
+
+export type GetJobApiJobsJobIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: {
+        /**
+         * Search Log Id
+         *
+         * Your own search. An ID that is not yours is ignored.
+         */
+        search_log_id?: string | null;
+    };
+    url: '/api/jobs/{job_id}';
+};
+
+export type GetJobApiJobsJobIdGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+};
+
+export type GetJobApiJobsJobIdGetError = GetJobApiJobsJobIdGetErrors[keyof GetJobApiJobsJobIdGetErrors];
+
+export type GetJobApiJobsJobIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JobDetail;
+};
+
+export type GetJobApiJobsJobIdGetResponse = GetJobApiJobsJobIdGetResponses[keyof GetJobApiJobsJobIdGetResponses];
 
 export type ListMemoriesApiMemoryGetData = {
     body?: never;

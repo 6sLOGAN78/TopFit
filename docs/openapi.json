@@ -649,6 +649,61 @@
         "title": "Interaction",
         "type": "object"
       },
+      "JobDetail": {
+        "properties": {
+          "canonical_id": {
+            "title": "Canonical Id",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "description_truncated": {
+            "title": "Description Truncated",
+            "type": "boolean"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobResult"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchBreakdown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/JobSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "description",
+          "description_truncated",
+          "status",
+          "canonical_id",
+          "sources",
+          "match"
+        ],
+        "title": "JobDetail",
+        "type": "object"
+      },
       "JobResult": {
         "additionalProperties": false,
         "properties": {
@@ -936,6 +991,34 @@
         "title": "JobResult",
         "type": "object"
       },
+      "JobSource": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_display_name": {
+            "title": "Source Display Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "source",
+          "source_display_name",
+          "url"
+        ],
+        "title": "JobSource",
+        "type": "object"
+      },
       "JobsPayload": {
         "properties": {
           "closed_job_ids": {
@@ -958,6 +1041,109 @@
           "items"
         ],
         "title": "JobsPayload",
+        "type": "object"
+      },
+      "MatchBreakdown": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "search",
+              "profile"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "concerns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Concerns",
+            "type": "array"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/MatchFeature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "fit_label": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Strong fit",
+                  "Good fit",
+                  "Stretch"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Label"
+          },
+          "missing_skills": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Skills",
+            "type": "array"
+          },
+          "omitted": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Omitted",
+            "type": "array"
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "basis",
+          "features"
+        ],
+        "title": "MatchBreakdown",
+        "type": "object"
+      },
+      "MatchFeature": {
+        "properties": {
+          "contribution": {
+            "title": "Contribution",
+            "type": "number"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "contribution",
+          "maximum"
+        ],
+        "title": "MatchFeature",
         "type": "object"
       },
       "MemoryEffectView": {
@@ -2948,6 +3134,79 @@
         "summary": "Search Jobs",
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Job Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Your own search. An ID that is not yours is ignored.",
+            "in": "query",
+            "name": "search_log_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your own search. An ID that is not yours is ignored.",
+              "title": "Search Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Job",
+        "tags": [
+          "jobs"
         ]
       }
     },
