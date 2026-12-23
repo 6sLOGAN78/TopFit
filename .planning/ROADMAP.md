@@ -419,7 +419,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 12** *(after Wave 11)*
 
-- [ ] [05-16](phases/05-grounded-agent-memory-mvp-launch/05-16-PLAN.md) — Launch README and owner review of production evidence
+- [x] [05-16](phases/05-grounded-agent-memory-mvp-launch/05-16-PLAN.md) — Launch README and owner review of production evidence
 
 **Cross-cutting constraints**
 
