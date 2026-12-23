@@ -211,7 +211,8 @@ async def _expire_ttl(
         conn,
         "UPDATE jobs SET status = 'expired', expired_by_run_id = :run_id "
         "WHERE source = :source AND status = 'active' "
-        "AND COALESCE(posted_at, first_seen_at) < :now - make_interval(days => :ttl) "
+        "AND COALESCE(expires_at, COALESCE(posted_at, first_seen_at) "
+        "+ make_interval(days => :ttl)) < :now "
         "RETURNING dedupe_key",
         {"source": source, "run_id": run_id, "now": now, "ttl": cfg.ttl_days},
     )
@@ -251,6 +252,10 @@ async def expire_ttl(
     healthy: bool | None = None,
 ) -> int:
     """Age-based expiry for capped-window feeds.
+
+    A row expires at ``expires_at`` when the source gave one (HN: thread date + 45 days), else
+    ``ttl_days`` after it was posted. The sweep stores that date on every TTL row, so changing
+    ``ttl_days`` later does not affect rows it has already seen.
 
     The unseen-days rule only fires when the source is healthy (a succeeded run in the last
     48 h, or ``healthy=True`` from a run that just succeeded); the posted-age rule always does.

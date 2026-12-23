@@ -160,8 +160,9 @@ async def test_jobs_scope_links_and_eligibility(api: Hn) -> None:
     # Injected comment: the job links to HN and only the comment's own words mention the domain.
     hostile = jobs["Security Engineer"]
     assert hostile["url"] == "https://news.ycombinator.com/item?id=90000105"
-    fields = {k: v for k, v in hostile.items() if not k.startswith("description")}
-    assert "evil" not in str(fields)
+    assert "evil" not in str([hostile[k] for k in ("title", "company", "location_text", "url")])
+    fields = {k for k, v in hostile.items() if "evil" in str(v)}
+    assert fields == {"description_raw", "description_clean", "tsv"}
     # Poster names and replies are not stored.
     assert "synthetic_poster" not in str(jobs) and "Replyco" not in str(jobs)
 
@@ -242,13 +243,11 @@ async def test_deleted_comment_expires_after_seven_unseen_days(
 
 
 async def test_budget_stop_keeps_finished_work_and_resumes(api: Hn) -> None:
-    left = 2
+    funded = ["Lumenforge", "Quillstone"]
 
     def limited(messages: list[Any]) -> HNExtraction:
-        nonlocal left
-        if left == 0:
+        if not any(name in str(messages) for name in funded):
             raise BudgetExceeded()
-        left -= 1
         return answer(messages)
 
     api.provider.responses["HNExtraction"] = limited
@@ -259,10 +258,9 @@ async def test_budget_stop_keeps_finished_work_and_resumes(api: Hn) -> None:
     before = api.calls
     assert before <= 4  # nothing new starts after the stop
 
-    left = 0
     second = await api.run(NOW + timedelta(days=1))
     assert (second.status, second.unchanged) == ("partial", 3)  # known jobs are still seen
-    left = 100
+    funded.append("")  # every comment
     before = api.calls
     third = await api.run(NOW + timedelta(days=2))
     assert third.status == "succeeded"

@@ -180,6 +180,16 @@ def register_source_jobs(
         if name not in registered:
             log.warning("source_not_registered", source=name)
             continue
+        # Before the configured() check: the stored jobs of a source that was switched off or lost
+        # its keys must still expire.
+        if cfg.expiry_policy == "ttl":
+            scheduler.add_job(  # pyright: ignore[reportUnknownMemberType]
+                _enqueue_expire_ttl,
+                _cron(*TTL_SWEEP),  # 06:00 IST
+                args=[engine, name],
+                id=f"expire_ttl:{name}",
+                replace_existing=True,
+            )
         adapter = get_adapter_factory(name)(
             AdapterContext(
                 settings=settings,
@@ -199,14 +209,6 @@ def register_source_jobs(
                 _cron(spec.hour, spec.minute, spec.day_of_week),
                 args=[engine, name],
                 id=f"ingest:{name}" if n == 0 else f"ingest:{name}:{n}",
-                replace_existing=True,
-            )
-        if adapter.expiry_policy == "ttl":
-            scheduler.add_job(  # pyright: ignore[reportUnknownMemberType]
-                _enqueue_expire_ttl,
-                _cron(*TTL_SWEEP),  # 06:00 IST
-                args=[engine, name],
-                id=f"expire_ttl:{name}",
                 replace_existing=True,
             )
     scheduler.add_job(  # pyright: ignore[reportUnknownMemberType]
