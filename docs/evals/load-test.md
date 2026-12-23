@@ -29,7 +29,7 @@ Personal ranking with a feedback vector, all requests from one synthetic user.
 | Laptop (rehearsal) | 46,000 | 6,224 | **11,830** | 15,099 | 0 of 4,426 | 1,575 | **Miss** |
 | B2ls_v2 | both | pending 06-12 | | | | | |
 
-These are waiting times, not the cost of one search. At 1 request a second the p50 was 60 ms (3,000 jobs) and 74 ms (46,000). The API cannot serve 20 a second, so requests pile up: it finished about 19 a second with 3,000 jobs and 14 with 46,000.
+These are waiting times, not the cost of one search. At 1 request a second the p50 was 60 ms (3,000 jobs) and 74 ms (46,000). The API cannot serve 20 a second, so requests pile up: it finished 19.5 a second with 3,000 jobs and 14.5 with 46,000.
 
 ## Scenario B: guest search while jobs are written
 
