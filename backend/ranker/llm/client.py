@@ -512,13 +512,10 @@ class LLMGateway:
                 await events.aclose()  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
             finally:
                 if not settled:
-                    # OpenRouter's mid-stream usage does not count the output generated so
-                    # far, so an unfinished round keeps at least the reserved worst case.
-                    floor = (
-                        fallback_cost
-                        if ended is None and self._settings.llm_provider == "openrouter"
-                        else Decimal(0)
-                    )
+                    # Mid-stream usage does not count the output generated so far (Anthropic's
+                    # opening usage has a placeholder), so an unfinished round keeps at least
+                    # the reserved worst case, whatever the provider.
+                    floor = fallback_cost if ended is None else Decimal(0)
                     await asyncio.shield(
                         self._settle_round(
                             row_id,
