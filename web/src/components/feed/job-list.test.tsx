@@ -93,27 +93,130 @@ it("keeps closed saved jobs but removes Open and paginates", async () => {
   await screen.findByText("Engineer 2");
   expect(screen.getAllByRole("article")).toHaveLength(2);
 });
-it("retains failed cards, retries and focuses the next result", async () => {
-  api.feed.mockResolvedValueOnce(page([1, 2])).mockResolvedValue(page([2]));
+const card = (id: number) =>
+  screen.getByRole("article", { name: "Engineer " + id });
+const cards = () =>
+  screen
+    .queryAllByRole("article")
+    .map((el) => Number(el.querySelector("h3")!.textContent!.split(" ")[1]));
+const bodies = () => api.post.mock.calls.map(([call]) => call.body);
+const status = () =>
+  screen
+    .getAllByRole("status")
+    .map((el) => el.textContent)
+    .join("");
+const focused = (el: () => HTMLElement) =>
+  waitFor(() => expect(document.activeElement).toBe(el()));
+const undoButton = () => screen.getByRole("button", { name: "Undo" });
+
+it("retains a failed card, retries, then offers Undo in its place", async () => {
+  api.feed.mockResolvedValueOnce(page([1, 2, 3]));
   api.post.mockRejectedValueOnce(new Error()).mockResolvedValue({});
   const u = show();
-  await u.click((await screen.findAllByText("Save"))[0]);
-  await u.click(await screen.findByText("Retry"));
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      screen.getByRole("article", { name: "Engineer 2" }),
-    ),
-  );
-  expect(screen.queryByText("Engineer 1")).toBeNull();
-  expect(api.post.mock.calls[1][0].body).toEqual({
+  await u.click((await screen.findAllByText("Save"))[1]);
+  await focused(() => screen.getByRole("button", { name: "Retry" }));
+  expect(cards()).toEqual([1, 2, 3]);
+  expect(status()).toBe("");
+  await u.click(screen.getByText("Retry"));
+  await focused(undoButton);
+  expect(status()).toBe("Job saved.");
+  expect(cards()).toEqual([1, 3]);
+  const between = Node.DOCUMENT_POSITION_FOLLOWING;
+  expect(card(1).compareDocumentPosition(undoButton()) & between).toBeTruthy();
+  expect(undoButton().compareDocumentPosition(card(3)) & between).toBeTruthy();
+  const save = {
     action: "save",
-    position: 1,
+    position: 2,
     search_log_id: "log",
-    job_id: 1,
+    job_id: 2,
+  };
+  expect(bodies()).toEqual([save, save]);
+
+  await u.click(undoButton());
+  await focused(() => card(2));
+  expect(cards()).toEqual([1, 2, 3]);
+  expect(status()).toBe("");
+  expect(screen.queryByText("Undo")).toBeNull();
+  expect(bodies()[2]).toEqual({ ...save, action: "unsave", reason: null });
+  expect(api.feed).toHaveBeenCalledTimes(1);
+});
+it("retries a failed Undo and keeps one Undo row", async () => {
+  api.feed.mockResolvedValueOnce(page([1, 2, 3]));
+  api.post.mockResolvedValue({});
+  const u = show();
+  await u.click((await screen.findAllByText("Save"))[0]);
+  await focused(undoButton);
+  await u.click(screen.getAllByText("Save")[0]);
+  await waitFor(() => expect(cards()).toEqual([3]));
+  await focused(undoButton);
+  api.post.mockRejectedValueOnce(new Error());
+  await u.click(undoButton());
+  await focused(() => screen.getByRole("button", { name: "Retry" }));
+  expect(cards()).toEqual([3]);
+  await u.click(screen.getByText("Retry"));
+  await focused(() => card(2));
+  // The first job stays saved: only the last action can be undone here.
+  expect(cards()).toEqual([2, 3]);
+  expect(bodies().map((b) => [b.job_id, b.action])).toEqual([
+    [1, "save"],
+    [2, "save"],
+    [2, "unsave"],
+    [2, "unsave"],
+  ]);
+});
+it("keeps a removed job away when more jobs load", async () => {
+  let more = (value: unknown) => void value;
+  api.feed
+    .mockResolvedValueOnce(page([1, 2], "abc"))
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockReturnValueOnce(new Promise((resolve) => (more = resolve)));
+  api.post.mockResolvedValue({});
+  const u = show();
+  await u.click(await screen.findByText("Load more"));
+  await u.click(screen.getAllByText("Save")[0]);
+  await focused(undoButton);
+  // The page that was loading started from the old list, so it is asked for again.
+  await waitFor(() => expect(api.feed).toHaveBeenCalledTimes(3));
+  expect(api.feed.mock.calls[2][0].query.cursor).toBe("abc");
+  more(page([1, 3]));
+  await waitFor(() => expect(cards()).toEqual([2, 3]));
+  await u.click(undoButton());
+  await focused(() => card(1));
+  expect(cards()).toEqual([1, 2, 3]);
+});
+it("removes open and closed saved jobs, with Undo", async () => {
+  api.saved.mockResolvedValueOnce({
+    data: {
+      items: [{ ...job(1), closed: true }, job(2)],
+      next_cursor: null,
+    },
   });
+  api.post.mockResolvedValue({});
+  const u = show(true);
+  await u.click((await screen.findAllByText("Remove"))[0]);
+  await focused(undoButton);
+  expect(status()).toBe("Removed from saved.");
+  expect(cards()).toEqual([2]);
+  await u.click(undoButton());
+  await focused(() => card(1));
+  expect(cards()).toEqual([1, 2]);
+  screen.getByText("Closed");
+  for (const count of [1, 0]) {
+    await u.click(screen.getAllByText("Remove")[0]);
+    await waitFor(() => expect(cards()).toHaveLength(count));
+    await focused(undoButton);
+  }
+  await screen.findByText("No saved jobs yet");
+  expect(bodies().map((b) => [b.job_id, b.action])).toEqual([
+    [1, "unsave"],
+    [1, "save"],
+    [1, "unsave"],
+    [2, "unsave"],
+  ]);
+  expect(api.saved).toHaveBeenCalledTimes(1);
 });
 it("cancels without posting, then submits only a selected reason", async () => {
-  api.feed.mockResolvedValueOnce(page([1])).mockResolvedValue(page([]));
+  api.feed.mockResolvedValueOnce(page([1]));
   api.post.mockResolvedValue({});
   const u = show();
   const trigger = await screen.findByText("Skip");
@@ -137,10 +240,8 @@ it("offers onboarding for guests without a profile", async () => {
 it.each([
   ["Too senior", "too_senior"],
   ["Wrong location", "wrong_location"],
-])("refreshes the order after %s", async (label, reason) => {
-  api.feed
-    .mockResolvedValueOnce(page([1, 2, 3]))
-    .mockResolvedValue(page([3, 2]));
+])("skips in place as %s and undoes it", async (label, reason) => {
+  api.feed.mockResolvedValueOnce(page([1, 2, 3]));
   api.post.mockResolvedValue({});
   const u = show();
   await u.click((await screen.findAllByText("Skip"))[0]);
@@ -149,11 +250,17 @@ it.each([
   );
   await u.click(screen.getByLabelText(label));
   await u.click(screen.getByText("Skip job"));
-  await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2));
-  expect(screen.getAllByRole("article")[0]).toBe(
-    screen.getByRole("article", { name: "Engineer 3" }),
-  );
-  expect(api.post.mock.calls[0][0].body.reason).toEqual(reason);
+  await focused(undoButton);
+  expect(status()).toBe("Job skipped.");
+  expect(cards()).toEqual([2, 3]);
+  await u.click(undoButton());
+  await focused(() => card(1));
+  expect(cards()).toEqual([1, 2, 3]);
+  expect(bodies().map((b) => [b.action, b.reason])).toEqual([
+    ["skip", reason],
+    ["unskip", null],
+  ]);
+  expect(api.feed).toHaveBeenCalledTimes(1);
 });
 it("retries a failed fetch and rejects untrusted links", async () => {
   api.feed.mockRejectedValueOnce(new Error()).mockResolvedValue({
@@ -168,7 +275,7 @@ it("retries a failed fetch and rejects untrusted links", async () => {
   expect(screen.queryByRole("link", { name: /Open/ })).toBeNull();
 });
 it("updates Saved once when both views are mounted", async () => {
-  api.feed.mockResolvedValueOnce(page([1])).mockResolvedValue(page([]));
+  api.feed.mockResolvedValueOnce(page([1]));
   api.saved.mockResolvedValueOnce(page([])).mockResolvedValue(page([1]));
   api.post.mockResolvedValue({});
   const user = userEvent.setup();
