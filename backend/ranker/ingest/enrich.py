@@ -178,6 +178,7 @@ def make_enrich_handler(engine: AsyncEngine, gateway: LLMGateway) -> Handler:
                 messages=messages,
                 max_tokens=100,
                 est_input_tokens=len(body) // 3,
+                private=False,  # public job postings
             )
         except BudgetExceeded as exc:
             wait = (exc.resets_at - datetime.now(UTC)).total_seconds()

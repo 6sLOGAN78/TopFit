@@ -1,10 +1,14 @@
 """Exercise the real upload worker and gateway without a network provider."""
 
+import json
 from uuid import UUID
 
+import httpx
 import pytest
+import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -12,6 +16,7 @@ from ranker.llm.client import LLMGateway
 from ranker.llm.errors import LLMOutputInvalid, LLMUnavailable
 from ranker.llm.providers import MessageParam
 from ranker.llm.providers.fake import FakeProvider
+from ranker.llm.providers.openrouter import OpenRouterProvider
 from ranker.llm.schemas import CandidateProfile, lint_schema
 from ranker.settings import get_settings
 
@@ -213,3 +218,44 @@ async def test_delete_before_model_dispatch(
     gateway = LLMGateway(engine, get_settings(), provider)
     assert await profiles.parse_resume(engine, gateway, owner, "text", generation) is None
     assert not provider.calls
+
+
+def use_openrouter(client: TestClient, model: str) -> None:
+    assert isinstance(client.app, FastAPI)
+    state = client.app.state
+    settings = state.settings.model_copy(
+        update={"llm_provider": "openrouter", "openrouter_model": model}
+    )
+    state.gateway = LLMGateway(
+        state.engine, settings, OpenRouterProvider(SecretStr("sk-test"), 5.0)
+    )
+
+
+def test_resume_is_never_sent_to_a_free_model(client: TestClient):
+    headers = login(client)
+    use_openrouter(client, "vendor/model:free")
+    with respx.mock(assert_all_called=False) as router:
+        route = router.route(host="openrouter.ai")
+        result = client.post(RESUME, headers=headers, files=FILE)
+        assert not route.called
+    assert result.status_code == 503
+    assert result.json()["error"]["code"] == "provider_unavailable"
+    assert "manually" in result.json()["error"]["message"]
+    # The manual profile path still works.
+    assert client.put(URL, headers=headers, json={"profile": PROFILE}).status_code == 200
+
+
+def test_resume_on_a_paid_model_denies_data_collection(client: TestClient):
+    headers = login(client)
+    use_openrouter(client, "anthropic/claude-haiku-5.5")
+    reply = {
+        "choices": [{"message": {"content": json.dumps(PROFILE)}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 5, "completion_tokens": 5},
+    }
+    with respx.mock as router:
+        route = router.post("https://openrouter.ai/api/v1/chat/completions").mock(
+            return_value=httpx.Response(200, json=reply)
+        )
+        assert client.post(RESUME, headers=headers, files=FILE).status_code == 200
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["provider"] == {"data_collection": "deny"}

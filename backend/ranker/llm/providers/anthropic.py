@@ -56,6 +56,7 @@ class AnthropicProvider:
         system: str,
         messages: list[MessageParam],
         max_tokens: int,
+        private: bool = False,
     ) -> ParsedResult[T]:
         if not self.available():
             raise LLMUnavailable("ANTHROPIC_API_KEY not set")

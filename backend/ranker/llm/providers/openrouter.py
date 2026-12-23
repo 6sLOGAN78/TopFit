@@ -329,9 +329,12 @@ class OpenRouterProvider:
         system: str,
         messages: list[MessageParam],
         max_tokens: int,
+        private: bool = False,
     ) -> ParsedResult[T]:
         if not self.available():
             raise LLMUnavailable("OPENROUTER_API_KEY not set")
+        if private and not self.supports_agent_stream(model):
+            raise LLMUnavailable("personal data refused on free or unknown models")
         payload: dict[str, Any] = {
             "model": model,
             "max_tokens": max_tokens,
@@ -351,6 +354,8 @@ class OpenRouterProvider:
                 },
             },
         }
+        if private:
+            payload["provider"] = {"data_collection": "deny"}
         resp = await self._post(payload)
         body: Any = None
         usage: dict[str, Any] = {}

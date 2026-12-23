@@ -303,7 +303,10 @@ class LLMGateway:
         est_input_tokens: int,
         user_id: UUID | None = None,
         provider: str | None = None,
+        private: bool,
     ) -> T:
+        """``private`` marks personal data (chat text): refused on models that may keep it
+        (free ones, extra providers), and the provider is told not to retain it."""
         prov: Provider = self._provider
         reserve_usd: Decimal | None = None
         model = self._model_for(tier)
@@ -316,6 +319,10 @@ class LLMGateway:
         if not prov.available():
             log.warning("llm_unavailable", purpose=purpose, reason="no_provider_key")
             raise LLMUnavailable("LLM provider not configured")
+        # Same model rule as agent chat; checked before anything is reserved or sent.
+        if private and (provider not in (None, "haiku") or not prov.supports_agent_stream(model)):
+            log.warning("llm_unavailable", purpose=purpose, reason="private_data_refused")
+            raise LLMUnavailable("LLM model not allowed for personal data")
         row_id, fallback_cost = await self._reserve(
             user_id=user_id,
             purpose=purpose,
@@ -338,6 +345,8 @@ class LLMGateway:
                         system=system,
                         messages=messages,
                         max_tokens=max_tokens,
+                        # Passed only when set, so public-data calls are exactly as before.
+                        **({"private": True} if private else {}),
                     )
             except TimeoutError as exc:
                 recorded = True

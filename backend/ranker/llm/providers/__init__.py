@@ -95,4 +95,5 @@ class Provider(Protocol):
         system: str,
         messages: list[MessageParam],
         max_tokens: int,
+        private: bool = False,
     ) -> ParsedResult[T]: ...

@@ -68,6 +68,7 @@ async def _call(gw: LLMGateway, provider: str | None) -> JobEnrichment:
         max_tokens=100,
         est_input_tokens=1000,
         provider=provider,
+        private=False,
     )
 
 

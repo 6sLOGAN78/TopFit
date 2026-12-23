@@ -266,6 +266,7 @@ async def grade_pool(
                     messages=messages,
                     max_tokens=GRADE_MAX_TOKENS,
                     est_input_tokens=len(body) // 3 + 400,
+                    private=False,  # synthetic personas and public jobs
                 )
             except BudgetExceeded:
                 stats.stopped = "budget_exceeded"

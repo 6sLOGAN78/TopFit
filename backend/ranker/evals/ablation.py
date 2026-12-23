@@ -341,6 +341,7 @@ async def collect(
                 messages=[{"role": "user", "content": body}],
                 max_tokens=768,
                 est_input_tokens=bound,
+                private=False,
             )
             scores = batch.checked(ids)
             latency, cost = (

@@ -100,6 +100,48 @@ def _checked(effect: PreferenceEffect) -> list[str | int]:
     return value
 
 
+def _guard_key(source_key: str) -> str:
+    return hashlib.sha256(source_key.encode()).hexdigest()
+
+
+def message_source(message_id: int) -> str:
+    """Source key that marks a chat message as used up for extraction."""
+    return f"extract:{message_id}"
+
+
+async def claim_source(conn: AsyncConnection, owner: UUID, source_key: str) -> bool:
+    """Take ``source_key`` for good. False if it was already taken, even by a deleted memory."""
+    return bool(
+        await conn.scalar(
+            text("""
+        INSERT INTO memory_source_guards(user_id,source_key) VALUES (:owner,:key)
+        ON CONFLICT DO NOTHING RETURNING true
+    """),
+            {"owner": owner, "key": _guard_key(source_key)},
+        )
+    )
+
+
+async def source_claimed(conn: AsyncConnection, owner: UUID, source_key: str) -> bool:
+    return bool(
+        await conn.scalar(
+            text("""
+        SELECT true FROM memory_source_guards WHERE user_id=:owner AND source_key=:key
+    """),
+            {"owner": owner, "key": _guard_key(source_key)},
+        )
+    )
+
+
+async def lock_profile(conn: AsyncConnection, owner: UUID) -> None:
+    """Create the profile row if needed and lock it, in the order deletion locks it."""
+    await conn.execute(
+        text("INSERT INTO user_profiles(user_id) VALUES (:owner) ON CONFLICT DO NOTHING"),
+        {"owner": owner},
+    )
+    await _lock_profile(conn, owner)
+
+
 async def _lock_profile(conn: AsyncConnection, owner: UUID) -> bool:
     return bool(
         await conn.scalar(
@@ -157,20 +199,9 @@ async def add_memory(
     effects: Sequence[PreferenceEffect],
 ) -> int | None:
     """Store a memory once per ``source_key``, even after it was deleted."""
-    guarded = await conn.scalar(
-        text("""
-        INSERT INTO memory_source_guards(user_id,source_key) VALUES (:owner,:key)
-        ON CONFLICT DO NOTHING RETURNING true
-    """),
-        {"owner": owner, "key": hashlib.sha256(source_key.encode()).hexdigest()},
-    )
-    if not guarded:
+    if not await claim_source(conn, owner, source_key):
         return None
-    await conn.execute(
-        text("INSERT INTO user_profiles(user_id) VALUES (:owner) ON CONFLICT DO NOTHING"),
-        {"owner": owner},
-    )
-    await _lock_profile(conn, owner)
+    await lock_profile(conn, owner)
     memory_id = cast(
         int,
         await conn.scalar(
@@ -243,13 +274,17 @@ async def delete_memory(conn: AsyncConnection, owner: UUID, memory_id: int) -> b
                 SELECT m.id FROM user_memories m JOIN chain c ON m.superseded_by=c.id
                 WHERE m.user_id=:owner
             )
-            DELETE FROM user_memories WHERE id IN (SELECT id FROM chain) RETURNING id
+            DELETE FROM user_memories WHERE id IN (SELECT id FROM chain)
+            RETURNING source_message_id
         """),
             {"id": memory_id, "owner": owner},
         )
-    ).first()
-    if deleted is None:
+    ).all()
+    if not deleted:
         return False
+    # A delayed or in-flight extraction of the same message must not bring the fact back.
+    for source in {row.source_message_id for row in deleted} - {None}:
+        await claim_source(conn, owner, message_source(source))
     # The rolling summaries may repeat the deleted fact, so they are rebuilt from scratch.
     await conn.execute(
         text("""

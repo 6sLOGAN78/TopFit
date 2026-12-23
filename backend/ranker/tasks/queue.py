@@ -3,9 +3,10 @@
 import json
 import random
 from dataclasses import dataclass
+from uuid import UUID
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 _RNG = random.SystemRandom()
 _BACKOFF_BASE_SECONDS = 30
@@ -34,6 +35,39 @@ def backoff_seconds(attempts: int) -> float:
     return base * (1 + _RNG.uniform(0, 0.1))
 
 
+async def enqueue_on(
+    conn: AsyncConnection,
+    kind: str,
+    payload: dict[str, object],
+    *,
+    dedupe_key: str | None = None,
+    delay_seconds: float = 0,
+    max_attempts: int = 5,
+    user_id: UUID | None = None,
+) -> int | None:
+    """Enqueue inside the caller's transaction, so the task commits with its data."""
+    row = (
+        await conn.execute(
+            text(
+                "INSERT INTO tasks (kind, payload, dedupe_key, max_attempts, run_after, user_id) "
+                "VALUES (:kind, CAST(:payload AS jsonb), :dedupe_key, :max_attempts, "
+                "now() + make_interval(secs => :delay), :user_id) "
+                "ON CONFLICT (dedupe_key) WHERE status IN ('queued','running') DO NOTHING "
+                "RETURNING id"
+            ),
+            {
+                "kind": kind,
+                "payload": json.dumps(payload),
+                "dedupe_key": dedupe_key,
+                "max_attempts": max_attempts,
+                "delay": delay_seconds,
+                "user_id": user_id,
+            },
+        )
+    ).first()
+    return None if row is None else int(row[0])
+
+
 async def enqueue(
     engine: AsyncEngine,
     kind: str,
@@ -44,25 +78,14 @@ async def enqueue(
     max_attempts: int = 5,
 ) -> int | None:
     async with engine.begin() as conn:
-        row = (
-            await conn.execute(
-                text(
-                    "INSERT INTO tasks (kind, payload, dedupe_key, max_attempts, run_after) "
-                    "VALUES (:kind, CAST(:payload AS jsonb), :dedupe_key, :max_attempts, "
-                    "now() + make_interval(secs => :delay)) "
-                    "ON CONFLICT (dedupe_key) WHERE status IN ('queued','running') DO NOTHING "
-                    "RETURNING id"
-                ),
-                {
-                    "kind": kind,
-                    "payload": json.dumps(payload),
-                    "dedupe_key": dedupe_key,
-                    "max_attempts": max_attempts,
-                    "delay": delay_seconds,
-                },
-            )
-        ).first()
-    return None if row is None else int(row[0])
+        return await enqueue_on(
+            conn,
+            kind,
+            payload,
+            dedupe_key=dedupe_key,
+            delay_seconds=delay_seconds,
+            max_attempts=max_attempts,
+        )
 
 
 async def claim(engine: AsyncEngine, worker_id: str, limit: int = 1) -> list[Task]:
