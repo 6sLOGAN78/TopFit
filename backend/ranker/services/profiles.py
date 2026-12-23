@@ -65,6 +65,7 @@ async def parse_resume(
                 max_tokens=4096,
                 est_input_tokens=len(payload.encode()) + 1500,
                 user_id=user_id,
+                private=True,
             )
             return normalize(CandidateProfile.model_validate(result))
         except ValidationError, LLMOutputInvalid:
