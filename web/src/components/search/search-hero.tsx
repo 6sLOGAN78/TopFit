@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { metaApiMetaGetOptions } from "@/lib/api/@tanstack/react-query.gen";
@@ -18,12 +25,21 @@ export const EXAMPLE_QUERIES = [
 
 export const BLANK_QUERY_MESSAGE = "Type a role, skill or city to search.";
 
+const neverChanges = () => () => {};
+
 export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const [value, setValue] = useState("");
   const [error, setError] = useState(false);
   const meta = useQuery(metaApiMetaGetOptions());
+  // False while hydrating. The header asks for the same data and can have it before this
+  // Suspense boundary hydrates, but the server rendered the skeleton.
+  const hydrated = useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
@@ -112,7 +128,7 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
                   setValue(q);
                   submit(q);
                 }}
-                className="h-11 border-on-dark-muted bg-transparent px-4 text-on-dark hover:bg-on-dark/10 hover:text-on-dark dark:border-on-dark-muted dark:bg-transparent dark:hover:bg-on-dark/10"
+                className="h-auto min-h-11 max-w-full whitespace-normal border-on-dark-muted bg-transparent px-4 text-on-dark hover:bg-on-dark/10 hover:text-on-dark dark:border-on-dark-muted dark:bg-transparent dark:hover:bg-on-dark/10"
               >
                 {q}
               </Button>
@@ -120,7 +136,7 @@ export function SearchHero({ onSearch }: { onSearch: (q: string) => void }) {
           </div>
         </div>
 
-        {meta.isPending ? (
+        {!hydrated || meta.isPending ? (
           <Skeleton className="h-5 w-56 bg-on-dark/15 sm:mx-auto" />
         ) : meta.data ? (
           <p className="text-sm leading-normal text-on-dark-muted">

@@ -175,7 +175,7 @@ export function ResultsList({
                   type="button"
                   variant="outline"
                   onClick={() => onSearch(q)}
-                  className="h-11 px-4 font-semibold"
+                  className="h-auto min-h-11 max-w-full px-4 font-semibold whitespace-normal"
                 >
                   {q}
                 </Button>

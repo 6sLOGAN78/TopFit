@@ -1,0 +1,862 @@
+// Route x state x width x theme checks in a real browser, against a mocked API.
+// The method and its limits are in docs/evals/accessibility.md.
+import AxeBuilder from "@axe-core/playwright";
+import {
+  expect,
+  test as base,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import {
+  installMocks,
+  MATRIX,
+  type Route_,
+  type RouteState,
+} from "./fixtures/api-mocks";
+
+const WIDTHS = [360, 768, 1280];
+const THEMES = ["light", "dark"] as const;
+type Theme = (typeof THEMES)[number];
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+
+/** Every test also fails on a console error, page error, CSP violation or stray request. */
+const test = base.extend<{ problems: string[] }>({
+  problems: [
+    async ({ page }, use) => {
+      const problems: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error")
+          problems.push(`console: ${message.text()}`);
+      });
+      page.on("pageerror", (error) =>
+        problems.push(`page error: ${error.message}`),
+      );
+      await page.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (event) =>
+          console.error(
+            `securitypolicyviolation ${event.violatedDirective} ${event.blockedURI}`,
+          ),
+        );
+      });
+      await use(problems);
+      expect(problems).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+type State = {
+  path: string;
+  /** True once the page has rendered far enough to be used. */
+  loaded: (page: Page) => Locator;
+  /** Steps that bring the loaded page into the state. */
+  act?: (page: Page) => Promise<void>;
+  /** Holds only in this state. Checked before and again after the audits. */
+  holds: (page: Page) => Promise<void>;
+};
+
+const heading = (name: string) => (page: Page) =>
+  page.getByRole("heading", { name });
+const visible = (page: Page, text: string | RegExp) =>
+  expect(page.getByText(text).first()).toBeVisible();
+const articles = (page: Page, count: number) =>
+  expect(page.getByRole("article")).toHaveCount(count);
+const SIMPLE_RULES = "Using simple search rules";
+const FEED_DEGRADED = "Showing matches based on your skills and preferences.";
+const QUESTION = "What kind of job are you looking for?";
+const RESULTS = "/?q=backend+python";
+
+async function ask(page: Page) {
+  const box = page.getByRole("textbox", { name: QUESTION });
+  await box.fill("backend python roles");
+  await box.press("Enter");
+}
+
+const chatLoaded = (page: Page) =>
+  page.getByRole("textbox", { name: QUESTION });
+const profileLoaded = heading("What I remember");
+const deleteButton = (page: Page) =>
+  page.getByRole("button", { name: "Delete memory: Prefers Pune" });
+
+const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
+  search: {
+    initial: {
+      path: "/",
+      loaded: (page) => page.getByText("open jobs in the index"),
+      holds: (page) => visible(page, "Find open jobs that fit you"),
+    },
+    results: {
+      path: RESULTS,
+      loaded: (page) => page.getByRole("article").first(),
+      holds: async (page) => {
+        await articles(page, 2);
+        await expect(page.getByText(SIMPLE_RULES)).toHaveCount(0);
+      },
+    },
+    empty: {
+      path: RESULTS,
+      loaded: (page) => page.getByText("No open jobs match this search"),
+      holds: (page) => articles(page, 0),
+    },
+    degraded: {
+      path: RESULTS,
+      loaded: (page) => page.getByRole("article").first(),
+      holds: (page) => visible(page, SIMPLE_RULES),
+    },
+    loading: {
+      path: RESULTS,
+      loaded: (page) => page.locator('[aria-busy="true"]'),
+      holds: async (page) => {
+        await expect(
+          page.locator('[aria-busy="true"] [data-slot="skeleton"]'),
+        ).toHaveCount(3);
+        await articles(page, 0);
+      },
+    },
+  },
+  onboarding: {
+    upload: {
+      path: "/onboarding",
+      loaded: (page) =>
+        page.getByRole("button", { name: "Continue without a resume" }),
+      holds: (page) => visible(page, "Step 1 of 3"),
+    },
+    review: {
+      path: "/onboarding",
+      loaded: (page) =>
+        page.getByRole("button", { name: "Continue without a resume" }),
+      act: async (page) => {
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "resume.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("Synthetic resume"),
+        });
+      },
+      holds: async (page) => {
+        await visible(page, "Step 2 of 3");
+        await expect(
+          page.getByRole("button", { name: "Set preferences" }),
+        ).toBeVisible();
+        await visible(page, /unrecognized skills/);
+      },
+    },
+  },
+  feed: {
+    populated: {
+      path: "/feed",
+      loaded: (page) => page.getByRole("article").first(),
+      holds: async (page) => {
+        await articles(page, 2);
+        await expect(page.getByText(FEED_DEGRADED)).toHaveCount(0);
+      },
+    },
+    empty: {
+      path: "/feed",
+      loaded: heading("No more matches"),
+      holds: (page) => articles(page, 0),
+    },
+    degraded: {
+      path: "/feed",
+      loaded: (page) => page.getByRole("article").first(),
+      holds: (page) => visible(page, FEED_DEGRADED),
+    },
+  },
+  saved: {
+    populated: {
+      path: "/saved",
+      loaded: (page) => page.getByRole("article").first(),
+      holds: (page) => articles(page, 2),
+    },
+    empty: {
+      path: "/saved",
+      loaded: heading("No saved jobs yet"),
+      holds: (page) => articles(page, 0),
+    },
+  },
+  chat: {
+    new: {
+      path: "/chat",
+      loaded: chatLoaded,
+      holds: async (page) => {
+        await expect(
+          page.getByRole("list", { name: "Messages" }).getByRole("listitem"),
+        ).toHaveCount(0);
+        await articles(page, 0);
+      },
+    },
+    streamed: {
+      path: "/chat",
+      loaded: chatLoaded,
+      act: ask,
+      holds: async (page) => {
+        await articles(page, 2);
+        await expect(
+          page.getByRole("button", { name: "Stop", exact: true }),
+        ).toHaveCount(0);
+        await expect(page.getByText("Connection interrupted")).toHaveCount(0);
+        await expect(
+          page.getByRole("list", { name: "Messages" }).getByRole("link"),
+        ).toHaveCount(1);
+      },
+    },
+    unavailable: {
+      path: "/chat",
+      loaded: chatLoaded,
+      act: ask,
+      holds: (page) =>
+        visible(
+          page,
+          "Chat is unavailable right now. You can still search jobs.",
+        ),
+    },
+    interrupted: {
+      path: "/chat",
+      loaded: chatLoaded,
+      act: ask,
+      holds: async (page) => {
+        await visible(page, "Connection interrupted");
+        await expect(
+          page.getByRole("button", { name: "Try again" }),
+        ).toBeVisible();
+      },
+    },
+  },
+  profile: {
+    memories: {
+      path: "/profile",
+      loaded: profileLoaded,
+      holds: async (page) => {
+        await expect(deleteButton(page)).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      },
+    },
+    "no-memories": {
+      path: "/profile",
+      loaded: profileLoaded,
+      holds: (page) => visible(page, "No memories yet"),
+    },
+    "delete-dialog": {
+      path: "/profile",
+      loaded: profileLoaded,
+      act: (page) => deleteButton(page).click(),
+      holds: (page) =>
+        expect(
+          page.getByRole("dialog", { name: "Delete this memory?" }),
+        ).toBeVisible(),
+    },
+  },
+};
+
+const CASES = (Object.keys(MATRIX) as Route_[]).flatMap((route) =>
+  MATRIX[route].map((state) => ({
+    route,
+    state: state as RouteState,
+    view: (STATES[route] as Record<string, State>)[state],
+    first: state === MATRIX[route][0],
+  })),
+);
+type Case = (typeof CASES)[number];
+
+async function load(
+  page: Page,
+  { route, state, view }: Case,
+  theme: Theme,
+  problems: string[],
+) {
+  await page.addInitScript(
+    (value) => localStorage.setItem("rk-theme", value),
+    theme,
+  );
+  await installMocks(page, route, state, problems);
+  await page.goto(view.path);
+  await expect(view.loaded(page)).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+}
+
+async function enter(page: Page, view: State) {
+  await view.act?.(page);
+  await view.holds(page);
+  await settle(page);
+}
+
+async function open(page: Page, c: Case, theme: Theme, problems: string[]) {
+  await load(page, c, theme, problems);
+  await enter(page, c.view);
+}
+
+/** Wait until fonts are in and no transition is still running. */
+async function settle(page: Page) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("[data-starting-style], [data-ending-style]") &&
+      document
+        .getAnimations()
+        .every(
+          (a) =>
+            a.playState !== "running" ||
+            a.effect?.getComputedTiming().iterations === Infinity,
+        ),
+  );
+}
+
+async function axe(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(WCAG)
+    .analyze();
+  expect(
+    violations.flatMap((v) =>
+      v.nodes.map(
+        (n) => `${v.id}: ${n.target.join(" ")} ${n.failureSummary ?? ""}`,
+      ),
+    ),
+  ).toEqual([]);
+}
+
+async function noOverflow(page: Page) {
+  const size = await page.evaluate(() => ({
+    fits: document.documentElement.scrollWidth <= window.innerWidth,
+    // Content can stick out of a card without widening the document, and a dialog is
+    // fixed, so measure those boxes on their own.
+    spilling: [
+      ...document.querySelectorAll(
+        'article, [data-slot="empty"], [role="dialog"]',
+      ),
+    ]
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        return (
+          el.scrollWidth > el.clientWidth ||
+          box.left < 0 ||
+          box.right > window.innerWidth
+        );
+      })
+      .map((el) => el.outerHTML.slice(0, 80)),
+  }));
+  expect(size).toEqual({ fits: true, spilling: [] });
+}
+
+test.describe("axe and overflow", () => {
+  for (const c of CASES)
+    for (const width of WIDTHS)
+      for (const theme of THEMES)
+        test(`${c.route} ${c.state} ${width} ${theme}`, async ({
+          page,
+          problems,
+        }) => {
+          await page.setViewportSize({ width, height: 800 });
+          await open(page, c, theme, problems);
+          await axe(page);
+          await noOverflow(page);
+          await c.view.holds(page);
+        });
+});
+
+// 200% zoom of a 1280px window leaves 640 CSS px at two device pixels each.
+test.describe("200% zoom", () => {
+  test.use({ viewport: { width: 640, height: 720 }, deviceScaleFactor: 2 });
+  for (const c of CASES)
+    for (const theme of THEMES)
+      test(`${c.route} ${c.state} ${theme}`, async ({ page, problems }) => {
+        await open(page, c, theme, problems);
+        await noOverflow(page);
+        await c.view.holds(page);
+      });
+});
+
+const DIALOG = '[role="dialog"]';
+
+/**
+ * Remember every visible, enabled control under `root` that a keyboard user must be able
+ * to reach. A group with one tab stop and arrow keys counts once.
+ */
+function collect(page: Page, root: string) {
+  return page.evaluate((selector) => {
+    const scope = document.querySelector(selector)!;
+    const shown = (el: HTMLElement) =>
+      el.checkVisibility({ visibilityProperty: true }) &&
+      !el.closest('[inert], [aria-hidden="true"]');
+    const controls = [
+      ...scope.querySelectorAll<HTMLElement>(
+        "a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex], " +
+          "[role=button], [role=link], [role=radio], [role=switch], [role=checkbox], [role=combobox]",
+      ),
+    ].filter((el) => {
+      // A bare tabindex="-1" marks a focus target, not a control.
+      if (
+        el.tabIndex < 0 &&
+        !el.matches(
+          "a[href], button, input, select, textarea, summary, [role]:not(h1, h2, h3, article)",
+        )
+      )
+        return false;
+      if (el.matches(":disabled") || !shown(el)) return false;
+      if (el.hasAttribute("data-base-ui-focus-guard")) return false;
+      // Removed with Backspace or the arrow keys from the combobox input.
+      if (el.matches('[data-slot="combobox-chip-remove"]')) return false;
+      // The other members of a group that has one tab stop.
+      const group = el.closest("[role=radiogroup], [role=group]");
+      return !(
+        el.tabIndex < 0 &&
+        el.matches("[role=radio], [aria-pressed]") &&
+        group?.querySelector('[tabindex="0"]')
+      );
+    });
+    // Native radios with one name are one stop.
+    const stops = new Map<unknown, HTMLElement[]>();
+    for (const el of controls) {
+      const key =
+        el instanceof HTMLInputElement && el.type === "radio"
+          ? `radio ${el.name}`
+          : el;
+      stops.set(key, [...(stops.get(key) ?? []), el]);
+    }
+    const w = window as unknown as { stops: HTMLElement[][] };
+    w.stops = [...stops.values()];
+    return {
+      stops: w.stops.length,
+      // Date and month inputs hold focus for one Tab per part.
+      composite: controls.filter((el) =>
+        el.matches("[type=date], [type=month]"),
+      ).length,
+    };
+  }, root);
+}
+
+/** The focused element, and whether it shows a focus ring. */
+async function focused(page: Page) {
+  // A dialog's focus guard hands focus on a moment later. Pressing Tab before it does
+  // would walk out of the dialog, which no keyboard user can do that fast.
+  await page.waitForFunction(
+    () => !document.activeElement?.hasAttribute("data-base-ui-focus-guard"),
+  );
+  return page.evaluate(async () => {
+    const el = document.activeElement as HTMLElement;
+    // The City combobox and input groups draw the ring on their box.
+    const box = el.matches('[data-slot="combobox-chip-input"]')
+      ? el.closest('[data-slot="combobox-chips"]')!
+      : el.matches('[data-slot="input-group-control"]')
+        ? el.closest('[data-slot="input-group"]')!
+        : el;
+    getComputedStyle(box).getPropertyValue("outline-width"); // starts transitions
+    await Promise.all(
+      box
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    );
+    const style = getComputedStyle(box);
+    const outline =
+      style.outlineStyle !== "none" &&
+      parseFloat(style.outlineWidth) >= 2 &&
+      !/(transparent|, 0\)$|\/ 0\))/.test(style.outlineColor);
+    const shadow = /0px 0px 0px [2-9]px/.test(style.boxShadow);
+    const w = window as unknown as {
+      stops: HTMLElement[][];
+      ids?: Map<Element, number>;
+    };
+    // Tells one element from another, listed or not.
+    w.ids ??= new Map();
+    const id = w.ids.get(el) ?? w.ids.size;
+    w.ids.set(el, id);
+    const name =
+      el.getAttribute("aria-label") ??
+      el.textContent?.trim() ??
+      el.getAttribute("name") ??
+      "";
+    return {
+      stop: w.stops.findIndex((members) => members.includes(el)),
+      body: el === document.body,
+      inDialog: !!el.closest('[role="dialog"]'),
+      ringed: outline || shadow,
+      composite: el.matches("[type=date], [type=month]"),
+      label: `${el.tagName.toLowerCase()} ${name.slice(0, 60)}`,
+      id,
+    };
+  });
+}
+
+/**
+ * Press Tab from the focused element until focus comes back to it. Every stop must show a
+ * ring, every control under `root` must be visited, and focus must not get stuck.
+ */
+async function walk(page: Page, root = "body") {
+  const { stops, composite } = await collect(page, root);
+  const start = await focused(page);
+  expect(start.ringed, `no focus ring on ${start.label}`).toBe(true);
+  const visited = new Set([start.stop]);
+  const unringed: string[] = [];
+  const cap = stops + composite * 3 + 10;
+  let previous = start.id;
+  let repeats = 0;
+  let cycled = false;
+  const trail = [start.label];
+  for (let i = 0; i < cap && !cycled; i++) {
+    await page.keyboard.press("Tab");
+    const now = await focused(page);
+    trail.push(now.label);
+    repeats = now.id === previous ? repeats + 1 : 0;
+    previous = now.id;
+    expect(repeats, `focus is stuck on ${now.label}`).toBeLessThan(
+      now.composite ? 4 : 2,
+    );
+    // A dialog is modal, so focus must never leave it.
+    if (root === DIALOG)
+      expect(now.inDialog, `focus left the dialog for ${now.label}`).toBe(true);
+    if (now.id === start.id) cycled = true;
+    else if (!now.body) {
+      visited.add(now.stop);
+      if (!now.ringed) unringed.push(now.label);
+    }
+  }
+  expect(unringed, "stops without a focus ring").toEqual([]);
+  expect(cycled, `focus did not come back:\n${trail.join("\n")}`).toBe(true);
+  const missed = await page.evaluate(
+    (seen) =>
+      (window as unknown as { stops: HTMLElement[][] }).stops
+        .filter((_, i) => !seen.includes(i))
+        .map(([el]) => el.outerHTML.slice(0, 120)),
+    [...visited],
+  );
+  expect(missed, "controls Tab never reached").toEqual([]);
+}
+
+const skipLink = (page: Page) =>
+  page.getByRole("link", { name: "Skip to main content" });
+
+test.describe("keyboard", () => {
+  // The dialog state traps focus by design; it is walked in "dialogs".
+  for (const c of CASES.filter((c) => c.state !== "delete-dialog"))
+    for (const width of [360, 1280])
+      for (const theme of THEMES)
+        test(`${c.route} ${c.state} ${width} ${theme}`, async ({
+          page,
+          problems,
+        }) => {
+          await page.setViewportSize({ width, height: 800 });
+          await load(page, c, theme, problems);
+          const skip = skipLink(page);
+          if (c.route === "search" && c.state === "initial") {
+            // The search box takes focus on load, so start from the link by hand.
+            await expect(page.locator("#hero-q")).toBeFocused();
+            await skip.focus();
+          } else {
+            await page.keyboard.press("Tab");
+          }
+          await expect(skip).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(page.locator("#main")).toBeFocused();
+          await enter(page, c.view);
+          await skip.focus();
+          await walk(page);
+        });
+
+  for (const theme of THEMES) {
+    test(`menu at 360 ${theme}`, async ({ page, problems }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await open(
+        page,
+        CASES.find((c) => c.route === "feed")!,
+        theme,
+        problems,
+      );
+      const menu = page.getByRole("button", { name: "Menu" });
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("link", { name: "Profile", exact: true }),
+      ).toBeVisible();
+      await skipLink(page).focus();
+      await walk(page);
+      await menu.focus();
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("link", { name: "Profile", exact: true }),
+      ).toBeHidden();
+      await expect(menu).toBeFocused();
+    });
+
+    for (const [name, trigger] of [
+      [
+        "City filter",
+        (page: Page) => page.getByRole("button", { name: "City: Bengaluru" }),
+      ],
+      [
+        "Add filter",
+        (page: Page) => page.getByRole("button", { name: "Add filter" }),
+      ],
+    ] as const)
+      test(`${name} popover ${theme}`, async ({ page, problems }) => {
+        const results = CASES.find((c) => c.state === "results")!;
+        await open(page, results, theme, problems);
+        await trigger(page).focus();
+        await page.keyboard.press("Enter");
+        const popup = page.locator('[data-slot="popover-content"]');
+        await expect(popup).toBeVisible();
+        await settle(page);
+        await expect(popup.locator(":focus")).toHaveCount(1);
+        await axe(page);
+        const { stops } = await collect(page, '[data-slot="popover-content"]');
+        const visited = new Set<number>();
+        for (let i = 0; i <= stops; i++) {
+          const now = await focused(page);
+          if (now.stop < 0) break; // Tab left the popover.
+          expect(now.ringed, `no focus ring on ${now.label}`).toBe(true);
+          visited.add(now.stop);
+          await page.keyboard.press("Tab");
+        }
+        expect(visited.size).toBe(stops);
+        if (name === "City filter") {
+          // The chip's remove button is not a Tab stop, so the keyboard needs another way.
+          await trigger(page).focus();
+          await page.keyboard.press("Enter");
+          const chips = popup.locator('[data-slot="combobox-chip"]');
+          await expect(chips).toHaveCount(1);
+          await popup.getByRole("combobox", { name: "City" }).focus();
+          await page.keyboard.press("Backspace");
+          await expect(chips).toHaveCount(0);
+        }
+        await page.keyboard.press("Escape");
+      });
+  }
+});
+
+const DIALOGS = [
+  {
+    name: "delete memory",
+    path: "profile",
+    trigger: deleteButton,
+    first: "Cancel",
+  },
+  {
+    name: "delete resume text",
+    path: "profile",
+    trigger: (page: Page) =>
+      page.getByRole("button", { name: "Delete resume text" }),
+    first: "Cancel",
+  },
+  {
+    name: "delete all data",
+    path: "profile",
+    trigger: (page: Page) =>
+      page.getByRole("button", { name: "Delete all my data" }),
+    first: "Cancel",
+  },
+  {
+    name: "search settings",
+    path: "profile",
+    trigger: (page: Page) =>
+      page.getByRole("button", { name: "Search settings" }),
+  },
+  {
+    name: "skip job",
+    path: "feed",
+    trigger: (page: Page) =>
+      page.getByRole("button", { name: "Skip", exact: true }).first(),
+  },
+] as const;
+
+test.describe("dialogs", () => {
+  for (const dialog of DIALOGS)
+    for (const width of [360, 1280])
+      for (const theme of THEMES)
+        test(`${dialog.name} ${width} ${theme}`, async ({ page, problems }) => {
+          await page.setViewportSize({ width, height: 800 });
+          const c = CASES.find((c) => c.route === dialog.path && c.first)!;
+          await open(page, c, theme, problems);
+          const trigger = dialog.trigger(page);
+          await trigger.focus();
+          await page.keyboard.press("Enter");
+          const popup = page.getByRole("dialog");
+          await expect(popup).toBeVisible();
+          await settle(page);
+          if ("first" in dialog)
+            await expect(
+              popup.getByRole("button", { name: dialog.first }),
+            ).toBeFocused();
+          await expect(popup.locator(":focus")).toHaveCount(1);
+          await axe(page);
+          await noOverflow(page);
+          await walk(page, DIALOG);
+          // The walk came round without leaving, so focus is still inside.
+          await expect(popup.locator(":focus")).toHaveCount(1);
+          await page.keyboard.press("Escape");
+          await expect(popup).toHaveCount(0);
+          await expect(trigger).toBeFocused();
+        });
+});
+
+/** How far from its centre a click still lands on the element, pseudo-elements included. */
+async function expectTarget(control: Locator) {
+  await expect(control).toBeVisible();
+  const size = await control.evaluate((el) => {
+    el.scrollIntoView({ block: "center", inline: "center" });
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const reach = (dx: number, dy: number) => {
+      let n = 0;
+      while (
+        n < 60 &&
+        el.contains(
+          document.elementFromPoint(x + dx * (n + 1), y + dy * (n + 1)),
+        )
+      )
+        n++;
+      return n;
+    };
+    // A wide control stops counting at 121px, well past the minimum.
+    return {
+      width: reach(-1, 0) + reach(1, 0) + 1,
+      height: reach(0, -1) + reach(0, 1) + 1,
+    };
+  });
+  const label = await control.evaluate(
+    (el) => el.getAttribute("aria-label") ?? el.textContent ?? el.tagName,
+  );
+  expect(size.width, `width of ${label}`).toBeGreaterThanOrEqual(44);
+  expect(size.height, `height of ${label}`).toBeGreaterThanOrEqual(44);
+}
+
+test.describe("44px targets", () => {
+  const targets: [string, Route_, RouteState, (page: Page) => Locator[]][] = [
+    [
+      "hero search and header",
+      "search",
+      "initial",
+      (page) => [
+        page.locator("#hero-q"),
+        page.getByRole("button", { name: "Search jobs" }),
+        page.getByRole("link", { name: "TopFit", exact: true }),
+        page.getByRole("button", { name: "Search settings" }),
+      ],
+    ],
+    [
+      "search bar and filter chips",
+      "search",
+      "results",
+      (page) => [
+        page.locator("#bar-q"),
+        page.getByRole("button", { name: "Search jobs" }),
+        page.getByRole("button", { name: "City: Bengaluru" }),
+        page.getByRole("button", { name: /suggested by/ }),
+        page.getByRole("button", { name: /^Remove filter: / }).first(),
+        page.getByRole("button", { name: /^Remove filter: / }).last(),
+        page.getByRole("button", { name: "Add filter" }),
+      ],
+    ],
+    [
+      "Save and Skip in the feed",
+      "feed",
+      "populated",
+      (page) => [
+        page.getByRole("button", { name: "Save", exact: true }).first(),
+        page.getByRole("button", { name: "Skip", exact: true }).first(),
+      ],
+    ],
+    [
+      "Delete buttons",
+      "profile",
+      "memories",
+      (page) => [
+        deleteButton(page),
+        page.getByRole("button", { name: "Delete resume text" }),
+        page.getByRole("button", { name: "Delete all my data" }),
+      ],
+    ],
+    [
+      "Send, Save and Skip in chat",
+      "chat",
+      "streamed",
+      (page) => [
+        page.getByRole("button", { name: "Send" }),
+        page.getByRole("button", { name: "Save", exact: true }).first(),
+        page.getByRole("button", { name: "Skip", exact: true }).first(),
+      ],
+    ],
+  ];
+  for (const width of [360, 1280]) {
+    for (const [name, route, state, controls] of targets)
+      test(`${name} ${width}`, async ({ page, problems }) => {
+        await page.setViewportSize({ width, height: 800 });
+        const c = CASES.find((c) => c.route === route && c.state === state)!;
+        await open(page, c, "light", problems);
+        // A disabled button takes no pointer events, so give Send something to send.
+        if (route === "chat")
+          await page.getByRole("textbox", { name: QUESTION }).fill("more");
+        for (const control of controls(page)) await expectTarget(control);
+      });
+
+    test(`header links ${width}`, async ({ page, problems }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(
+        page,
+        CASES.find((c) => c.route === "feed")!,
+        "light",
+        problems,
+      );
+      if (width === 360) {
+        const menu = page.getByRole("button", { name: "Menu" });
+        await expectTarget(menu);
+        await menu.click();
+      }
+      const links = page
+        .getByRole("navigation", { name: "Jobs" })
+        .getByRole("link");
+      await expect(links).toHaveCount(5);
+      for (const link of await links.all()) await expectTarget(link);
+    });
+  }
+});
+
+test.describe("chat layout", () => {
+  const streamed = CASES.find((c) => c.state === "streamed")!;
+  const boxes = async (page: Page) => ({
+    transcript: (await page
+      .getByRole("list", { name: "Messages" })
+      .boundingBox())!,
+    jobs: (await page
+      .getByRole("region", { name: "Jobs from this chat" })
+      .boundingBox())!,
+    composer: (await page.locator("form textarea").boundingBox())!,
+  });
+
+  test("two panes at 1280", async ({ page, problems }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, streamed, "light", problems);
+    const { transcript, jobs } = await boxes(page);
+    expect(jobs.x).toBeGreaterThan(transcript.x + transcript.width - 1);
+  });
+
+  test("stacked at 360 with the composer uncovered", async ({
+    page,
+    problems,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await open(page, streamed, "light", problems);
+    const { transcript, jobs, composer } = await boxes(page);
+    expect(jobs.y).toBeGreaterThan(transcript.y);
+    expect(jobs.y).toBeGreaterThan(composer.y + composer.height);
+    const input = page.getByRole("textbox", { name: QUESTION });
+    await input.fill("more");
+    // Start with the composer out of sight, so that focusing has to bring it back.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+    await input.focus();
+    for (const control of [input, page.getByRole("button", { name: "Send" })]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      expect(
+        await control.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return [
+            [box.left + 4, box.top + 4],
+            [box.right - 4, box.bottom - 4],
+            [box.left + box.width / 2, box.top + box.height / 2],
+          ].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+        }),
+      ).toBe(true);
+    }
+  });
+});

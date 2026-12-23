@@ -75,6 +75,13 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Install Chromium for the browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Accessibility tests
+        run: npm run test:a11y
+        env:
+          # Start the build from the step above instead of building again.
+          A11Y_SKIP_BUILD: "1"
 
   # Fuzzes every endpoint against a live uvicorn + Postgres (fake embedder and LLM).
   schemathesis:

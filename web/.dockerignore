@@ -4,3 +4,8 @@ node_modules
 .env.*
 .git
 npm-debug.log*
+# Browser tests are not part of the image.
+e2e
+playwright.config.ts
+playwright-report
+test-results
