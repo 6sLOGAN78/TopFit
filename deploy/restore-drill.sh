@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Proves that a backup can be restored: decrypts it, restores it into a throwaway database, compares
-# it with its manifest and starts the app on it. Needs Docker, age, jq and curl. Runs on any machine
+# it with its manifest and starts the app on it. Needs Docker, age and jq. Runs on any machine
 # except the production server, because it needs the private key.
+#
+# The checksums find damage, not tampering: whoever can replace the dump can replace the manifest
+# with it. So nothing in a backup is trusted. The manifest is checked before use, and the restored
+# database and the app run without internet access, host files or extra privileges.
 #
 # Usage: restore-drill.sh --backup <folder|release tag> --image <api image> --identity <key file>
 #                         [--repo <owner/name>]
@@ -16,6 +20,7 @@ umask 077
 
 readonly DB_IMAGE=pgvector/pgvector:0.8.7-pg18-trixie # same as compose.prod.yaml
 readonly TOLERANCE_PERCENT=2
+readonly CONFINED=(--security-opt no-new-privileges --cap-drop ALL)
 
 # Global, because the exit trap needs them after main has returned.
 run="" step="" password="" secret=""
@@ -26,7 +31,7 @@ die() {
 }
 
 usage() {
-  sed -n 's/^# \{0,1\}//; 6,12p' "$0" >&2
+  sed -n 's/^# \{0,1\}//; 10,16p' "$0" >&2
   exit 2
 }
 
@@ -66,11 +71,27 @@ decrypt() { age -d -i "$identity" "$dir/$1"; }
 
 query() { docker exec "$run-db" psql -X -A -t -v ON_ERROR_STOP=1 -U ranker -d ranker -c "$1"; }
 
+# Every field this script uses must look exactly right before it is used or printed: bash runs
+# commands hidden in a "number" that reaches arithmetic. \A and \z also refuse extra lines.
+check_manifest() {
+  jq -e '
+    def text(pattern): type == "string" and test(pattern);
+    def count: type == "number" and (tostring | test("\\A[0-9]{1,15}\\z"));
+    (.created_at | text("\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\\z")) and
+    (.alembic_revision | text("\\A[0-9a-z_]{1,32}\\z")) and
+    (.server_version | text("\\A[0-9A-Za-z .()+~:-]{1,80}\\z")) and
+    all(.row_counts.jobs, .row_counts.users, .row_counts.search_logs; count) and
+    all(.files["db.dump.age", "session-secret.age"];
+      (.bytes | count) and (.sha256 | text("\\A[0-9a-f]{64}\\z")))
+  ' "$dir/manifest.json" > /dev/null 2>&1 || die "the manifest is not valid"
+}
+
 check_files() {
   local name
   for name in db.dump.age session-secret.age manifest.json; do
     [ -s "$dir/$name" ] || die "$name is missing or empty in $dir"
   done
+  check_manifest
   for name in db.dump.age session-secret.age; do
     [ "$(sha256sum < "$dir/$name" | cut -d ' ' -f1)" = "$(manifest ".files[\"$name\"].sha256")" ] ||
       die "$name does not match its checksum: the file is damaged or incomplete"
@@ -79,25 +100,35 @@ check_files() {
 
 restore() {
   local tries=0
-  docker network create "$run" > /dev/null
+  # --internal: no way out to the internet. "isolated" also hides this machine's own services.
+  docker network create --internal -o com.docker.network.bridge.gateway_mode_ipv4=isolated "$run" > /dev/null ||
+    die "could not create an isolated network: Docker 28 or newer is needed"
   docker volume create "$run" > /dev/null
-  # No published port: only the api container and docker exec can reach this database.
   POSTGRES_PASSWORD="$password" docker run -d --name "$run-db" --network "$run" --shm-size 256m \
-    -v "$run:/var/lib/postgresql" -e POSTGRES_PASSWORD -e POSTGRES_USER=ranker \
-    -e POSTGRES_DB=ranker "$DB_IMAGE" > /dev/null
+    "${CONFINED[@]}" --user postgres -v "$run:/var/lib/postgresql" -e POSTGRES_PASSWORD \
+    "$DB_IMAGE" > /dev/null
   # Over TCP, because the image first runs a temporary server that listens only on the socket.
-  until docker exec "$run-db" pg_isready -q -h 127.0.0.1 -U ranker -d ranker; do
+  until docker exec "$run-db" pg_isready -q -h 127.0.0.1; do
     tries=$((tries + 1))
     ((tries < 180)) || die "the database did not start"
     sleep 1
   done
   lap "start an empty database"
+  # The dump is restored by an ordinary role, so SQL hidden in it cannot run programs or read files.
+  # Only "vector" needs a superuser, so it is created first. The restore then skips it, and
+  # --no-comments skips the comment on it, which only its owner may set.
+  docker exec -i "$run-db" psql -X -q -v ON_ERROR_STOP=1 -U postgres > /dev/null <<SQL
+CREATE ROLE ranker LOGIN PASSWORD '$password';
+CREATE DATABASE ranker OWNER ranker;
+\c ranker
+CREATE EXTENSION vector;
+SQL
   # Only the first line of each error is shown: the following lines can quote table rows.
   decrypt db.dump.age |
-    docker exec -i "$run-db" pg_restore --exit-on-error --no-owner -U ranker -d ranker 2>&1 |
+    docker exec -i "$run-db" pg_restore --exit-on-error --no-owner --no-comments -U ranker -d ranker 2>&1 |
     sed -n '/^pg_restore: /p'
   lap "decrypt and restore"
-  query ANALYZE > /dev/null
+  query 'SET client_min_messages = error; ANALYZE' > /dev/null
   lap "ANALYZE"
 }
 
@@ -110,27 +141,34 @@ compare() {
   for table in jobs users search_logs; do
     expected="$(manifest ".row_counts.$table")"
     actual="$(query "SELECT count(*) FROM $table")"
+    [[ "$actual" =~ ^[0-9]{1,15}$ ]] || die "$table has no usable row count"
     echo "  $table: $actual rows, manifest $expected"
     diff=$((actual > expected ? actual - expected : expected - actual))
     ((diff * 100 <= expected * TOLERANCE_PERCENT)) || die "$table differs by more than $TOLERANCE_PERCENT%"
   done
 }
 
+# Asks the app from inside its container, because the network has no way in from this machine.
+fetch() {
+  docker exec "$run-api" python -c '
+import sys, urllib.request
+sys.stdout.buffer.write(urllib.request.urlopen(sys.argv[1], timeout=30).read())' "http://127.0.0.1:8000/api$1"
+}
+
 start_app() {
-  local tries=0 url
+  local tries=0
   # LLM_PROVIDER=fake: the restored user data is never sent to a model.
   DATABASE_URL="postgresql+psycopg://ranker:$password@$run-db:5432/ranker" SESSION_SECRET="$secret" \
-    docker run -d --name "$run-api" --network "$run" -p 127.0.0.1::8000 -e DATABASE_URL \
+    docker run -d --name "$run-api" --network "$run" "${CONFINED[@]}" -e DATABASE_URL \
     -e SESSION_SECRET -e LLM_PROVIDER=fake -e COOKIE_SECURE=false "$image" > /dev/null
-  url="http://$(docker port "$run-api" 8000/tcp | head -n1)/api"
-  until curl -fs -m 10 "$url/readyz" 2>/dev/null | jq -e '.status == "ok"' > /dev/null 2>&1; do
+  until fetch /readyz 2>/dev/null | jq -e '.status == "ok"' > /dev/null 2>&1; do
     tries=$((tries + 1))
     [ "$(docker container inspect -f '{{.State.Running}}' "$run-api")" = true ] || die "the app stopped at startup"
     ((tries < 180)) || die "the app is not ready"
     sleep 1
   done
   lap "start the app, /api/readyz ok"
-  curl -fsS -m 30 "$url/jobs/search?q=software%20engineer" | jq -e '.items | length > 0' > /dev/null ||
+  fetch '/jobs/search?q=software%20engineer' | jq -e '.items | length > 0' > /dev/null ||
     die "a search returned no jobs"
   lap "one search returned jobs"
 }
@@ -151,7 +189,7 @@ main() {
   done
   [ -n "$backup" ] && [ -n "$image" ] && [ -n "$identity" ] || usage
   [ -r "$identity" ] || die "cannot read the identity file"
-  for tool in docker age jq curl; do
+  for tool in docker age jq; do
     command -v "$tool" > /dev/null || die "$tool is not installed"
   done
 

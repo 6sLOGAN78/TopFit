@@ -2,7 +2,7 @@
 
 No network and no real key: a stub GitHub API runs on localhost, and `age` runs in a throwaway
 container built from ubuntu:24.04, the server's OS. The full rehearsal at the end needs the api
-image in BACKUP_TEST_API_IMAGE. `make backup-test` and CI's images job set it.
+image in BACKUP_TEST_API_IMAGE. `make backup-test` and CI's backup-rehearsal job set it.
 """
 
 import asyncio
@@ -189,7 +189,7 @@ def github() -> Iterator[GitHub]:
 
         do_GET = do_POST = do_PATCH = do_DELETE = respond
 
-        def log_message(self, format: str, *args: object) -> None:
+        def log_message(self, format: str, *args: object) -> None:  # noqa: A002
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -246,7 +246,10 @@ case "$last" in
   *pg_restore*) if [ "$FAKE" = check ]; then head -c 10 > /dev/null; exit 1; fi; cat > /dev/null ;;
   *pg_dump*) head -c 100000 /dev/zero | tr '\0' 'P'
     if [ "$FAKE" = dump ]; then echo "pg_dump: error: connection lost" >&2; exit 1; fi
-    if [ "$FAKE" = block ]; then touch "$BLOCK.started"; until [ -e "$BLOCK" ]; do sleep 0.1; done; fi
+    if [ "$FAKE" = block ]; then
+      touch "$BLOCK.started"
+      until [ -e "$BLOCK" ]; do sleep 0.1; done
+    fi
     echo END ;;
   *) echo "unexpected: $*" >&2; exit 99 ;;
 esac
@@ -670,18 +673,36 @@ def test_both_deploy_paths_copy_the_script() -> None:
     assert re.search(r"scp .*deploy/backup\.sh", makefile)
 
 
-def test_ci_runs_the_rehearsal_before_it_pushes_images() -> None:
-    names = [s.get("name") for s in yaml.safe_load(CI_YML.read_text())["jobs"]["images"]["steps"]]
-    rehearsal = names.index("Backup and restore rehearsal")
-    assert names.index("Build api (local load)") < rehearsal < names.index("Build and push api")
-    step = yaml.safe_load(CI_YML.read_text())["jobs"]["images"]["steps"][rehearsal]
-    assert step["env"]["BACKUP_TEST_API_IMAGE"] == "ranker-api:ci"
+def test_ci_rehearsal_blocks_deploys_and_has_no_registry_access() -> None:
+    jobs = yaml.safe_load(CI_YML.read_text())["jobs"]
+    job = jobs["backup-rehearsal"]
+    assert "backup-rehearsal" in jobs["images"]["needs"]
+    assert "images" in jobs["deploy"]["needs"]
+    assert job["permissions"] == {"contents": "read"}
+    assert "secrets." not in json.dumps(job)
+    assert "login" not in json.dumps(job)
+    step = next(s for s in job["steps"] if s.get("name") == "Backup and restore rehearsal")
+    assert step["env"]["BACKUP_TEST_API_IMAGE"] == "ranker-api:rehearsal"
+    assert "backup" not in json.dumps(jobs["images"]["steps"])
 
 
 def test_drill_uses_the_production_database_image() -> None:
     compose = yaml.safe_load((DEPLOY / "compose.prod.yaml").read_text())
     image = compose["services"]["db"]["image"]
     assert f"DB_IMAGE={image} " in (DEPLOY / "restore-drill.sh").read_text()
+
+
+def test_drill_containers_are_confined() -> None:
+    script = (DEPLOY / "restore-drill.sh").read_text()
+    assert "docker network create --internal " in script
+    assert "--security-opt no-new-privileges --cap-drop ALL" in script
+    assert script.count("docker run ") == script.count('"${CONFINED[@]}"') == 2
+    # No published port, host folder, Docker socket or superuser restore.
+    assert not re.search(r"--privileged|docker\.sock| -p | --publish", script)
+    assert re.findall(r" -v (\S+)", script.split("docker run ")[1]) == [
+        '"$run:/var/lib/postgresql"'
+    ]
+    assert "--no-comments -U ranker" in script
 
 
 def test_example_configuration_has_no_values() -> None:
@@ -717,6 +738,70 @@ def test_drill_refuses_to_run_on_the_production_server(tools_image: str) -> None
     assert "production server" in done.stderr
 
 
+GOOD_MANIFEST = {
+    "format": 1,
+    "created_at": "2026-12-23T20:30:00Z",
+    "alembic_revision": "0014",
+    "server_version": "18.7 (Debian 18.7-1.pgdg13+2)",
+    "database_bytes": 1000,
+    "row_counts": {"jobs": 5, "users": 5, "search_logs": 5},
+}
+# Answers every database question of the drill, so a bad manifest would reach the comparisons.
+DRILL_DOCKER = """#!/bin/bash
+echo "$*" >> "$DOCKER_LOG"
+case "$*" in
+  *version_num*) echo 0014 ;;
+  *count*) echo 5 ;;
+  *pg_restore*) cat > /dev/null ;;
+esac
+"""
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "row_counts.jobs",
+        "row_counts.users",
+        "row_counts.search_logs",
+        "files.db.dump#age.bytes",
+        "files.db.dump#age.sha256",
+        "alembic_revision",
+        "created_at",
+        "server_version",
+    ],
+)
+def test_drill_never_runs_what_a_manifest_says(
+    server: Server, tmp_path: Path, age_bin: Path, identity: Path, path: str
+) -> None:
+    executable(server.bin / "docker", DRILL_DOCKER)
+    folder, pwned = tmp_path / "backup", tmp_path / "PWNED"
+    folder.mkdir()
+    recipient = public_key(identity)
+    files = {}
+    for name, content in (("db.dump.age", "dump"), ("session-secret.age", "SESSION_SECRET=x")):
+        data = sh(age_bin / "age", "-r", recipient, input=content.encode(), text=False).stdout
+        (folder / name).write_bytes(data)  # pyright: ignore[reportArgumentType]
+        digest = hashlib.sha256(data).hexdigest()  # pyright: ignore[reportArgumentType]
+        files[name] = {"sha256": digest, "bytes": len(data)}
+    manifest = json.loads(json.dumps(GOOD_MANIFEST | {"files": files}))
+    *parents, last = [
+        part.replace("#", ".") for part in path.replace("db.dump", "db#dump").split(".")
+    ]
+    target = manifest
+    for part in parents:
+        target = target[part]
+    target[last] = f"expected[$(touch {pwned})]"
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    log = tmp_path / "docker.log"
+    done = sh(DEPLOY / "restore-drill.sh", "--backup", folder, "--image", "x", "--identity",
+              identity, env=server.env | {"DOCKER_LOG": str(log)}, check=False)  # fmt: skip
+    assert not pwned.exists()
+    assert done.returncode != 0
+    assert "the manifest is not valid" in done.stderr
+    # Refused before a container exists.
+    assert not re.search(r"^(run|network create|volume create)", log.read_text(), re.M)
+
+
 class Rehearsal:
     """A synthetic production stack, backed up by backup.sh through the real `docker compose`."""
 
@@ -728,9 +813,12 @@ class Rehearsal:
         return Path(shutil.copytree(self.backup, self.root / name))
 
     def drill(self, folder: Path, identity: Path | None = None) -> tuple[int, str]:
-        done = sh(DEPLOY / "restore-drill.sh", "--backup", folder, "--image", API_IMAGE,
-                  "--identity", identity or self.identity, env=self.env, check=False, timeout=600,
-                  capture_output=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
+        done = sh(
+            *(DEPLOY / "restore-drill.sh", "--backup", folder, "--image", API_IMAGE),
+            *("--identity", identity or self.identity),
+            **{"env": self.env, "check": False, "timeout": 600, "capture_output": False},
+            **{"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT},
+        )
         assert SECRET not in done.stdout
         assert "AGE-SECRET-KEY" not in done.stdout
         return done.returncode, done.stdout
@@ -757,13 +845,17 @@ def rehearsal(
     age_bin: Path, identity: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[Callable[[GitHub], Rehearsal]]:
     if not API_IMAGE:
-        pytest.skip("needs the api image: run `make backup-test` (CI runs it in the images job)")
+        pytest.skip("needs the api image: run `make backup-test` (CI: backup-rehearsal job)")
     root = tmp_path_factory.mktemp("rehearsal")
     project = f"ranker-backup-test-{uuid.uuid4().hex[:12]}"
     server_dir = root / "srv"
     server_dir.mkdir()
-    for name in ("backup.sh", "compose.prod.yaml"):
-        shutil.copy(DEPLOY / name, server_dir)
+    shutil.copy(DEPLOY / "backup.sh", server_dir)
+    # "unless-stopped" would bring the database back after a reboot in the middle of a test.
+    compose_file = (DEPLOY / "compose.prod.yaml").read_text()
+    (server_dir / "compose.prod.yaml").write_text(
+        compose_file.replace("restart: unless-stopped", 'restart: "no"')
+    )
     (server_dir / ".env").write_text(
         f"COMPOSE_PROJECT_NAME={project}\nPOSTGRES_USER=ranker\nPOSTGRES_DB=ranker\n"
         f"POSTGRES_PASSWORD=synthetic\nSESSION_SECRET={SECRET}\nGHCR_OWNER=x\n"
