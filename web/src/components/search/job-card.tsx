@@ -147,14 +147,18 @@ export function JobCard({
   actions,
   closed = false,
   personal = false,
+  headingId,
 }: {
   job: JobResult;
   now?: Date;
   actions?: ReactNode;
   closed?: boolean;
   personal?: boolean;
+  /** Set to make the heading a focus target for links within the page. */
+  headingId?: string;
 }) {
-  const titleId = useId();
+  const generatedId = useId();
+  const titleId = headingId ?? generatedId;
   const region = regionTag(job);
   const salary = formatSalary(job);
   if (personal && job.salary_min_lpa == null && job.salary_max_lpa == null)
@@ -190,7 +194,8 @@ export function JobCard({
     >
       <h3
         id={titleId}
-        className="line-clamp-2 text-base leading-normal font-semibold text-foreground"
+        tabIndex={headingId ? -1 : undefined}
+        className="line-clamp-2 rounded-sm text-base leading-normal font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {job.title}
       </h3>
