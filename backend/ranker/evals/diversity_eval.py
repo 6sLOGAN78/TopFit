@@ -351,9 +351,15 @@ def mmr_markdown(report: dict[str, Any]) -> str:
         f"- Guest gate against `evals/baseline.json`: {gate['gate']} (drop {drop})",
         f"- MMR: **{'passed' if report['mmr_pass'] else 'failed'}**",
         "",
-        "A job without a grade counts as irrelevant, so MMR can lose nDCG for lifting a good job "
-        "that was never graded. The personal pools hold only graded jobs and are small, so they "
-        "show less movement than real personal search.",
+        "How to read this:",
+        "",
+        "- The snapshot has no pairs above 0.97 cosine, because they were removed when it was "
+        "made. It therefore cannot show the case MMR is meant for, one posting repeated by "
+        "several companies.",
+        "- MMR can only change similarity for a persona with more than ten results.",
+        "- A job without a grade counts as irrelevant. The last row of each table shows whether "
+        "MMR lifted any.",
+        "- The personal pools hold only graded jobs, so real personal search can move more.",
     ]
     return "\n".join(lines) + "\n"
 

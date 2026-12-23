@@ -31,8 +31,9 @@ recency_half_life_days: 14   # tau of the freshness decay, about two weeks
 diversity:
   max_per_company_top10: 2   # extra jobs of one company move to just after position 10
   # MMR over the top mmr_window jobs, before the company cap (RANK-10). 1.0 = off.
-  # Changed only by the rule in docs/decisions/0007-diversity-and-feedback.md.
-  mmr_lambda: 1.0
+  # On since the 06-04 measurement. Change it only by the rule in
+  # docs/decisions/0007-diversity-and-feedback.md.
+  mmr_lambda: 0.8
   mmr_window: 50
 
 # false = ignore the vector learned from saves and skips (ADR 0007). Skips for level, location
