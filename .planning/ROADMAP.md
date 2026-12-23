@@ -467,7 +467,7 @@ Plans:
 
 **Wave 4** *(after Wave 3)*
 
-- [ ] [06-04](phases/06-better-results-launch-readiness/06-04-PLAN.md) — MMR before the company cap; offline evaluation decides defaults
+- [x] [06-04](phases/06-better-results-launch-readiness/06-04-PLAN.md) — MMR before the company cap; offline evaluation decides defaults
 - [ ] [06-06](phases/06-better-results-launch-readiness/06-06-PLAN.md) — Job page with full description and match breakdown
 
 **Wave 5** *(after Wave 4)*
@@ -536,6 +536,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
-| 6. Better Results & Launch Readiness | 5/13 | In progress | - |
+| 6. Better Results & Launch Readiness | 6/13 | In progress | - |
 | 7. Accounts, Chat Extras & Memory | 0/TBD | Not started | - |
 | 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |
