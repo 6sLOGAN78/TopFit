@@ -386,7 +386,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 4** *(after Wave 3)*
 
-- [ ] [05-04](phases/05-grounded-agent-memory-mvp-launch/05-04-PLAN.md) — Typed memory extraction and bounded context
+- [x] [05-04](phases/05-grounded-agent-memory-mvp-launch/05-04-PLAN.md) — Typed memory extraction and bounded context
 
 **Wave 5** *(after Wave 4)*
 
