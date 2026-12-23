@@ -6,16 +6,21 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
+from structlog.testing import capture_logs
 from typer.testing import CliRunner
 
 from ranker import cli
+from ranker.services import log_budget
 from ranker.services.impressions import record_impressions
 from ranker.services.log_budget import (
     GIB,
+    LIVE_SQL,
+    enforce_budget,
     guard_needed,
     measure_logs,
     project,
 )
+from ranker.worker.scheduler import prune_search_state
 from tests.fixtures.search.jobs_seed import add_job
 
 
@@ -102,8 +107,6 @@ async def test_measures_both_kinds_and_every_byte(engine: AsyncEngine) -> None:
 @pytest.mark.usefixtures("clean_db")
 async def test_row_size_covers_every_column(engine: AsyncEngine) -> None:
     """A column added later must be added to the measurement too."""
-    from ranker.services import log_budget
-
     async with engine.connect() as conn:
         rows = await conn.execute(
             text(
@@ -113,6 +116,71 @@ async def test_row_size_covers_every_column(engine: AsyncEngine) -> None:
         )
         for table, column in rows:
             assert f"pg_column_size({column})" in log_budget.STORED_SQL[table], (table, column)
+
+
+async def _aged(engine: AsyncEngine, *days: int) -> int:
+    """One equal log per age in days. Returns the live size of one of them."""
+    async with engine.begin() as conn:
+        for age in days:
+            await conn.execute(
+                text(
+                    "INSERT INTO search_logs(pipeline_version,results,latency_ms,created_at) "
+                    "VALUES ('v','[]',1,now() - make_interval(days => :age))"
+                ),
+                {"age": age},
+            )
+        return int(await conn.scalar(LIVE_SQL)) // len(days)
+
+
+async def _ages(engine: AsyncEngine) -> list[int]:
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            text("SELECT extract(day FROM now() - created_at)::int FROM search_logs ORDER BY 1")
+        )
+        return [r[0] for r in rows]
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_guard_does_nothing_on_budget(engine: AsyncEngine) -> None:
+    size = await _aged(engine, 1, 20, 40)
+    async with engine.begin() as conn:
+        assert await enforce_budget(conn, budget=3 * size) == 0
+    assert await _ages(engine) == [1, 20, 40]
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_guard_deletes_the_oldest_until_on_budget(engine: AsyncEngine) -> None:
+    size = await _aged(engine, 20, 1, 60, 40)
+    with capture_logs() as logs:
+        async with engine.begin() as conn:
+            assert await enforce_budget(conn, budget=2 * size) == 2
+    assert await _ages(engine) == [1, 20]
+    assert [e["log_level"] for e in logs] == ["info"]
+    # The files keep their size after a delete. The guard must not count that space and go on.
+    async with engine.begin() as conn:
+        assert await enforce_budget(conn, budget=2 * size) == 0
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_guard_keeps_the_last_seven_days_and_warns(engine: AsyncEngine) -> None:
+    size = await _aged(engine, 1, 3, 6, 8, 30)
+    with capture_logs() as logs:
+        async with engine.begin() as conn:
+            assert await enforce_budget(conn, budget=size) == 2
+    assert await _ages(engine) == [1, 3, 6]
+    (warning,) = [e for e in logs if e["log_level"] == "warning"]
+    assert warning["event"] == "search_logs_over_budget"
+    assert warning["live_bytes"] == 3 * size
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_daily_prune_runs_the_guard(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    size = await _aged(engine, 1, 20, 40, 91)
+    monkeypatch.setattr(log_budget, "LIVE_BUDGET_BYTES", 2 * size)
+    assert await prune_search_state(engine) == (0, 2)  # one by age, one by size
+    assert await _ages(engine) == [1, 20]
 
 
 @pytest.mark.usefixtures("clean_db")
