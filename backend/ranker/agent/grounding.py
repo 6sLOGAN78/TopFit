@@ -50,6 +50,7 @@ class MarkerFilter:
         self._depth = 0
         self._out: list[str] = []
         self._all: list[str] = []
+        self._last = ""
         self._emitted: list[int] = []
         self._blocked: list[int] = []
         self._stripped = 0
@@ -78,6 +79,11 @@ class MarkerFilter:
 
     # -- internals --------------------------------------------------------
     def _emit(self, s: str) -> None:
+        # "[[" only ever leaves here inside a verified marker. Stripping a tag or link can
+        # bring two single brackets together, which would assemble an unverified one.
+        if s == "[" and self._last == "[":
+            return
+        self._last = s[-1:]
         self._out.append(s)
         self._all.append(s)
 

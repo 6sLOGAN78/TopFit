@@ -1,5 +1,7 @@
+import pytest
+
 from ranker.agent.audit import NEUTRAL_FALLBACK, audit_reply, decide, fallback_text, needs_repair
-from ranker.agent.grounding import MarkerFilter
+from ranker.agent.grounding import MARKER_RE, MarkerFilter
 
 REPLY = (
     "Try [[job:3]] first. Skip [[job:999]] ok. See [docs](http://evil.com/x) and "
@@ -82,3 +84,21 @@ def test_all_blocked_fallback():
     res = f.close()
     a = audit_reply(raw, res, frozenset(), 1)
     assert fallback_text(a) == NEUTRAL_FALLBACK
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        "[<b>[job:999]]",
+        "[<b></b>[job:999]]",
+        "[[x](u)[job:999]]",
+        "[[[job:999]](u)[job:999]]",
+        "[http://a.example [<i>[job:999]]",
+    ],
+)
+def test_stripping_cannot_assemble_an_unverified_marker(hostile: str) -> None:
+    for size in (1, 3, len(hostile)):
+        flt = MarkerFilter({1})
+        out = "".join(flt.feed(hostile[i : i + size]) for i in range(0, len(hostile), size))
+        out += flt.close().text[len(out) :]
+        assert not MARKER_RE.search(out), out
