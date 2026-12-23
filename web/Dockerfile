@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Node is pinned to an exact patched version (>= 24.22.1, Brotli CVE-2026-111497);
+# Node is pinned to an exact patched version (>= 24.24.0, 2026-12 TLS, HTTP/2 and crypto fixes);
 # keep in sync with web/.nvmrc. Do not use a floating node:24 tag.
-FROM node:24.22.3-trixie-slim AS deps
+FROM node:24.24.0-trixie-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -15,7 +15,7 @@ ARG NEXT_PUBLIC_SENTRY_DSN=""
 ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 RUN npm run build
 
-FROM node:24.22.3-trixie-slim AS runner
+FROM node:24.24.0-trixie-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
