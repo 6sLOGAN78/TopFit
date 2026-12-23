@@ -223,6 +223,23 @@ describe("streamChat", () => {
     expect(h.onHttpError.mock.calls[0][0].status).toBe(403);
   });
 
+  it("resends a new chat under a renewed owner and says so", async () => {
+    session.guestSession
+      .mockResolvedValueOnce(guest())
+      .mockResolvedValue(guest("g2"));
+    fetchMock
+      .mockResolvedValueOnce(new Response("{}", { status: 401 }))
+      .mockResolvedValueOnce(respond([done]));
+    const onOwnerChanged = vi.fn();
+    const outcome = await streamChat(request, {
+      signal: new AbortController().signal,
+      ...handlers(),
+      onOwnerChanged,
+    });
+    expect(outcome).toBe("done");
+    expect(onOwnerChanged).toHaveBeenCalledExactlyOnceWith("g2");
+  });
+
   it("does not resend an old conversation under a new owner", async () => {
     session.guestSession
       .mockResolvedValueOnce(guest())
@@ -240,14 +257,14 @@ describe("streamChat", () => {
 
 describe("resolveMarkers", () => {
   it("links known IDs and keeps unknown ones as text", () => {
-    expect(
-      resolveMarkers("See [[job:7]] and [[job:9]]", new Set([7])),
-    ).toEqual([
-      { type: "text", text: "See " },
-      { type: "link", jobId: 7 },
-      { type: "text", text: " and " },
-      { type: "text", text: "[[job:9]]" },
-    ]);
+    expect(resolveMarkers("See [[job:7]] and [[job:9]]", new Set([7]))).toEqual(
+      [
+        { type: "text", text: "See " },
+        { type: "link", jobId: 7 },
+        { type: "text", text: " and " },
+        { type: "text", text: "[[job:9]]" },
+      ],
+    );
   });
 
   it("never shows part of a marker in an unfinished reply", () => {

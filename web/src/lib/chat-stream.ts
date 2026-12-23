@@ -40,6 +40,8 @@ export type ChatStreamOptions = {
   onError: (error: ErrorPayload) => void;
   onHttpError: (error: ChatHttpError) => void;
   onInvalid?: () => void;
+  /** A renewed session belongs to someone else, and this message is sent as theirs. */
+  onOwnerChanged?: (userId: string) => void;
 };
 
 const active = new Set<AbortController>();
@@ -99,13 +101,16 @@ async function send(
     clearGuestSession();
     const renewed = await guestSession();
     signal.throwIfAborted();
-    if (req.conversation_id && renewed.user.id !== session.user.id) {
-      // The conversation and what is on screen belong to the previous owner.
-      options.onHttpError({
-        status: response.status,
-        code: "session_changed",
-      });
-      return "refused";
+    if (renewed.user.id !== session.user.id) {
+      if (req.conversation_id) {
+        // The conversation and what is on screen belong to the previous owner.
+        options.onHttpError({
+          status: response.status,
+          code: "session_changed",
+        });
+        return "refused";
+      }
+      options.onOwnerChanged?.(renewed.user.id);
     }
     response = await post(renewed.csrf_token);
   }
