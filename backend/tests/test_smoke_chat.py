@@ -356,7 +356,7 @@ class Scripted(FakeProvider):
         last = messages[-1]["content"]
         if isinstance(last, str):  # the user's message: ask for a tool
             if smoke.DISLIKE in last:
-                empty: dict[str, Any] = dict.fromkeys(StructuredPref.model_fields, [])
+                empty: dict[str, Any] = {key: [] for key in StructuredPref.model_fields}
                 patch = empty | {
                     "min_salary_inr_annual": None,
                     "exclude_industries": ["fintech"],
