@@ -1,5 +1,6 @@
 """Typed memory extraction, private LLM calls and the bounded agent context."""
 
+import asyncio
 import json
 from collections.abc import Callable
 from typing import Any, get_args
@@ -14,6 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from structlog.testing import capture_logs
 
+from ranker.agent import context
 from ranker.llm.client import LLMGateway
 from ranker.llm.errors import LLMUnavailable
 from ranker.llm.providers import MessageParam
@@ -453,3 +455,340 @@ async def test_extraction_on_a_free_model_defers_then_gives_up(
         await handler(task)
         assert not route.called
     assert await counts(engine) == (0, 0)
+
+
+async def turn(
+    engine: AsyncEngine,
+    owner: UUID,
+    cid: UUID | None,
+    label: str,
+    tokens: int,
+) -> UUID:
+    """One user message and its reply, ``tokens`` in total."""
+    cid, _ = await say(engine, owner, f"ask {label}", cid, token_count=tokens - 10)
+    await say(engine, owner, f"reply {label}", cid, role="assistant", token_count=10)
+    return cid
+
+
+async def build(engine: AsyncEngine, owner: UUID, cid: UUID) -> context.AgentContext:
+    async with engine.begin() as conn:
+        return await context.build_context(conn, owner, cid)
+
+
+def texts(ctx: context.AgentContext) -> str:
+    return json.dumps(ctx.messages)
+
+
+@pytest.mark.usefixtures("clean_db")
+@pytest.mark.parametrize(("oldest", "kept"), [(1999, 3), (2000, 3), (2001, 2)])
+async def test_window_at_5999_6000_and_6001_tokens(
+    oldest: int, kept: int, client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await turn(engine, owner, None, "one", oldest)
+    await turn(engine, owner, cid, "two", 2000)
+    await turn(engine, owner, cid, "three", 2000)
+    ctx = await build(engine, owner, cid)
+    assert ctx.kept_turns == kept
+    assert len(ctx.messages) == 2 * kept
+    assert ("ask one" in texts(ctx)) == (kept == 3)
+    assert (ctx.overflow_from_message_id is None) == (kept == 3)
+    queued = await scalar(engine, "SELECT count(*) FROM tasks WHERE kind='conversation_summary'")
+    assert queued == (0 if kept == 3 else 1)
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_window_keeps_the_newest_turn_even_when_over_budget(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await turn(engine, owner, None, "one", 9000)
+    ctx = await build(engine, owner, cid)
+    assert (ctx.kept_turns, len(ctx.messages)) == (1, 2)
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_window_estimates_tokens_when_none_are_stored(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid, _ = await say(engine, owner, "a" * 4 * 3000)
+    await say(engine, owner, "b" * (4 * 3000 + 1), cid)
+    assert (await build(engine, owner, cid)).kept_turns == 1
+
+
+USE = {"type": "tool_use", "id": "t1", "name": "search_jobs", "input": {"query": "python"}}
+RESULT = {"type": "tool_result", "tool_use_id": "t1", "content": "no jobs"}
+
+
+def assert_paired(ctx: context.AgentContext) -> None:
+    for i, message in enumerate(ctx.messages):
+        content = message["content"]
+        blocks: list[Any] = content if isinstance(content, list) else []
+        for block in blocks:
+            if block["type"] == "tool_use":
+                after = ctx.messages[i + 1]["content"]
+                assert isinstance(after, list)
+                assert block["id"] in [b["tool_use_id"] for b in after]
+            if block["type"] == "tool_result":
+                before = ctx.messages[i - 1]["content"]
+                assert isinstance(before, list)
+                assert block["tool_use_id"] in [b.get("id") for b in before]
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_tool_use_and_result_are_kept_or_dropped_together(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid, _ = await say(engine, owner, "search", token_count=10)
+    await say(engine, owner, "", cid, "assistant", tool_calls=[USE], token_count=10)
+    await say(engine, owner, "", cid, "tool", tool_calls=[RESULT], token_count=10)
+    await say(engine, owner, "none found", cid, "assistant", token_count=10)
+    await say(engine, owner, "again", cid, token_count=10)
+    # A snapshot with no stored result must not produce a dangling tool_use.
+    await say(engine, owner, "done", cid, "assistant", tool_calls=[USE], token_count=10)
+    ctx = await build(engine, owner, cid)
+    assert_paired(ctx)
+    assert texts(ctx).count('"tool_use"') == 1
+    assert texts(ctx).count('"tool_result"') == 1
+    for budget in range(0, 70, 5):
+        async with engine.begin() as conn:
+            assert_paired(await context.build_context(conn, owner, cid, budget_tokens=budget))
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_context_holds_the_30_newest_memories_and_the_profile(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client, {"cities": ["Pune"]})
+    for i in range(31):
+        async with engine.begin() as conn:
+            await memory.add_memory(
+                conn,
+                owner,
+                kind="fact" if i % 2 else "goal",
+                content=f"memory number {i:02d}",
+                source_message_id=None,
+                source_key=str(i),
+                effects=[],
+            )
+    cid = await turn(engine, owner, None, "one", 20)
+    ctx = await build(engine, owner, cid)
+    assert len(ctx.memories) == 30
+    assert "memory number 00" not in ctx.private_system
+    assert "memory number 01" in ctx.private_system
+    assert "memory number 30" in ctx.private_system
+    assert "Pune" in ctx.private_system and "python" in ctx.private_system
+    lines = ctx.private_system.splitlines()
+    assert lines.count("fact:") == 1 and lines.count("goal:") == 1
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_context_of_another_owner_is_empty(client: TestClient, engine: AsyncEngine) -> None:
+    owner, _ = approve(client)
+    other, _ = approve(client)
+    cid = await turn(engine, owner, None, "secret", 7000)
+    await turn(engine, owner, cid, "newer", 20)
+    ctx = await build(engine, other, cid)
+    assert (ctx.private_system, ctx.messages, ctx.memories) == ("", [], [])
+    never = gateway_for(engine, fake({"ConversationSummaryOut": LookupError("not called")}))
+    assert await context.summarize_conversation(engine, never, other, cid) is False
+
+
+async def long_conversation(engine: AsyncEngine, owner: UUID) -> UUID:
+    cid = await turn(engine, owner, None, "one", 4000)
+    await turn(engine, owner, cid, "two", 4000)
+    return cid
+
+
+def summary_says(value: str) -> Callable[[list[MessageParam]], BaseModel]:
+    return returning(context.ConversationSummaryOut(summary=value))
+
+
+async def summarize(engine: AsyncEngine, owner: UUID, cid: UUID, provider: FakeProvider) -> bool:
+    return await context.summarize_conversation(engine, gateway_for(engine, provider), owner, cid)
+
+
+async def stored_summary(engine: AsyncEngine, cid: UUID) -> tuple[str | None, int | None]:
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                text("SELECT summary,summary_through_message_id FROM conversations WHERE id=:id"),
+                {"id": cid},
+            )
+        ).one()
+    return row[0], row[1]
+
+
+def request_of(provider: FakeProvider) -> dict[str, Any]:
+    return json.loads(provider.calls[-1]["messages"][0]["content"])
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_summary_advances_and_never_resummarises_below_the_watermark(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await long_conversation(engine, owner)
+    provider = fake({"ConversationSummaryOut": summary_says("first")})
+    with capture_logs() as logs:
+        assert await summarize(engine, owner, cid, provider) is False
+    assert "ask one" not in str(logs) and "first" not in str(logs)
+    assert provider.calls[0]["private"] is True
+    assert [m["content"] for m in request_of(provider)["messages"]] == ["ask one", "reply one"]
+    summary, through = await stored_summary(engine, cid)
+    assert summary == "first" and through is not None
+    ctx = await build(engine, owner, cid)
+    assert "first" in ctx.private_system and "ask one" not in texts(ctx)
+
+    await turn(engine, owner, cid, "three", 4000)
+    provider.responses["ConversationSummaryOut"] = summary_says("second")
+    await summarize(engine, owner, cid, provider)
+    assert request_of(provider)["previous_summary"] == "first"
+    assert [m["content"] for m in request_of(provider)["messages"]] == ["ask two", "reply two"]
+    newer = await stored_summary(engine, cid)
+    assert newer[0] == "second" and newer[1] is not None and newer[1] > through
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_summary_watermark_does_not_decrease_for_a_late_task(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await long_conversation(engine, owner)
+
+    async def write(value: str, through: int) -> bool:
+        async with engine.begin() as conn:
+            head = await conversations.get_owned(conn, owner, cid)
+            assert head is not None
+            return await conversations.set_summary(
+                conn, owner, cid, value, through, version=head["version"]
+            )
+
+    assert await write("new", 10)
+    assert not await write("old", 5)
+    assert not await write("same", 10)
+    assert await stored_summary(engine, cid) == ("new", 10)
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_summary_of_a_long_backlog_is_built_in_batches(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = None
+    for label in ("a", "b", "c", "d", "e"):
+        cid = await turn(engine, owner, cid, label, 5000)
+    assert cid is not None
+    provider = fake({"ConversationSummaryOut": summary_says("s")})
+    assert await summarize(engine, owner, cid, provider) is True
+    assert await summarize(engine, owner, cid, provider) is False
+    assert [m["content"] for m in request_of(provider)["messages"]] == [
+        "ask c",
+        "reply c",
+        "ask d",
+        "reply d",
+    ]
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_summary_failure_leaves_messages_and_previous_summary(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await long_conversation(engine, owner)
+    await summarize(engine, owner, cid, fake({"ConversationSummaryOut": summary_says("kept")}))
+    before = await stored_summary(engine, cid)
+    await turn(engine, owner, cid, "three", 4000)
+    with pytest.raises(LLMUnavailable):
+        await summarize(engine, owner, cid, fake({"ConversationSummaryOut": LLMUnavailable()}))
+    assert await stored_summary(engine, cid) == before
+    assert await scalar(engine, "SELECT count(*) FROM messages") == 6
+
+
+@pytest.mark.usefixtures("clean_db")
+@pytest.mark.parametrize("existing", [None, "Avoids fintech"])
+async def test_memory_deleted_during_the_summary_call_is_not_written_back(
+    existing: str | None, client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await long_conversation(engine, owner)
+    if existing:
+        await summarize(
+            engine, owner, cid, fake({"ConversationSummaryOut": summary_says(existing)})
+        )
+        await turn(engine, owner, cid, "three", 4000)
+    assert (await stored_summary(engine, cid))[0] == existing
+    memory_id = await add(engine, owner, ("exclude_industries", "fintech"))
+
+    class Slow(FakeProvider):
+        async def parse(self, **kwargs: Any) -> Any:
+            await forget(engine, owner, memory_id)
+            return await super().parse(**kwargs)
+
+    provider = Slow({"ConversationSummaryOut": summary_says("Avoids fintech")})
+    assert await summarize(engine, owner, cid, provider) is True
+    assert await stored_summary(engine, cid) == (None, None)
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_summary_write_waiting_on_an_uncommitted_deletion_is_discarded(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await long_conversation(engine, owner)
+    memory_id = await add(engine, owner, ("cities", "Pune"))
+    assert memory_id is not None
+    async with engine.connect() as conn:
+        head = await conversations.get_owned(conn, owner, cid)
+    assert head is not None
+
+    async def write() -> bool:
+        async with engine.begin() as conn:
+            return await conversations.set_summary(
+                conn, owner, cid, "Likes Pune", 99, version=head["version"]
+            )
+
+    async with engine.begin() as deleting:
+        assert await memory.delete_memory(deleting, owner, memory_id)
+        pending = asyncio.create_task(write())
+        await asyncio.sleep(0.3)
+        assert not pending.done()
+    assert await pending is False
+    assert await stored_summary(engine, cid) == (None, None)
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_rebuilt_summary_is_only_given_active_memories_as_facts(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await long_conversation(engine, owner)
+    _, mid = await say(engine, owner, "noted", cid, token_count=1)
+    await extract(engine, owner, mid, found(op("Avoids fintech"), op("Wants remote work")))
+    fintech = await scalar(engine, "SELECT id FROM user_memories WHERE content='Avoids fintech'")
+    await forget(engine, owner, fintech)
+    provider = fake({"ConversationSummaryOut": summary_says("s")})
+    await summarize(engine, owner, cid, provider)
+    assert request_of(provider)["allowed_facts"] == ["Wants remote work"]
+    assert "allowed_facts" in provider.calls[-1]["system"]
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_summary_handler_is_registered_and_defers_over_budget(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, _ = approve(client)
+    cid = await long_conversation(engine, owner)
+    await build(engine, owner, cid)
+    await build(engine, owner, cid)
+    async with engine.begin() as conn:
+        row = (await conn.execute(text("SELECT payload,user_id FROM tasks"))).one()
+        await conn.execute(text("UPDATE tasks SET run_after=now()"))
+    assert set(row.payload) == {"owner", "conversation_id"} and row.user_id == owner
+    (task,) = await queue.claim(engine, "test")
+    settings = get_settings().model_copy(update={"llm_monthly_budget_usd": 0.0})
+    with pytest.raises(queue.TaskDeferred):
+        await build_handlers(settings, engine)["conversation_summary"](task)
+    assert await stored_summary(engine, cid) == (None, None)
