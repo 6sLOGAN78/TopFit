@@ -108,6 +108,7 @@ async def test_blocks_pass_through_gateway(engine: AsyncEngine, database_url: st
         messages=BLOCKS,
         max_tokens=50,
         est_input_tokens=100,
+        private=False,
     )
     assert stub.kwargs["messages"] is BLOCKS
 
@@ -173,5 +174,6 @@ async def test_live_job_enrichment(engine: AsyncEngine) -> None:
         ],
         max_tokens=100,
         est_input_tokens=200,
+        private=False,
     )
     assert isinstance(out, JobEnrichment)

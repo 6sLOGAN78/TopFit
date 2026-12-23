@@ -203,6 +203,7 @@ async def test_live_job_enrichment(engine: AsyncEngine) -> None:
         ],
         max_tokens=400,
         est_input_tokens=200,
+        private=False,
     )
     assert isinstance(out, JobEnrichment)
 
@@ -269,6 +270,7 @@ async def _gateway_call(engine: AsyncEngine) -> None:
             messages=[{"role": "user", "content": "u"}],
             max_tokens=100,
             est_input_tokens=2000,
+            private=False,
         )
 
 

@@ -34,6 +34,7 @@ async def _call(gw: LLMGateway) -> JobEnrichment:
         messages=messages,
         max_tokens=100,
         est_input_tokens=1000,
+        private=False,
     )
 
 
@@ -221,6 +222,7 @@ async def test_messages_passed_through_unchanged(engine: AsyncEngine) -> None:
         messages=blocks,
         max_tokens=50,
         est_input_tokens=100,
+        private=False,
     )
     assert provider.calls[0]["messages"] is blocks
 

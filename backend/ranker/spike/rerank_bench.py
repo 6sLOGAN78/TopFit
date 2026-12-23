@@ -91,6 +91,7 @@ async def run(engine: AsyncEngine, gateway: LLMGateway, samples: int) -> list[di
                 messages=[{"role": "user", "content": content}],
                 max_tokens=MAX_OUT,
                 est_input_tokens=bound(n),
+                private=False,
             )
             batch.checked(list(range(1, n + 1)))
         except (LLMError, ValueError) as exc:

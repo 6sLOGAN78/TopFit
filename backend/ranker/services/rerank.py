@@ -98,6 +98,7 @@ async def rerank(
                 messages=[{"role": "user", "content": content}],
                 max_tokens=768,
                 est_input_tokens=len(content) + len(SYSTEM) + 2048,
+                private=False,  # sanitised profile fields only
             )
             scores = batch.checked(list(missing))
             await cache.put_many(owner, missing, scores)

@@ -303,7 +303,7 @@ class LLMGateway:
         est_input_tokens: int,
         user_id: UUID | None = None,
         provider: str | None = None,
-        private: bool = False,
+        private: bool,
     ) -> T:
         """``private`` marks personal data (chat text): refused on models that may keep it
         (free ones, extra providers), and the provider is told not to retain it."""

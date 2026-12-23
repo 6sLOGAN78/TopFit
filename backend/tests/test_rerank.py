@@ -108,6 +108,7 @@ async def test_budget(engine: AsyncEngine, amount: str, denied: bool) -> None:
                 messages=[],
                 max_tokens=1,
                 est_input_tokens=1,
+                private=True,
             )
         assert not s.provider.calls
 
@@ -132,11 +133,17 @@ async def test_concurrent_pending(engine: AsyncEngine) -> None:
             system: str,
             messages: list[MessageParam],
             max_tokens: int,
+            private: bool = False,
         ) -> ParsedResult[T]:
             entered.set()
             await release.wait()
             return await super().parse(
-                model=model, schema=schema, system=system, messages=messages, max_tokens=max_tokens
+                model=model,
+                schema=schema,
+                system=system,
+                messages=messages,
+                max_tokens=max_tokens,
+                private=private,
             )
 
     s = Scenario(engine, await guest(engine))
