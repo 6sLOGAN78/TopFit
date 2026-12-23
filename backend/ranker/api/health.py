@@ -55,6 +55,7 @@ async def embedding_selfcheck(embedder: Embedder | None) -> dict[str, Any]:
     return {"ok": dim == EMBED_DIM, "dim": dim}
 
 
+@router.head("/healthz", include_in_schema=False)  # what the uptime monitor sends first
 @router.get("/healthz", response_model=HealthResponse)
 async def healthz() -> dict[str, str]:
     """Liveness only: no DB or model dependency."""
