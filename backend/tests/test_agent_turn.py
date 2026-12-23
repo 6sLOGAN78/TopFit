@@ -984,6 +984,8 @@ async def test_later_turns_replay_tools_and_can_save_an_earlier_result(
         ("no fintech please, I like gaming", {"include_industries": ["gaming"]}),
         ("no Java but I want Python", {"must_have_skills": ["Python"]}),
         ("no less than 10 LPA", {"min_salary_inr_annual": 1_000_000}),
+        ("minimum salary 12", {"min_salary_inr_annual": 1_200_000}),
+        ("I need ₹12,00,000 or more", {"min_salary_inr_annual": 1_200_000}),
         ("remember that I avoid Globex", {"disliked_companies": ["Globex"]}),
     ],
 )
@@ -1018,6 +1020,11 @@ def test_preference_values_allowed(said: str, values: dict[str, Any]) -> None:
         ("I don't want remote roles", {"remote_types": ["remote"]}),
         ("no fintech, show me gaming", {"exclude_industries": ["gaming"]}),
         ("I want roles under 10 LPA", {"min_salary_inr_annual": 1_000_000}),
+        # a number that is not about pay
+        ("I want jobs, I have 5 years experience", {"min_salary_inr_annual": 500_000}),
+        ("show me job 12", {"min_salary_inr_annual": 1_200_000}),
+        ("I want top 10 python roles", {"min_salary_inr_annual": 1_000_000}),
+        ("I want 10-15 lakhs", {"min_salary_inr_annual": 1_500_000}),
         # questions and bare mentions
         ("is Stripe hiring?", {"include_industries": ["Stripe"]}),
         ("is Stripe hiring?", {"disliked_companies": ["Stripe"]}),

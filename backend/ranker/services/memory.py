@@ -9,6 +9,7 @@ Every query filters by ``user_id`` so a foreign memory looks exactly like a miss
 """
 
 import hashlib
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -48,6 +49,8 @@ MemoryKind = Literal["preference", "dislike", "fact", "goal"]
 _FIELDS: tuple[str, ...] = get_args(PrefField)
 _SALARY = "min_salary_inr_annual"
 _MAX_CITIES = 10  # Preferences.cities max_length
+_MAX_VALUE_CHARS = 60
+_VALUE_PUNCTUATION = frozenset(" +#./&'()-")
 _LABELS = {
     "target_roles": "Looking for {} roles",
     "cities": "Prefers to work in {}",
@@ -97,8 +100,19 @@ def structured_to_effects(sp: StructuredPref) -> list[PreferenceEffect]:
     return out
 
 
+def valid_value(value: str) -> bool:
+    """Short, one line, and only characters a role, place, skill or company name needs."""
+    return 0 < len(value) <= _MAX_VALUE_CHARS and all(
+        c in _VALUE_PUNCTUATION or unicodedata.category(c)[0] in "LM" or c.isdecimal()
+        for c in value.replace("\u2019", "'")
+    )
+
+
 def _checked(effect: PreferenceEffect) -> list[str | int]:
     """Re-validate untrusted model output through ``Preferences``; invalid values are dropped."""
+    if isinstance(effect.value, str) and not valid_value(effect.value):
+        log.warning("memory_effect_dropped")
+        return []
     raw = effect.value if effect.field == _SALARY else [effect.value]
     try:
         value = getattr(Preferences.model_validate({effect.field: raw}), effect.field)

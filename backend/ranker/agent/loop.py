@@ -33,6 +33,7 @@ from ranker.embeddings.embedder import Embedder
 from ranker.llm.client import LLMGateway, RoundEnd, TextDelta, ToolCall
 from ranker.llm.errors import LLMError, LLMOutputInvalid
 from ranker.llm.providers import MessageParam
+from ranker.search.models import JobResult
 from ranker.services import conversations
 from ranker.services.memory_extraction import enqueue_extraction
 from ranker.settings import Settings
@@ -262,6 +263,21 @@ async def _known_jobs(conn: AsyncConnection, turn: _Turn) -> set[int]:
     return set(rows)
 
 
+async def _last_cards(conn: AsyncConnection, turn: _Turn) -> list[JobResult]:
+    """The cards of the latest earlier reply that had any, in display order."""
+    ids = await conn.scalar(
+        text("""
+        SELECT cited_job_ids FROM messages
+        WHERE conversation_id=:cid AND user_id=:owner AND role='assistant' AND id<:reply
+          AND cardinality(cited_job_ids)>0
+        ORDER BY id DESC LIMIT 1
+    """),
+        {"cid": turn.conversation_id, "owner": turn.owner, "reply": turn.reply_id},
+    )
+    cards, _ = await conversations.job_cards(conn, list(ids or []))
+    return cards
+
+
 async def _asked_before(conn: AsyncConnection, turn: _Turn) -> bool:
     """An earlier reply asked a question without looking anything up."""
     return bool(
@@ -340,6 +356,7 @@ async def _rounds(
     async with engine.connect() as conn:
         allowed = await _known_jobs(conn, turn)
         asked = await _asked_before(conn, turn)
+        last_cards = await _last_cards(conn, turn)
     static = load_system_prompt()
     private = "\n".join(p for p in (context.private_system, _ASKED if asked else "") if p)
     messages: list[MessageParam] = list(context.messages)
@@ -352,6 +369,7 @@ async def _rounds(
         message,
         message_id=turn.user_message_id,
         embedder=embedder,
+        last_cards=last_cards,
     )
     repairs = 0
     for number in range(1, MAX_ROUNDS + 1):

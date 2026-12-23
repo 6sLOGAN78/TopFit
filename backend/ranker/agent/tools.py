@@ -8,6 +8,7 @@ asked for them (``agent.intent``). Job text is third-party data: it is JSON-enco
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -17,7 +18,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from ranker.agent.intent import save_intent, stated_effects
+from ranker.agent.intent import save_intent, save_scope, stated_effects
 from ranker.agent.schemas import (
     TOOL_ARG_MODELS,
     GetJobDetailsArgs,
@@ -126,6 +127,12 @@ def _summary(job: JobResult) -> dict[str, Any]:
     }
 
 
+def _about(job: JobResult) -> str:
+    """The words a user might use to point at this card."""
+    parts = [job.title, job.company or "", job.city or "", *job.cities, job.remote_type]
+    return " ".join([*parts, *job.skills])
+
+
 def _filters(
     args: SearchToolFilters | None, prefs: Preferences
 ) -> tuple[SearchFilters, int | None]:
@@ -169,6 +176,7 @@ class ToolExecutor:
         *,
         message_id: int,
         embedder: Embedder | None,
+        last_cards: Sequence[JobResult] = (),
     ) -> None:
         self._engine = engine
         self._settings = settings
@@ -179,6 +187,10 @@ class ToolExecutor:
         self._embedder = embedder
         # Job IDs returned by tools in this conversation: the only ones citable or savable.
         self.allowed = allowed
+        # What "the second one" refers to, and what "save the best one" may pick from.
+        self._shown = [(job.id, _about(job)) for job in last_cards]
+        self._found: list[int] = []
+        self._saved: set[int] = set()
 
     async def execute(self, call: ToolCall) -> ToolOutcome:
         """Run one call. Every failure becomes an error result, never an exception."""
@@ -258,6 +270,7 @@ class ToolExecutor:
             extra = {"skills": job.skills, "description": descriptions.get(job.id, "")}
             full.append(_job_tag(job.id, {**summary, **extra}))
         self.allowed.update(ids)
+        self._found = ids
         head = f"{len(ids)} open jobs, best first. {_NOTICE}"
         return _result(
             call,
@@ -327,6 +340,13 @@ class ToolExecutor:
             raise _Refused("unknown job: save only jobs returned by a tool in this conversation")
         if not save_intent(self._user_text):
             raise _Refused("not saved: the user's latest message did not ask to save a job")
+        scope = save_scope(self._user_text, self._shown, self._found)
+        if args.job_id not in scope.ids:
+            raise _Refused(
+                "not saved: it is not clear that the user meant this job; ask which one they mean"
+            )
+        if args.job_id not in self._saved and len(self._saved) >= scope.limit:
+            raise _Refused("not saved: the user asked for fewer jobs; ask before saving more")
         try:
             await interactions.record(
                 self._engine,
@@ -335,4 +355,5 @@ class ToolExecutor:
             )
         except interactions.MissingTarget:
             raise _Refused("unknown job") from None
+        self._saved.add(args.job_id)
         return _result(call, f"job {args.job_id} saved", job_ids=[args.job_id], wrote=True)
