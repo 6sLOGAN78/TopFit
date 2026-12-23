@@ -49,19 +49,23 @@ k6() { # OUT RATE DURATION CACHE [WRITE_SECONDS] [COOKIE_FILE]; exit code in OUT
   # 99 means that a threshold failed: a miss, not a broken run.
   [[ $code == 0 || $code == 99 ]] && test -s "$out.json"
 }
-busy_jiffies() { awk '/^cpu /{ print $2 + $3 + $4 + $7 + $8 + $9 }' /proc/stat; }
-busy_cpus() { # mean busy CPUs of the whole machine over $1 seconds
+busy_jiffies() { # of the whole machine, of the server CPUs 0-1, and of CPUs 4-7
+  awk '/^cpu/{ b = $2 + $3 + $4 + $7 + $8 + $9 }
+    $1 == "cpu" { all = b } $1 ~ /^cpu[01]$/ { server += b } $1 ~ /^cpu[4-7]$/ { client += b }
+    END { print all, server + 0, client + 0 }' /proc/stat
+}
+busy_cpus() { # the same three as mean busy CPUs over $1 seconds
   local a; a=$(busy_jiffies); sleep "$1"
-  awk -v a="$a" -v b="$(busy_jiffies)" -v s="$1" -v hz="$(getconf CLK_TCK)" \
-    'BEGIN { printf "%.2f\n", (b - a) / hz / s }'
+  echo "$a $(busy_jiffies)" | awk -v s="$1" -v hz="$(getconf CLK_TCK)" \
+    '{ printf "%.2f %.2f %.2f\n", ($4 - $1) / hz / s, ($5 - $2) / hz / s, ($6 - $3) / hz / s }'
 }
 require_quiet() {
-  local busy; busy=$(busy_cpus 10)
+  local busy; busy=$(busy_cpus 10); busy=${busy%% *}
   echo "before: load $(cut -d' ' -f1-3 /proc/loadavg), busy CPUs $busy (limit $quiet)"
   awk -v b="$busy" -v q="$quiet" 'BEGIN { exit b > q }' ||
-    { echo "stopped: other work is using this machine" >&2; return 4; }
+    { echo "NOT STARTED: other work is using this machine"; return 4; }
 }
-sample() { # every few seconds: "host BUSY_CPUS" and "NAME CPU% MEMORY" for each bench container
+sample() { # every few seconds: "host" with the output of busy_cpus, and "NAME CPU% MEMORY" for each bench container
   while :; do
     echo "host $(busy_cpus 3)"
     docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' |
@@ -69,16 +73,20 @@ sample() { # every few seconds: "host BUSY_CPUS" and "NAME CPU% MEMORY" for each
   done
 }
 usage_summary() {
-  awk -v q="$quiet" '
-    $1 == "host" { host += $2; n++; next }
+  awk -v q="$quiet" -v k6_cpus="$k6_cpus" '
+    $1 == "host" { host += $2; server += $3; client += $4; n++; next }
     { cpu = $2 + 0; mem = $3 + 0; if ($3 ~ /GiB/) mem *= 1024
       c[$1]++; sum[$1] += cpu; all += cpu
+      if ($1 ~ /-k6$/) load += cpu
       if (cpu > hi[$1]) hi[$1] = cpu
       if (mem > m[$1]) m[$1] = mem }
     END {
       for (k in c) printf "%s: CPU mean %.0f%% max %.0f%%, memory max %.0f MiB\n", k, sum[k] / c[k], hi[k], m[k]
       other = host / n - all / n / 100
-      printf "other work: mean %.2f CPUs (limit %s) => %s\n", other, q, other > q ? "INVALID RUN" : "valid run"
+      printf "other work: mean %.2f CPUs (limit %s) => %s\n", other, q, (other > q ? "INVALID RUN" : "valid run")
+      if (k6_cpus == "4-7")
+        printf "other work on CPUs 0-1: mean %.2f, on CPUs 4-7: mean %.2f\n",
+          (server / n - (all - load) / n / 100), (client / n - load / n / 100)
     }' "$1" | sort
 }
 start_api() { # SIZE. Ranking config comes from the image; the variables override single values.
