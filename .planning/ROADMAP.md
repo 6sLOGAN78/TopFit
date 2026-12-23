@@ -390,7 +390,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 5** *(after Wave 4)*
 
-- [ ] [05-05](phases/05-grounded-agent-memory-mvp-launch/05-05-PLAN.md) — Run the bounded agent against real services
+- [x] [05-05](phases/05-grounded-agent-memory-mvp-launch/05-05-PLAN.md) — Run the bounded agent against real services
 
 **Wave 6** *(after Wave 5)*
 
