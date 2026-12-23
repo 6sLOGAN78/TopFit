@@ -292,7 +292,7 @@ export function PreferenceForm({
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
-          className="h-11 px-4 aria-disabled:opacity-50"
+          className="h-11 bg-brand px-4 text-brand-foreground hover:bg-brand-pressed aria-disabled:opacity-50"
           disabled={pending}
           focusableWhenDisabled
         >
