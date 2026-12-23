@@ -42,6 +42,7 @@ from ranker.search.parse import lex_text_for, parse_query
 from ranker.search.rank import (
     Candidate,
     Scored,
+    apply_company_cap,
     diversify,
     score_candidates,
     why_matched,
@@ -650,7 +651,13 @@ async def search(
                 row = hydrated[sc.candidate.id]
                 return ctx.dislikes(row["company_key"] or "", row["industry"], row["company_stage"])
 
-            scored = sorted(scored, key=avoided)
+            wanted: list[Scored] = []
+            last: list[Scored] = []
+            for sc in scored:
+                (last if avoided(sc) else wanted).append(sc)
+            # Avoided jobs may have left the top 10, so the company cap has to fill it again.
+            # Avoided jobs stay last even when too few other companies are left to do that.
+            scored = apply_company_cap(wanted, cfg.diversity.max_per_company_top10) + last
     ranked_ids = [sc.candidate.id for sc in scored]
     q_terms = _query_terms(q)
     items: list[JobResult] = []
