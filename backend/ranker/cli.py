@@ -84,6 +84,7 @@ from ranker.ingest.pipeline import (
 )
 from ranker.ingest.sources import SourcesConfig, UnknownSource, get_adapter_factory, hn
 from ranker.observability import configure_logging
+from ranker.services.log_budget import logs_report
 from ranker.settings import get_settings
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -986,6 +987,26 @@ def report_dedupe_cmd(
     """Report merged duplicates, suspected false merges and suspected misses. Read-only."""
     configure_logging(get_settings().log_level)
     raise typer.Exit(asyncio.run(_report_dedupe(as_json)))
+
+
+async def _logs_report(per_day: int) -> int:
+    engine = create_engine_from_settings(get_settings())
+    try:
+        async with engine.connect() as conn:
+            report = await logs_report(conn, per_day)
+    finally:
+        await engine.dispose()
+    typer.echo(json.dumps(report))
+    return 0
+
+
+@app.command("logs-report")
+def logs_report_cmd(
+    per_day: Annotated[int, typer.Option(min=1, help="Searches a day to project")] = 1000,
+) -> None:
+    """Print the size of the search logs and their size after 90 days, as JSON. Read-only."""
+    configure_logging(get_settings().log_level)
+    raise typer.Exit(asyncio.run(_logs_report(per_day)))
 
 
 if __name__ == "__main__":

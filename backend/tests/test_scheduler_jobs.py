@@ -243,6 +243,23 @@ async def test_prune_search_state(engine: AsyncEngine, clean_db: None) -> None:
     assert n_logs == 1
 
 
+async def test_prune_finished_tasks(engine: AsyncEngine, clean_db: None) -> None:
+    """Every save or skip queues a task, so finished ones may not stay for ever."""
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO tasks (kind, status, updated_at) "
+                "SELECT s || a, s, now() - make_interval(days => a) "
+                "FROM unnest(ARRAY['queued','running','done','dead']) s, unnest(ARRAY[29,31]) a"
+            )
+        )
+    await prune_search_state(engine)
+    async with engine.connect() as conn:
+        left = {r[0] for r in await conn.execute(text("SELECT kind FROM tasks"))}
+    # Work that is waiting or running is never deleted, however old it is.
+    assert left == {"queued29", "queued31", "running29", "running31", "done29", "dead29"}
+
+
 def test_selfcheck_configs(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

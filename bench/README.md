@@ -1,4 +1,130 @@
-# Search benchmarks (spikes S1 and S3)
+# Search benchmarks
+
+1. [Load test](#load-test-ops-09): six runs at 20 requests a second, on a laptop or a separate VM.
+   This is the current procedure. Results: [docs/evals/load-test.md](../docs/evals/load-test.md).
+2. [Spikes S1 and S3](#spikes-s1-and-s3-november-2026): the older comparison of exact and HNSW
+   search on the production VM.
+
+## Load test (OPS-09)
+
+`bench/local.sh` starts its own Postgres and one API container and fills them with **synthetic
+jobs only**. Never copy production data to the test machine. Nothing here needs a real key, and no
+LLM is called.
+
+**The rate limiter is off only in this bench container**, which listens on 127.0.0.1 and serves
+synthetic searches. The production limits do not change, and no production file has the switch.
+
+| Scenario | What runs for 5 minutes at 20 requests a second |
+|---|---|
+| A | Guest search, nothing else |
+| B | The same, while `churn.py` writes to `jobs` like an ingest run for the first 2 minutes |
+| C | Search with a profile session, which uses personal ranking and the feedback vector |
+
+Sizes: `3k` (3,000 active jobs, about the size of production) and `46k` (46,000).
+
+### Safety
+
+| Rule | How it is enforced |
+|---|---|
+| Only a local address is loaded | `search.js` refuses every address except `http://127.0.0.1` and `http://localhost` |
+| No real database is written | `churn.py` and `seed_profile.py` refuse a database whose name does not end in `_bench`, and any host except `127.0.0.1`, `localhost` and `db`, before they connect |
+| A failing server is not loaded further | k6 stops when over 20% of requests fail after 30 seconds |
+| A busy machine gives no result | `run` stops when other work uses over a tenth of the CPUs, and marks a run invalid when that happened during it |
+| No run is hidden | Each run gets its own number. Nothing is overwritten |
+
+### On a laptop
+
+Needs Docker, 8 or more CPUs, 4 GB of free RAM and 6 GB of free disk. Close other heavy programs
+and stop tests and builds.
+
+```bash
+export BENCH_IMAGE=ranker-api:bench
+out=bench/results                       # any new folder
+bench/local.sh image HEAD "$BENCH_IMAGE"
+bench/local.sh up
+bench/local.sh load                     # 5 to 10 minutes
+for size in 3k 46k; do
+  for scenario in A C B; do             # B last: it leaves dead rows behind
+    bench/local.sh run $scenario $size $out || break 2
+  done
+done
+bench/local.sh down                     # removes the containers, the data and the cookie
+docker image rm "$BENCH_IMAGE"
+```
+
+One run takes about 7 minutes. It restarts the API, sends 1 request a second for a minute, then
+measures. A missed threshold is a result (`exit code 99`) and does not stop the loop. **Do not
+repeat a run because of its numbers.** Repeat one only when its `.env.txt` says `INVALID RUN`, and
+keep both.
+
+### On a separate VM of the production size
+
+This is the run that decides OPS-09. Use a new VM: Standard_B2ls_v2, Ubuntu 24.04, 30 GB disk, same
+region as production, with only SSH open. **Do not use the production VM**: this stack needs about
+2.5 GB of RAM next to the live one, and the VM has 4 GB in total.
+
+1. **Your computer:** build the image and copy it and the bench folder. No registry login is needed.
+
+   ```bash
+   bench/local.sh image <deployed SHA> ranker-api:bench
+   docker save ranker-api:bench | gzip | ssh USER@BENCH_HOST 'gunzip | docker load'
+   ssh USER@BENCH_HOST mkdir -p ranker
+   scp -r bench USER@BENCH_HOST:ranker/
+   ```
+
+2. **VM:** install Docker if needed, then load the data.
+
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker "$USER"   # log in again
+   cd ranker && free -m && df -h /
+   bench/local.sh up && bench/local.sh load
+   ```
+
+3. **Your computer:** write down the CPU credits before the first run and after every run.
+
+   ```bash
+   az monitor metrics list --resource <bench VM id> --metric "CPU Credits Remaining" \
+     --interval PT1M --aggregation Average --offset 15m -o table
+   ```
+
+   At 0 credits Azure limits the VM to its base speed. If that happens during a run, say so next to
+   the result. Loading the data also uses credits. Wait until they have recovered.
+
+4. **VM:** the six runs, in this order. Stop to read the credits after each one.
+
+   ```bash
+   for size in 3k 46k; do for scenario in A C B; do
+     bench/local.sh run $scenario $size results || break 2
+     read -r -p "Write down the CPU credits, then press Enter "
+   done; done
+   ```
+
+   k6 shares the 2 CPUs with the API here, so the result is a little pessimistic. Its share is in
+   each `.env.txt`.
+
+5. **Your computer:** `scp -r USER@BENCH_HOST:ranker/results .`, add the numbers to
+   `docs/evals/load-test.md`, then delete the VM **with its disk, address and network card**. The
+   simplest way is to create it in its own resource group:
+
+   ```bash
+   az group delete --name <bench resource group>
+   az group exists --name <bench resource group>     # false
+   ```
+
+### What a run writes
+
+| File | Content |
+|---|---|
+| `A-3k-1.env.txt` | Commit, number of jobs, load before and after, CPU and memory of each container, other work, index rebuild times |
+| `A-3k-1.txt`, `.json`, `.exit` | k6 output, its summary, its exit code (99 = threshold missed) |
+| `A-3k-1.warmup.json` | The minute at 1 request a second |
+| `B-3k-1.churn.json` | What was written, and when |
+
+`VECTOR_MODE`, `SET_ASIDE_BELOW` and `SET_ASIDE_UNIVERSE` override single ranking values for
+`api`, `run` and the older comparisons. Leave them unset for the load test: the image's own
+`ranking.yaml` is what production uses. `bench/local.sh s1 OUT` still measures the SQL alone.
+
+## Spikes S1 and S3 (November 2026)
 
 Measures retrieval at about 50k rows on the production VM (Azure Standard_B2ls_v2: 2 vCPU,
 4 GB, burstable) and feeds ADR 0004.
@@ -161,31 +287,3 @@ production `ranker` database is not touched by any step.
 cd backend
 uv run pytest tests/test_bench_clone.py -s     # clones a seeded database, runs the matrix, drops it
 ```
-
-## Local reproducible bench (gap closure)
-
-Use Docker Compose on a host with CPUs 0–7, uv, the backend dependencies and
-at least 2.5 GB free RAM plus room for model loading. Close other heavy containers
-or record them in the environment captures. Run from the repository root.
-
-```bash
-mkdir -p /tmp/ranker-results
-bench/local.sh up
-bench/local.sh load > /tmp/ranker-results/load.json
-bench/local.sh image HEAD ranker-api:bench
-VECTOR_MODE=exact bench/local.sh api
-bench/local.sh s1 /tmp/ranker-results/s1.json
-bench/local.sh k6 /tmp/ranker-results/exact 20 5m cold
-# After all comparisons, delete only the isolated local benchmark stack and data
-bench/local.sh down
-```
-
-Load once into an empty stack. Keep the same database for all comparisons.
-Seed 7 creates 2,000 bases with real embeddings, cloned 23 times. Posting dates
-are relative to UTC midnight. Jitter 0.3 (cosine near 0.96) replaces the VM's
-0.02 to reduce near-duplicate clusters in the HNSW graph. The API and DB share
-CPUs 0–1 to simulate two vCPUs. k6 runs separately on 4–7. Use VECTOR_MODE,
-SET_ASIDE_BELOW and SET_ASIDE_UNIVERSE with the api command to change settings.
-S1 measures SQL including unconditional set-aside. HTTP runs exercise the
-configured policy. Workstation timings are an optimistic lower bound for a
-burstable Azure B2ls_v2. Use the VM procedure above for production hardware.
