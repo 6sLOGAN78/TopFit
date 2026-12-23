@@ -5,6 +5,9 @@
 #   docker compose -p ranker-bench --env-file ../.env -f compose.bench.yaml up -d --wait
 #   docker compose -p ranker-bench -f compose.bench.yaml down        # teardown
 #
+# With `--profile standalone` it also starts its own Postgres on its own network. bench/local.sh
+# runs that on a laptop or on a separate VM, with synthetic data only, and next to nothing else.
+#
 # Isolation rules (T-03-36, T-03-37, T-03-38):
 # - The service is named `bench-api`, NOT `api`. It joins the production network to reach the
 #   `db` container, and Docker DNS registers the service name as an alias on that network. A
@@ -14,14 +17,36 @@
 #   token in .env are NOT passed through (no env_file); only the variables interpolated below
 #   are read from --env-file.
 # - Published on 127.0.0.1 only, so ufw and Docker's iptables rules expose nothing publicly.
-# - Rate limiting is off and the LLM is the in-process fake, so the run measures retrieval and
+# - Rate limiting is off HERE ONLY: this container listens on 127.0.0.1 and serves synthetic
+#   searches. The production limits do not change, and no production file has this switch.
+# - The LLM is the in-process fake, so the run measures retrieval and
 #   ranking, not the limiter or a model.
 # - One uvicorn worker (the image default; the command below repeats it explicitly).
 # - Ranking config comes from ./config (a copy of /app/config; see bench/README.md) so
 #   retrieval.vector_mode can be flipped between exact and hnsw without touching production.
 services:
+  db:
+    profiles: [standalone]
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    cpuset: "0,1"  # with the API: the two vCPUs of the target VM
+    mem_limit: 1536m
+    shm_size: 256mb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: bench
+    volumes:
+      - bench-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER}"]
+      interval: 2s
+      retries: 30
+    networks:
+      - prod
+
   bench-api:
-    image: ghcr.io/${GHCR_OWNER}/ranker-api:${IMAGE_TAG:-main}
+    image: ${BENCH_IMAGE:-ghcr.io/${GHCR_OWNER}/ranker-api:${IMAGE_TAG:-main}}
+    cpuset: "0,1"
     command:
       - uvicorn
       - ranker.main:app
@@ -39,12 +64,12 @@ services:
       - "127.0.0.1:8100:8000"
     environment:
       APP_ENV: production
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/ranker_bench
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${BENCH_DB:-ranker_bench}
       SESSION_SECRET: ${SESSION_SECRET}
       COOKIE_SECURE: "false"
       EMBEDDER: fastembed
       EMBED_THREADS: "2"
-      LOG_LEVEL: WARNING
+      LOG_LEVEL: INFO  # as in production; also reports the index rebuild time
       RATE_LIMIT_ENABLED: "false"
       LLM_PROVIDER: fake
       ANTHROPIC_API_KEY: ""
@@ -52,7 +77,7 @@ services:
       JEV_ENABLED: "false"
       CONFIG_DIR: /bench-config
     volumes:
-      - ./config:/bench-config:ro
+      - ${BENCH_CONFIG:-./config}:/bench-config:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/healthz', timeout=3)"]
       interval: 10s
@@ -67,4 +92,7 @@ networks:
     # The live stack's default network (compose project `ranker`). Override with PROD_NETWORK
     # if `docker network ls` shows a different name.
     name: ${PROD_NETWORK:-ranker_default}
-    external: true
+    external: ${PROD_NETWORK_EXTERNAL:-true}
+
+volumes:
+  bench-data:
