@@ -1,9 +1,9 @@
 # Accessibility and layout audit (web)
 
-- **Date:** 2026-12-23
-- **Tested commit:** `a8ade9b`
+- **Date:** 2026-12-24
+- **Tested commit:** `4dcaf67`
 - **Command:** `make web-a11y` (or `npm run test:a11y` in `web/`). First time: `npx playwright install chromium`.
-- **Result:** 306 of 306 tests passed. No exceptions and no `test.fixme`.
+- **Result:** 394 of 394 tests passed. No exceptions and no `test.fixme`.
 
 This is an automated check of the cases below. It is not a conformance claim; see [Limits](#limits).
 
@@ -24,7 +24,7 @@ This is an automated check of the cases below. It is not a conformance claim; se
   - City chip remove buttons are not Tab stops. The City filter test checks that Backspace removes the chip.
 - **Dialogs:** open with Enter, focus stays inside, Escape closes and returns focus to the trigger. Delete dialogs focus Cancel first.
 - **Targets:** primary controls must be hit at least 44 x 44 px, measured with `elementFromPoint`, so pseudo-element hit areas count. Light theme, 360 and 1280.
-- **Every test** also fails on a console error, a page error, a `securitypolicyviolation` event, an `/api/` request with no mock, or a request to another host.
+- **Every test** also fails on a console error (except the browser's own report of the 404 and 503 that two `/jobs` states are given), a page error, a `securitypolicyviolation` event, an `/api/` request with no mock, or a request to another host.
 
 ## Matrix
 
@@ -36,11 +36,12 @@ This is an automated check of the cases below. It is not a conformance claim; se
 | `/saved` | populated, empty, removed with Undo | 18 | 6 | 12 |
 | `/chat` | new, streamed reply with jobs, degraded ranking, model unavailable, interrupted | 30 | 10 | 20 |
 | `/profile` | memories, no memories, delete-memory dialog | 18 | 6 | 8 |
-| **Total** | 22 states | **132** | **44** | **84** |
+| `/jobs/[id]` | match from a search, match from the profile, guest, closed, not found, loading, error | 42 | 14 | 28 |
+| **Total** | 29 states | **174** | **58** | **112** |
 
 The delete-memory dialog is walked in the dialog tests instead.
 
-The other 46 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets (16), chat layout (2), and skip then undo with a fast and a slow reply (2): focus goes to Undo after the dialog closes, and back to the card after Undo.
+The other 50 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets (20), chat layout (2), and skip then undo with a fast and a slow reply (2): focus goes to Undo after the dialog closes, and back to the card after Undo.
 
 ## Results
 
@@ -58,6 +59,8 @@ The other 46 tests: menu at 360 px (2), City and Add filter popovers with axe (4
 | `/chat` | dark | 0 | none | pass | pass |
 | `/profile` | light | 0 | none | pass | pass |
 | `/profile` | dark | 0 | none | pass | pass |
+| `/jobs/[id]` | light | 0 | none | pass | pass |
+| `/jobs/[id]` | dark | 0 | none | pass | pass |
 
 Chat layout: the jobs pane is beside the transcript at 1280 px and below the composer at 360 px, where the focused composer and Send are in view and uncovered.
 
@@ -93,5 +96,5 @@ Each fault was added temporarily, caught, and reverted.
 - axe finds only some WCAG problems. Reading order, the wording of labels and errors, and announcements need a person.
 - Focus rings are checked for presence, not for contrast or clipping. `contrast.test.ts` covers ring colour against the theme tokens.
 - Hover states are not audited.
-- Not every state exists here: save or delete failures, rate limits and search errors are outside the matrix.
+- Not every state exists here: save or delete failures, rate limits and search errors are outside the matrix (only the job page has an error state).
 - CI runs the same spec on every push; it last passed at `bec980d`.
