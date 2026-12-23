@@ -254,11 +254,60 @@ export const zConversationDetail = z.object({
 });
 
 /**
+ * JobSource
+ */
+export const zJobSource = z.object({
+    job_id: z.int(),
+    source: z.string(),
+    source_display_name: z.string(),
+    url: z.string()
+});
+
+/**
  * JobsPayload
  */
 export const zJobsPayload = z.object({
     closed_job_ids: z.array(z.int()).optional().default([]),
     items: z.array(zJobResult)
+});
+
+/**
+ * MatchFeature
+ */
+export const zMatchFeature = z.object({
+    contribution: z.number(),
+    maximum: z.number().nullable(),
+    name: z.string()
+});
+
+/**
+ * MatchBreakdown
+ */
+export const zMatchBreakdown = z.object({
+    basis: z.enum(['search', 'profile']),
+    concerns: z.array(z.string()).optional().default([]),
+    features: z.array(zMatchFeature),
+    fit_label: z.enum([
+        'Strong fit',
+        'Good fit',
+        'Stretch'
+    ]).nullish(),
+    missing_skills: z.array(z.string()).optional().default([]),
+    omitted: z.array(z.string()).optional().default([]),
+    reasons: z.array(z.string()).optional().default([])
+});
+
+/**
+ * JobDetail
+ */
+export const zJobDetail = z.object({
+    canonical_id: z.int(),
+    description: z.string(),
+    description_truncated: z.boolean(),
+    job: zJobResult,
+    match: zMatchBreakdown.nullable(),
+    sources: z.array(zJobSource),
+    status: z.enum(['open', 'closed'])
 });
 
 /**
@@ -745,6 +794,19 @@ export const zSearchJobsApiJobsSearchGetQuery = z.object({
  * Successful Response
  */
 export const zSearchJobsApiJobsSearchGetResponse = zSearchResponse;
+
+export const zGetJobApiJobsJobIdGetPath = z.object({
+    job_id: z.int().gt(0).lte(9223372036854776000)
+});
+
+export const zGetJobApiJobsJobIdGetQuery = z.object({
+    search_log_id: z.uuid().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetJobApiJobsJobIdGetResponse = zJobDetail;
 
 /**
  * Response List Memories Api Memory Get

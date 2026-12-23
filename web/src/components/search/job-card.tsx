@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, type ReactNode, type Ref } from "react";
 import {
   Ban,
@@ -131,8 +132,13 @@ function SkillRow({ job }: { job: JobResult }) {
   );
 }
 
-function isHttpUrl(url: string): boolean {
+export function isHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
+}
+
+/** The job's own page. The log ID lets it explain the rank in the user's own results. */
+export function jobPath(id: number, searchLogId?: string | null): string {
+  return `/jobs/${id}${searchLogId ? `?from=${encodeURIComponent(searchLogId)}` : ""}`;
 }
 
 function Absolute({ iso, children }: { iso: string; children: ReactNode }) {
@@ -143,31 +149,20 @@ function Absolute({ iso, children }: { iso: string; children: ReactNode }) {
   );
 }
 
-export function JobCard({
+/** Fit, closed, place, salary and staleness, shared by the card and the job page. */
+export function JobTags({
   job,
-  now = new Date(),
-  actions,
   closed = false,
   personal = false,
-  headingId,
-  ref,
 }: {
   job: JobResult;
-  now?: Date;
-  actions?: ReactNode;
   closed?: boolean;
   personal?: boolean;
-  /** Set to make the heading a focus target for links within the page. */
-  headingId?: string;
-  ref?: Ref<HTMLElement>;
 }) {
-  const generatedId = useId();
-  const titleId = headingId ?? generatedId;
   const region = regionTag(job);
   const salary = formatSalary(job);
   if (personal && job.salary_min_lpa == null && job.salary_max_lpa == null)
     salary.text = "Salary not listed";
-  const postedIso = job.posted_at ?? job.first_seen_at;
 
   const salaryTag = salary.estimate ? (
     <Tooltip>
@@ -191,6 +186,88 @@ export function JobCard({
   );
 
   return (
+    <div className="flex flex-wrap gap-2">
+      {job.fit_label ? (
+        <span
+          className={tagClass(
+            job.fit_label === "Strong fit" ? "green" : "purple",
+          )}
+        >
+          {job.fit_label === "Strong fit" ? (
+            <CircleCheck aria-hidden="true" />
+          ) : (
+            <Check aria-hidden="true" />
+          )}
+          {job.fit_label}
+        </span>
+      ) : null}
+      {closed ? (
+        <span className={tagClass("orange")}>
+          <Ban aria-hidden="true" />
+          Closed
+        </span>
+      ) : null}
+      {personal && job.remote_eligibility === "unknown" ? (
+        <span className={tagClass("outline")}>
+          <CircleHelp aria-hidden="true" />
+          Eligibility unknown
+        </span>
+      ) : null}
+      {region ? <RegionBadge tag={region} /> : null}
+      {salaryTag}
+      {job.ghost_reasons.length > 0 ? (
+        <StaleTag reasons={job.ghost_reasons} />
+      ) : null}
+    </div>
+  );
+}
+
+/** Where the listing came from, when it was posted and when we last saw it open. */
+export function JobSourceLine({
+  job,
+  now = new Date(),
+}: {
+  job: JobResult;
+  now?: Date;
+}) {
+  const postedIso = job.posted_at ?? job.first_seen_at;
+
+  return (
+    <p className="text-xs leading-[1.4] text-muted-foreground">
+      via {job.source_display_name} ·{" "}
+      <Absolute iso={postedIso}>{formatPosted(job, now)}</Absolute> ·{" "}
+      <Absolute iso={job.last_seen_at}>
+        {formatChecked(job.last_seen_at, now)}
+      </Absolute>
+    </p>
+  );
+}
+
+export function JobCard({
+  job,
+  now = new Date(),
+  actions,
+  closed = false,
+  personal = false,
+  headingId,
+  searchLogId,
+  ref,
+}: {
+  job: JobResult;
+  now?: Date;
+  actions?: ReactNode;
+  closed?: boolean;
+  personal?: boolean;
+  /** Set to make the heading a focus target for links within the page. */
+  headingId?: string;
+  /** The user's own search that listed this job, when known. */
+  searchLogId?: string | null;
+  ref?: Ref<HTMLElement>;
+}) {
+  const generatedId = useId();
+  const titleId = headingId ?? generatedId;
+
+  return (
     <article
       ref={ref}
       tabIndex={personal ? -1 : undefined}
@@ -200,46 +277,21 @@ export function JobCard({
       <h3
         id={titleId}
         tabIndex={headingId ? -1 : undefined}
-        className="line-clamp-2 rounded-sm text-base leading-normal font-semibold text-foreground"
+        className="rounded-sm text-base leading-normal font-semibold text-foreground"
       >
-        {job.title}
+        {/* A list has 20 or more cards, so do not prefetch a page for each. */}
+        <Link
+          href={jobPath(job.id, searchLogId)}
+          prefetch={false}
+          className="relative block rounded-sm underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline"
+        >
+          <span className="line-clamp-2">{job.title}</span>
+        </Link>
       </h3>
       <p className="text-sm leading-normal wrap-anywhere text-charcoal">
         {job.company ?? "Company not stated"} · {placeText(job)}
       </p>
-      <div className="flex flex-wrap gap-2">
-        {job.fit_label ? (
-          <span
-            className={tagClass(
-              job.fit_label === "Strong fit" ? "green" : "purple",
-            )}
-          >
-            {job.fit_label === "Strong fit" ? (
-              <CircleCheck aria-hidden="true" />
-            ) : (
-              <Check aria-hidden="true" />
-            )}
-            {job.fit_label}
-          </span>
-        ) : null}
-        {closed ? (
-          <span className={tagClass("orange")}>
-            <Ban aria-hidden="true" />
-            Closed
-          </span>
-        ) : null}
-        {personal && job.remote_eligibility === "unknown" ? (
-          <span className={tagClass("outline")}>
-            <CircleHelp aria-hidden="true" />
-            Eligibility unknown
-          </span>
-        ) : null}
-        {region ? <RegionBadge tag={region} /> : null}
-        {salaryTag}
-        {job.ghost_reasons.length > 0 ? (
-          <StaleTag reasons={job.ghost_reasons} />
-        ) : null}
-      </div>
+      <JobTags job={job} closed={closed} personal={personal} />
       <SkillRow job={job} />
       {job.reasons?.length ? (
         <ul className="list-disc pl-4 text-sm leading-normal">
@@ -264,13 +316,7 @@ export function JobCard({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-        <p className="text-xs leading-[1.4] text-muted-foreground">
-          via {job.source_display_name} ·{" "}
-          <Absolute iso={postedIso}>{formatPosted(job, now)}</Absolute> ·{" "}
-          <Absolute iso={job.last_seen_at}>
-            {formatChecked(job.last_seen_at, now)}
-          </Absolute>
-        </p>
+        <JobSourceLine job={job} now={now} />
         <div className="flex flex-wrap items-center gap-2">
           {actions}
           {!closed && isHttpUrl(job.url) ? (
