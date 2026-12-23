@@ -254,6 +254,10 @@ function ComboboxChip({
         <ComboboxPrimitive.ChipRemove
           render={<Button variant="ghost" size="icon-xs" />}
           className="-ml-1 opacity-50 hover:opacity-100"
+          // The button holds only an icon.
+          aria-label={
+            typeof children === "string" ? `Remove ${children}` : "Remove"
+          }
           data-slot="combobox-chip-remove"
         >
           <XIcon className="pointer-events-none" />

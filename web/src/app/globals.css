@@ -155,7 +155,9 @@
   [data-slot="input-group-control"]
 ),
 [data-slot="combobox-chips"]:has(input:focus-visible),
-[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible) {
+[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible),
+/* A month input's picker icon is a Tab stop inside it, which :focus-visible misses. */
+input[type="month"]:focus-within {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
