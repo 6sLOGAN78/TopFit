@@ -81,6 +81,7 @@ class NormalizedJob(BaseModel):
     skills: list[str]
     skills_text: str
     posted_at: datetime | None
+    expires_at: datetime | None = None
     content_hash: str
     dedupe_key: str
     normalizer_version: str
@@ -190,6 +191,7 @@ def normalize_job(raw: RawJob) -> NormalizedJob | ScopeSkip:
         skills=skills,
         skills_text=skills_text(skills),
         posted_at=raw.posted_at,
+        expires_at=raw.expires_at,
         content_hash=content_hash(raw),
         dedupe_key=dedupe_key(
             company_normalized,

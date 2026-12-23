@@ -70,7 +70,8 @@ def test_repo_config_jobs() -> None:
     scheduler = _register()
     ids = {j.id for j in scheduler.get_jobs()}
     assert {"ingest:remotive", "ingest:remotive:1", "enrich_backlog", "reap_abandoned_runs"} <= ids
-    assert "ingest:adzuna" not in ids
+    assert not {"ingest:adzuna", "expire_ttl:adzuna"} & ids  # enabled: false
+    assert "ingest:hn" not in ids and "expire_ttl:hn" in ids  # HN_ENABLED is off by default
     first = _fields(scheduler.get_job("ingest:remotive"))
     assert (first["hour"], first["minute"]) == ("23", "30")
     second = _fields(scheduler.get_job("ingest:remotive:1"))
@@ -101,7 +102,16 @@ def test_adzuna_enabled_without_keys_is_skipped(
     with structlog.testing.capture_logs() as logs:
         scheduler = _register(_settings(adzuna_app_id=None, adzuna_app_key=None))
     assert scheduler.get_job("ingest:adzuna") is None
+    # Stored jobs must still expire after a source loses its keys or is switched off.
+    assert scheduler.get_job("expire_ttl:adzuna") is not None
     assert any(e["event"] == "source_not_configured" for e in logs)
+
+
+def test_hn_enabled_runs_once_each_morning() -> None:
+    scheduler = _register(_settings(hn_enabled=True, llm_provider="fake"))
+    f = _fields(scheduler.get_job("ingest:hn"))
+    assert (f["hour"], f["minute"]) == ("23", "50")
+    assert scheduler.get_job("ingest:hn:1") is None
 
 
 def _remotive(mutate: object) -> object:

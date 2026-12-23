@@ -45,6 +45,17 @@ Adzuna dashboard text, verbatim: "Plan: Pending activation: 25 test calls". The 
 - HN: public Algolia API; link each posting to its HN comment.
 - Internshala: scraping rules below; listing-card fields only, every card links to the Internshala detail URL.
 
+## Hacker News "Who is hiring" (plan 06-02)
+
+- **Endpoint:** the public Algolia HN API. `search_by_date?tags=story,author_whoishiring` lists the threads (filtered on the title, since it also returns "Who wants to be hired?"), and `items/{id}` returns one thread with all its comments. That is at most 3 or 4 requests a run. No rate limit is documented.
+- **Cadence:** once a day at 23:50 UTC (05:20 IST). Threads younger than 45 days are read, so at most two. A job expires 45 days after the thread date, and 7 days after its comment is deleted.
+- **Size, measured 2026-12-22:** 228 top-level comments in the December thread, 38 of them without a link.
+- **Attribution and job link:** the job link is always the HN comment. It credits the source, always works, and holds the poster's own instructions for applying. The 38 comments without a link would otherwise be lost. A link chosen by the model or copied from a comment could be a phishing page, so no such field exists.
+- **Extraction:** one LLM call per comment, not the batches of 10 in SPEC 7.3. A hostile comment then cannot change another comment's result, and each result is cached by comment id and text. The extra cost is a few cents a month.
+- **Geography:** ADR 0002 applies, with one addition. In this worldwide thread an on-site role in a named place that the rules cannot put in India counts as abroad. The shared rule keeps unknown places, which suits Indian feeds.
+- **Switch:** `HN_ENABLED`, off by default. `ranker hn-estimate` prints the cost first and spends nothing.
+- **Status:** backfill pending 06-12.
+
 ## D-15 scraper rules
 
 Honest User-Agent `RankerBot/0.1 (+https://topfit.duckdns.org; portfolio project)`; robots.txt fetched and obeyed at runtime with `urllib.robotparser`; at most 1 request per 3 seconds per host; no login, CAPTCHA or anti-bot bypass, no proxies or UA rotation, no retries on a refusal; only listing fields plus the source URL are stored; the source is attributed on every card; `purge-source` must work for each source. Internshala's robots.txt disallows query strings, commas, `/job/details/`, `/internship/details/` and search pages, so only `/jobs/<category>-jobs/` and `/internships/<category>-internship/` listing pages are fetched and detail pages never are. Measured with this behaviour on 2026-11-22: 10 category pages, robots fetched once.

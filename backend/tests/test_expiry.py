@@ -381,3 +381,21 @@ async def test_e2e_duplicates_reposts_ghosts(engine: AsyncEngine) -> None:
             )
         ).scalar_one()
     assert (await _run_row(engine, s3.run_id))["ghost_flagged"] == n
+
+
+async def test_source_expiry_wins_and_other_rows_keep_their_date(engine: AsyncEngine) -> None:
+    """A source-provided date replaces posted_at + ttl_days, in both directions."""
+    early = await add_job(engine, "early", posted=NOW - timedelta(days=10))
+    late = await add_job(engine, "late", posted=NOW - timedelta(days=60))
+    plain = await add_job(engine, "plain", posted=NOW - timedelta(days=46))
+    async with engine.begin() as conn:
+        for i, at in ((early, NOW - timedelta(minutes=1)), (late, NOW + timedelta(days=1))):
+            await conn.execute(
+                text("UPDATE jobs SET expires_at = :at WHERE id = :i"), {"at": at, "i": i}
+            )
+    assert await expire_ttl(engine, source="remotive", cfg=CFG, now=NOW, healthy=False) == 2
+    assert [(await job(engine, i))["status"] for i in (early, late, plain)] == [
+        "expired",
+        "active",
+        "expired",
+    ]

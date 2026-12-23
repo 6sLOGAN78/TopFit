@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     chat_max_user_messages: int = 50
     adzuna_app_id: SecretStr | None = None
     adzuna_app_key: SecretStr | None = None
+    # Off by default: reading new HN comments spends LLM money.
+    hn_enabled: bool = False
     admin_token: SecretStr | None = None
     sentry_dsn: SecretStr | None = None
     sentry_environment: str = "development"

@@ -12,6 +12,7 @@
 #   jobicy       23:20 (04:50)           11:20 (16:50)
 #   remotive     23:30 (05:00)           11:30 (17:00)
 #   adzuna       23:40 (05:10)           none (ttl policy; enabled: false while ADR 0001 budget is 0)
+#   hn           23:50 (05:20)           none (ttl policy; off until HN_ENABLED=true)
 # Sweeps (worker/scheduler.py): TTL sweep 00:30 UTC (06:00 IST); enrich backlog 01:30 UTC (07:00 IST).
 #
 # Expiry thresholds (plan 02-11, ING-08), read by ranker.ingest.expiry.ExpiryConfig:
@@ -20,7 +21,10 @@
 #   volume_guard: a run that fetched < ratio x median(fetched of the last `window` succeeded runs)
 #     expires nothing; fewer than `min_history` succeeded runs means cold start, nothing expires.
 #   ttl_days / unseen_days (capped-window feeds): expire by posted age, or by not being seen for
-#     unseen_days while the source had a succeeded run in the last 48 h.
+#     unseen_days while the source had a succeeded run in the last 48 h. A source-provided
+#     expires_at wins over ttl_days. The sweep stores expires_at on every TTL row, so changing
+#     ttl_days later does not affect stored rows. The sweep runs for every enabled ttl source,
+#     also one without keys or switched off by a setting.
 #   board_unseen_days (board sources only): a job not listed for this many days expires, but only
 #     if its board answered OK in the last 48 h; jobs of a dropped board expire on drop. A failing
 #     board or a guard-blocked run expires nothing.
@@ -280,6 +284,21 @@ jobicy:
   schedule:
     - {hour: 23, minute: 20, batch: morning}  # 04:50 IST
     - {hour: 11, minute: 20}                  # 16:50 IST
+
+# Hacker News "Ask HN: Who is hiring?" (plan 06-02, ING-03; ADR 0001). HN_ENABLED (environment) is
+# the real switch: while it is false nothing is fetched or spent, but the TTL sweep still runs, so
+# keep `enabled: true` here. One LLM call per new or edited comment, at most max_comments_per_run
+# per run; unchanged comments come from a cache. Jobs expire ttl_days after the THREAD date.
+# unseen_days removes the jobs of deleted comments. Each job links to its HN comment.
+hn:
+  enabled: true
+  expiry_policy: ttl
+  ttl_days: 45
+  unseen_days: 7
+  max_runs_per_day: 2
+  max_comments_per_run: 400
+  schedule:
+    - {hour: 23, minute: 50, batch: morning}  # 05:20 IST
 
 # Internshala (plan 02-16, D-15; ADR 0001): the only scraper. Listing pages only, never detail
 # pages. Rules enforced in code by ranker.ingest.polite.PoliteFetcher and the path guard in

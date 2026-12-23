@@ -76,7 +76,7 @@ class AnthropicProvider:
                 thinking=thinking,
             )
         except anthropic.BadRequestError as exc:
-            raise LLMOutputInvalid("bad request") from exc
+            raise LLMOutputInvalid("bad request", request_rejected=True) from exc
         except (anthropic.APIConnectionError, anthropic.APIStatusError) as exc:
             raise LLMUnavailable(type(exc).__name__) from exc
         except ValidationError as exc:

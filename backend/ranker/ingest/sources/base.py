@@ -35,6 +35,7 @@ class RawJob(BaseModel):
     region_hint: str | None = None
     category_hint: str | None = None
     posted_at: datetime | None = None
+    expires_at: datetime | None = None  # only when the source knows it; else the TTL sweep decides
     salary_text: str | None = None
     salary_min: float | None = None
     salary_max: float | None = None
@@ -49,11 +50,11 @@ class RawJob(BaseModel):
     company_stage_hint: str | None = None
     skills_hint: list[str] = []
 
-    @field_validator("posted_at")
+    @field_validator("posted_at", "expires_at")
     @classmethod
     def _tz_aware(cls, v: datetime | None) -> datetime | None:
         if v is not None and (v.tzinfo is None or v.tzinfo.utcoffset(v) is None):
-            raise ValueError("posted_at must be timezone-aware")
+            raise ValueError("must be timezone-aware")
         return v
 
 

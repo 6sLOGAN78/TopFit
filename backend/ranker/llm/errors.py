@@ -31,6 +31,9 @@ class LLMOutputInvalid(LLMError):
 
     When the provider still reported billed usage, the token counts (and the provider's own
     USD cost, if it sent one) ride along so the gateway can charge the failed call.
+
+    ``request_rejected`` means the provider refused the request itself (HTTP 400, or 402 for
+    no credits), so no output was produced and the failure says nothing about the input.
     """
 
     def __init__(
@@ -41,8 +44,10 @@ class LLMOutputInvalid(LLMError):
         output_tokens: int | None = None,
         cache_read_tokens: int | None = None,
         cost_usd: Decimal | None = None,
+        request_rejected: bool = False,
     ) -> None:
         super().__init__(message)
+        self.request_rejected = request_rejected
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
         self.cache_read_tokens = cache_read_tokens

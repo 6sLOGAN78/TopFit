@@ -323,7 +323,9 @@ class OpenRouterProvider:
                         if attempt == self._retries:
                             raise LLMUnavailable(f"openrouter status {code}")
                     elif code >= 400:
-                        raise LLMOutputInvalid(f"openrouter bad request ({code})")
+                        raise LLMOutputInvalid(
+                            f"openrouter bad request ({code})", request_rejected=True
+                        )
                     else:
                         return resp
                 await asyncio.sleep(_retry_delay(resp, attempt))

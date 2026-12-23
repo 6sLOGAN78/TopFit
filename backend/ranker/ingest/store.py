@@ -54,6 +54,8 @@ _CONTENT_COLUMNS: tuple[tuple[str, str], ...] = (
     ("skills_text", "text"),
     ("category", "text"),
     ("posted_at", "timestamptz"),
+    # NULL for most sources: changed content clears it and the TTL sweep fills it again.
+    ("expires_at", "timestamptz"),
     ("dedupe_key", "text"),
 )
 _KEY_COLUMNS: tuple[tuple[str, str], ...] = (
