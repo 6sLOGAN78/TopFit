@@ -2,6 +2,7 @@
 
 import json
 import random
+from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -88,20 +89,36 @@ async def enqueue(
         )
 
 
-async def claim(engine: AsyncEngine, worker_id: str, limit: int = 1) -> list[Task]:
+async def claim(
+    engine: AsyncEngine,
+    worker_id: str,
+    limit: int = 1,
+    *,
+    only: Collection[str] | None = None,
+    skip: Collection[str] = (),
+) -> list[Task]:
+    """Claim due tasks, optionally ``only`` these kinds or all but the ``skip`` kinds."""
     async with engine.begin() as conn:
         rows = (
             await conn.execute(
                 text(
                     "WITH c AS (SELECT id FROM tasks WHERE status = 'queued' "
-                    "AND run_after <= now() ORDER BY run_after, id "
+                    "AND run_after <= now() "
+                    "AND (CAST(:only AS text[]) IS NULL OR kind = ANY(CAST(:only AS text[]))) "
+                    "AND kind <> ALL(CAST(:skip AS text[])) "
+                    "ORDER BY run_after, id "
                     "FOR UPDATE SKIP LOCKED LIMIT :n) "
                     "UPDATE tasks t SET status = 'running', attempts = t.attempts + 1, "
                     "locked_at = now(), locked_by = :me, updated_at = now() "
                     "FROM c WHERE t.id = c.id "
                     "RETURNING t.id, t.kind, t.payload, t.attempts, t.max_attempts"
                 ),
-                {"n": limit, "me": worker_id},
+                {
+                    "n": limit,
+                    "me": worker_id,
+                    "only": None if only is None else list(only),
+                    "skip": list(skip),
+                },
             )
         ).all()
     return [

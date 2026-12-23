@@ -2,24 +2,39 @@
 
 import Link from "next/link";
 import { Check, CircleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
 } from "@tanstack/react-query";
 import { guestSession } from "@/lib/session";
 import {
   recommendationsApiRecommendationsGet,
   savedJobsApiSavedGet,
   type Interaction,
+  type JobResult,
 } from "@/lib/api";
 import { createInteractionApiInteractionsPostMutation } from "@/lib/api/@tanstack/react-query.gen";
 import { JobCard } from "../search/job-card";
 import { DegradedNotice } from "../search/degraded-notice";
 import { Button, buttonVariants } from "../ui/button";
 import { SkipDialog } from "./skip-dialog";
+
+/** A saved, skipped or removed job stays in the cached list, marked, so Undo can restore it. */
+type Listed = JobResult & { gone?: boolean };
+
+const DONE: Partial<Record<Interaction["action"], string>> = {
+  save: "Job saved.",
+  skip: "Job skipped.",
+  unsave: "Removed from saved.",
+};
+const REVERSE = { save: "unsave", unsave: "save", skip: "unskip" } as const;
+
+/** A ref that takes focus once, when its element appears. */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 export function JobList({ saved = false }: { saved?: boolean }) {
   const client = useQueryClient();
@@ -30,8 +45,9 @@ export function JobList({ saved = false }: { saved?: boolean }) {
     retry: false,
   });
   const owner = session.data?.user.id;
+  const queryKey = ["private", "jobs", owner, saved ? "saved" : "feed"];
   const jobs = useInfiniteQuery({
-    queryKey: ["private", "jobs", owner, saved ? "saved" : "feed"],
+    queryKey,
     enabled: !!owner,
     gcTime: 0,
     initialPageParam: null as string | number | null,
@@ -54,33 +70,47 @@ export function JobList({ saved = false }: { saved?: boolean }) {
     },
     getNextPageParam: (last) => last.next_cursor,
     retry: false,
+    // A refetch would reorder the list and drop the Undo row. New results come with the next visit.
+    refetchOnReconnect: false,
   });
   const [announcement, setAnnouncement] = useState("");
-  const list = useRef<HTMLDivElement>(null);
-  const next = useRef<number | null>(null);
+  const [last, setLast] = useState<Interaction>();
+  const [restored, setRestored] = useState<number>();
   const mutation = useMutation({
     ...createInteractionApiInteractionsPostMutation(),
-    onSuccess: async (_, variables) => {
-      setAnnouncement(
-        variables.body.action === "save" ? "Job saved." : "Job skipped.",
+    onSuccess: async (_, { body }) => {
+      const undone =
+        body.action === "unskip" || body.action === (saved ? "save" : "unsave");
+      // A page still loading was started from the old list and would bring the job back.
+      const loading = client.isFetching({ queryKey }) > 0;
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<InfiniteData<{ items: Listed[] }>>(
+        queryKey,
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: page.items.map((job) =>
+                job.id === body.job_id ? { ...job, gone: !undone } : job,
+              ),
+            })),
+          },
       );
-      await client.invalidateQueries({ queryKey: ["private", "jobs", owner] });
+      if (loading) void jobs.fetchNextPage();
+      void client.invalidateQueries({
+        queryKey: ["private", "jobs", owner, saved ? "feed" : "saved"],
+      });
+      setLast(undone ? undefined : body);
+      setRestored(undone ? body.job_id : undefined);
+      setAnnouncement(undone ? "" : (DONE[body.action] ?? ""));
     },
   });
-  useEffect(() => {
-    if (!mutation.isSuccess || next.current === null) return;
-    const cards = list.current?.querySelectorAll("article");
-    const target =
-      cards?.[Math.min(next.current, cards.length - 1)] ??
-      list.current?.querySelector("h2");
-    target?.focus();
-    next.current = null;
-  }, [mutation.isSuccess]);
 
   const seen = new Set<number>();
   const pages = jobs.data?.pages ?? [];
   const items = pages
-    .flatMap((p) => p.items)
+    .flatMap((p): Listed[] => p.items)
     .filter((job) => {
       if (seen.has(job.id)) return false;
       seen.add(job.id);
@@ -93,16 +123,12 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   const sessionFailed = session.isError || session.data === null;
   const loading = !sessionFailed && jobs.isPending;
   const failure = sessionFailed || jobs.isError;
-  function submit(body: Interaction, index: number) {
-    next.current = index;
+  function submit(body: Interaction) {
     setAnnouncement("");
     mutation.mutate({ body });
   }
   return (
-    <div
-      ref={list}
-      className="mx-auto flex w-full max-w-[848px] flex-col gap-4 px-4 py-8 md:px-6"
-    >
+    <div className="mx-auto flex w-full max-w-[848px] flex-col gap-4 px-4 py-8 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">
           {saved ? "Saved jobs" : "For you"}
@@ -149,52 +175,93 @@ export function JobList({ saved = false }: { saved?: boolean }) {
           search_log_id:
             first && "search_log_id" in first ? first.search_log_id : null,
         };
+        const retry =
+          mutation.isError && mutation.variables.body.job_id === job.id ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 text-sm"
+            >
+              Couldn’t update this job.
+              <Button
+                ref={focusOnMount}
+                className="h-11"
+                onClick={() => submit(mutation.variables.body)}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : null;
+        if (job.gone) {
+          if (last?.job_id !== job.id) return null;
+          const action = REVERSE[last.action as keyof typeof REVERSE];
+          return (
+            <div
+              key={`undo-${job.id}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2 text-sm"
+            >
+              <p>{DONE[last.action]}</p>
+              {retry ?? (
+                <Button
+                  ref={focusOnMount}
+                  className="h-11"
+                  variant="outline"
+                  disabled={mutation.isPending}
+                  onClick={() => submit({ ...last, action, reason: null })}
+                >
+                  Undo
+                </Button>
+              )}
+            </div>
+          );
+        }
         return (
           <JobCard
             key={job.id}
+            ref={job.id === restored ? focusOnMount : undefined}
             job={job}
             personal
             closed={"closed" in job && job.closed === true}
             actions={
-              saved ? (
-                <span className="flex items-center gap-1 text-sm font-semibold">
-                  <Check aria-hidden="true" className="size-4 text-success" />
-                  Saved
-                </span>
-              ) : (
-                <>
-                  <Button
-                    className="h-11"
-                    variant="outline"
-                    disabled={mutation.isPending}
-                    onClick={() => submit({ ...event, action: "save" }, index)}
-                  >
-                    Save
-                  </Button>
-                  <SkipDialog
-                    title={job.title}
-                    disabled={mutation.isPending}
-                    onConfirm={(reason) =>
-                      submit({ ...event, action: "skip", reason }, index)
-                    }
-                  />
-                  {mutation.isError &&
-                  mutation.variables.body.job_id === job.id ? (
-                    <div
-                      role="alert"
-                      className="flex flex-wrap items-center gap-2 text-sm"
+              <>
+                {saved ? (
+                  <>
+                    <span className="flex items-center gap-1 text-sm font-semibold">
+                      <Check
+                        aria-hidden="true"
+                        className="size-4 text-success"
+                      />
+                      Saved
+                    </span>
+                    <Button
+                      className="h-11"
+                      variant="outline"
+                      disabled={mutation.isPending}
+                      onClick={() => submit({ ...event, action: "unsave" })}
                     >
-                      Couldn’t update this job.
-                      <Button
-                        className="h-11"
-                        onClick={() => submit(mutation.variables.body, index)}
-                      >
-                        Retry
-                      </Button>
-                    </div>
-                  ) : null}
-                </>
-              )
+                      Remove
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      className="h-11"
+                      variant="outline"
+                      disabled={mutation.isPending}
+                      onClick={() => submit({ ...event, action: "save" })}
+                    >
+                      Save
+                    </Button>
+                    <SkipDialog
+                      title={job.title}
+                      disabled={mutation.isPending}
+                      onConfirm={(reason) =>
+                        submit({ ...event, action: "skip", reason })
+                      }
+                    />
+                  </>
+                )}
+                {retry}
+              </>
             }
           />
         );
@@ -236,7 +303,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
       {!failure &&
       !loading &&
       !jobs.hasNextPage &&
-      (!saved || items.length === 0) ? (
+      (!saved || items.every((job) => job.gone)) ? (
         <div className="space-y-3 rounded-xl border p-6">
           <h2 tabIndex={-1} className="text-lg font-semibold">
             {saved ? "No saved jobs yet" : "No more matches"}

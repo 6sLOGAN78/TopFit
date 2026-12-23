@@ -1,4 +1,4 @@
-"""Worker: heartbeat, task consumer and leader-locked scheduler (D-08, OPS-02)."""
+"""Worker: heartbeat, two task consumers and leader-locked scheduler (D-08, OPS-02)."""
 
 import asyncio
 import os
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from ranker.db.engine import create_engine_from_settings
 from ranker.observability import configure_logging, init_sentry
 from ranker.settings import get_settings
-from ranker.tasks.consumer import consume_tasks
+from ranker.tasks.consumer import consume_lanes
 from ranker.tasks.handlers import build_handlers
 from ranker.worker.scheduler import (
     build_scheduler,
@@ -42,7 +42,7 @@ async def run(stop: asyncio.Event | None = None) -> None:
     log.info("worker_started")
 
     consumer = asyncio.create_task(
-        consume_tasks(
+        consume_lanes(
             engine,
             stop,
             build_handlers(settings, engine),

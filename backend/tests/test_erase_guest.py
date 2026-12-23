@@ -121,7 +121,7 @@ async def test_erasure(engine: AsyncEngine, client: TestClient):
             assert ids == [b] or (table in {"tasks", "search_logs"} and set(ids) == {b, None}), (
                 table
             )
-        assert await conn.scalar(text("SELECT count(*) FROM tasks")) == 2
+        assert await conn.scalar(text("SELECT count(*) FROM tasks")) == 3
         assert (
             await conn.scalar(
                 text("SELECT count(*) FROM search_logs WHERE guest_id=:gid"), {"gid": ga}
