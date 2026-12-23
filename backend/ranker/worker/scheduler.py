@@ -34,6 +34,7 @@ ABANDONED_AFTER_HOURS = 2
 PRUNE_SEARCH_STATE = (2, 0)  # 07:30 IST, daily
 COUNTER_RETENTION_DAYS = 2
 SEARCH_LOG_RETENTION_DAYS = 90
+TASK_RETENTION_DAYS = 30
 
 
 async def try_acquire_leader(engine: AsyncEngine) -> AsyncConnection | None:
@@ -142,7 +143,7 @@ async def reap_abandoned_runs(engine: AsyncEngine) -> int:
 
 
 async def prune_search_state(engine: AsyncEngine) -> tuple[int, int]:
-    """Drop rate-limit windows, search logs and opened-job events past retention.
+    """Drop rate-limit windows, finished tasks, search logs and opened-job events past retention.
 
     Seen jobs leave with their log. An open would outlive it and mean nothing on its own.
     Returns (counters, logs).
@@ -154,6 +155,13 @@ async def prune_search_state(engine: AsyncEngine) -> tuple[int, int]:
                 "WHERE window_start < now() - make_interval(days => :d)"
             ),
             {"d": COUNTER_RETENTION_DAYS},
+        )
+        await conn.execute(
+            text(
+                "DELETE FROM tasks WHERE status IN ('done','dead') "
+                "AND updated_at < now() - make_interval(days => :d)"
+            ),
+            {"d": TASK_RETENTION_DAYS},
         )
         await conn.execute(
             text(
