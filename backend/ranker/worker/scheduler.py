@@ -16,6 +16,7 @@ from ranker.ingest.sources import (
     get_adapter_factory,
     registered_sources,
 )
+from ranker.services.log_budget import enforce_budget
 from ranker.settings import Settings
 from ranker.tasks.queue import enqueue, reap_expired_leases
 
@@ -145,6 +146,7 @@ async def reap_abandoned_runs(engine: AsyncEngine) -> int:
 async def prune_search_state(engine: AsyncEngine) -> tuple[int, int]:
     """Drop rate-limit windows, finished tasks, search logs and opened-job events past retention.
 
+    Logs also go earlier, oldest first, when all of them together pass their size budget.
     Seen jobs leave with their log. An open would outlive it and mean nothing on its own.
     Returns (counters, logs).
     """
@@ -174,8 +176,9 @@ async def prune_search_state(engine: AsyncEngine) -> tuple[int, int]:
             text("DELETE FROM search_logs WHERE created_at < now() - make_interval(days => :d)"),
             {"d": SEARCH_LOG_RETENTION_DAYS},
         )
+        trimmed = await enforce_budget(conn)
     n_counters = int(counters.rowcount)  # pyright: ignore[reportAttributeAccessIssue]
-    n_logs = int(logs.rowcount)  # pyright: ignore[reportAttributeAccessIssue]
+    n_logs = int(logs.rowcount) + trimmed  # pyright: ignore[reportAttributeAccessIssue]
     log.info("search_state_pruned", counters=n_counters, search_logs=n_logs)
     return n_counters, n_logs
 

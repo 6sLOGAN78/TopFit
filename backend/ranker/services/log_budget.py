@@ -1,13 +1,16 @@
 """How much disk the search logs use, and what that means after 90 days (OPS-08).
 
-The measurements are read-only. ``docs/operations/retention.md`` holds the results and the decision.
+``docs/operations/retention.md`` holds the measurements and the decision to add the guard below.
 """
 
 import math
 from typing import Any
 
+import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
+
+log = structlog.get_logger("ranker.services.log_budget")
 
 GIB = 1024**3
 RETENTION_DAYS = 90
@@ -58,6 +61,21 @@ _SIZES = text("""
     FROM pg_class c WHERE c.oid = to_regclass(:name)
 """)
 
+LIVE_BUDGET_BYTES = GIB
+# Cursors live for 24 hours, and a week keeps recent match reasons and seen jobs usable.
+MIN_AGE_DAYS = 7
+# Stored bytes to bytes on disk: a straight line through the measured guest and personal rows.
+_LIVE = f"(1.05 * ({STORED_SQL['search_logs']}) + 600)"
+LIVE_SQL = text(f"SELECT coalesce(sum({_LIVE}),0)::bigint FROM search_logs")  # noqa: S608
+_DELETE_OLDEST = text(f"""
+    DELETE FROM search_logs l USING (
+        SELECT id AS old, sum({_LIVE}) OVER (ORDER BY created_at DESC,id DESC) AS up_to_here
+        FROM search_logs
+    ) s
+    WHERE l.id = s.old AND s.up_to_here > :budget
+      AND l.created_at < now() - make_interval(days => :floor)
+""")  # noqa: S608 - only module constants are interpolated
+
 
 def project(bytes_per_row: float, per_day: int, days: int) -> int:
     """Bytes on disk after ``days`` of ``per_day`` rows, rounded up."""
@@ -104,6 +122,25 @@ async def measure_logs(conn: AsyncConnection) -> dict[str, Any]:
         overhead = round((sizes["total_bytes"] - stored) / n, 1) if n else None
         report[name] = {**extra, "rows": n, "overhead_per_row": overhead, **sizes}
     return report
+
+
+async def enforce_budget(conn: AsyncConnection, budget: int | None = None) -> int:
+    """Delete the oldest logs until the rest fit the budget. Returns how many went.
+
+    It adds up the rows that exist and never looks at the size of the files: a delete leaves free
+    space inside them, so a guard that read their size would delete more every day.
+    """
+    budget = LIVE_BUDGET_BYTES if budget is None else budget
+    if int(await conn.scalar(LIVE_SQL)) <= budget:
+        return 0
+    result = await conn.execute(_DELETE_OLDEST, {"budget": budget, "floor": MIN_AGE_DAYS})
+    deleted = int(result.rowcount)  # pyright: ignore[reportAttributeAccessIssue]
+    left = int(await conn.scalar(LIVE_SQL))
+    if deleted:
+        log.info("search_logs_trimmed", deleted=deleted, live_bytes=left, budget_bytes=budget)
+    if left > budget:
+        log.warning("search_logs_over_budget", live_bytes=left, budget_bytes=budget)
+    return deleted
 
 
 async def logs_report(conn: AsyncConnection, per_day: int) -> dict[str, Any]:
