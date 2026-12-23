@@ -129,11 +129,17 @@ export function SettingsSheet() {
   );
 }
 
-export function PrivacyControls({ onErase }: { onErase?: () => void }) {
+export function PrivacyControls({
+  onErase,
+  heading: Heading = "h3",
+}: {
+  onErase?: () => void;
+  heading?: "h2" | "h3";
+}) {
   const [note, setNote] = useState("");
   return (
     <section className="grid gap-3">
-      <h3 className="font-semibold">Your data</h3>
+      <Heading className="font-semibold">Your data</Heading>
       <Deletion
         account={false}
         done={() =>
@@ -173,6 +179,8 @@ function Deletion({ account, done }: { account: boolean; done: () => void }) {
           throwOnError: true,
         });
         clearGuestSession();
+        // Stops chat streams and empties the chat before the caches go.
+        window.dispatchEvent(new Event("rk:private-data-cleared"));
         client.clear();
         router.replace("/");
       } else await deleteResumeApiProfileResumeDelete({ throwOnError: true });
