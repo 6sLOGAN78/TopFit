@@ -1,9 +1,9 @@
 # Accessibility and layout audit (web)
 
 - **Date:** 2026-12-23
-- **Tested commit:** `c37c49f`
+- **Tested commit:** `a8ade9b`
 - **Command:** `make web-a11y` (or `npm run test:a11y` in `web/`). First time: `npx playwright install chromium`.
-- **Result:** 276 of 276 tests passed. No exceptions and no `test.fixme`.
+- **Result:** 306 of 306 tests passed. No exceptions and no `test.fixme`.
 
 This is an automated check of the cases below. It is not a conformance claim; see [Limits](#limits).
 
@@ -32,15 +32,15 @@ This is an automated check of the cases below. It is not a conformance claim; se
 |---|---|---|---|---|
 | `/` search | initial, results, empty, degraded, loading | 30 | 10 | 20 |
 | `/onboarding` | upload, review draft | 12 | 4 | 8 |
-| `/feed` | populated, empty, degraded | 18 | 6 | 12 |
-| `/saved` | populated, empty | 12 | 4 | 8 |
+| `/feed` | populated, empty, degraded, skipped with Undo | 24 | 8 | 16 |
+| `/saved` | populated, empty, removed with Undo | 18 | 6 | 12 |
 | `/chat` | new, streamed reply with jobs, degraded ranking, model unavailable, interrupted | 30 | 10 | 20 |
 | `/profile` | memories, no memories, delete-memory dialog | 18 | 6 | 8 |
-| **Total** | 20 states | **120** | **40** | **76** |
+| **Total** | 22 states | **132** | **44** | **84** |
 
 The delete-memory dialog is walked in the dialog tests instead.
 
-The other 40 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets (12), chat layout (2).
+The other 46 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets (16), chat layout (2), and skip then undo with a fast and a slow reply (2): focus goes to Undo after the dialog closes, and back to the card after Undo.
 
 ## Results
 
