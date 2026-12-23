@@ -23,7 +23,7 @@ readonly TOLERANCE_PERCENT=2
 readonly CONFINED=(--security-opt no-new-privileges --cap-drop ALL)
 
 # Global, because the exit trap needs them after main has returned.
-run="" step="" password="" secret=""
+run="" step="" password="" secret="" work=""
 
 die() {
   echo "$*" >&2
@@ -48,6 +48,7 @@ cleanup() {
   local rc=$? name left=0
   trap - EXIT
   set +e
+  if [ -n "$work" ]; then rm -rf "$work"; fi
   for name in "$run-api" "$run-db"; do
     if exists container "$name"; then docker rm -f "$name" > /dev/null; fi
     if exists container "$name"; then left=1; fi
@@ -65,26 +66,33 @@ cleanup() {
   exit "$rc"
 }
 
-manifest() { jq -er "$1" "$dir/manifest.json"; }
+# Reads the checked copy, never the file from the backup.
+manifest() { jq -er "$1" "$work/manifest.json"; }
 
 decrypt() { age -d -i "$identity" "$dir/$1"; }
 
 query() { docker exec "$run-db" psql -X -A -t -v ON_ERROR_STOP=1 -U ranker -d ranker -c "$1"; }
 
 # Every field this script uses must look exactly right before it is used or printed: bash runs
-# commands hidden in a "number" that reaches arithmetic. \A and \z also refuse extra lines.
+# commands hidden in a "number" that reaches arithmetic. The file must hold exactly one JSON
+# document, and what passes is written to a new file, so nothing unchecked can be read later.
 check_manifest() {
-  jq -e '
+  jq -s '
     def text(pattern): type == "string" and test(pattern);
     def count: type == "number" and (tostring | test("\\A[0-9]{1,15}\\z"));
-    (.created_at | text("\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\\z")) and
-    (.alembic_revision | text("\\A[0-9a-z_]{1,32}\\z")) and
-    (.server_version | text("\\A[0-9A-Za-z .()+~:-]{1,80}\\z")) and
-    all(.row_counts.jobs, .row_counts.users, .row_counts.search_logs; count) and
-    all(.files["db.dump.age", "session-secret.age"];
-      (.bytes | count) and (.sha256 | text("\\A[0-9a-f]{64}\\z")))
-  ' "$dir/manifest.json" > /dev/null 2>&1 || die "the manifest is not valid"
+    if length == 1 and (.[0] |
+      (.created_at | text("\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\\z")) and
+      (.alembic_revision | text("\\A[0-9a-z_]{1,32}\\z")) and
+      (.server_version | text("\\A[0-9A-Za-z .()+~:-]{1,80}\\z")) and
+      all(.row_counts.jobs, .row_counts.users, .row_counts.search_logs; count) and
+      all(.files["db.dump.age", "session-secret.age"];
+        (.bytes | count) and (.sha256 | text("\\A[0-9a-f]{64}\\z"))))
+    then .[0] | {created_at, alembic_revision, server_version, row_counts, files}
+    else error("invalid") end
+  ' "$dir/manifest.json" > "$work/manifest.json" 2>/dev/null || die "the manifest is not valid"
 }
+
+is_count() { [[ "$1" =~ ^[0-9]{1,15}$ ]]; }
 
 check_files() {
   local name
@@ -141,7 +149,9 @@ compare() {
   for table in jobs users search_logs; do
     expected="$(manifest ".row_counts.$table")"
     actual="$(query "SELECT count(*) FROM $table")"
-    [[ "$actual" =~ ^[0-9]{1,15}$ ]] || die "$table has no usable row count"
+    # Checked again right before the arithmetic. 10# keeps a leading zero from meaning octal.
+    is_count "$expected" && is_count "$actual" || die "$table has no usable row count"
+    expected=$((10#$expected)) actual=$((10#$actual))
     echo "  $table: $actual rows, manifest $expected"
     diff=$((actual > expected ? actual - expected : expected - actual))
     ((diff * 100 <= expected * TOLERANCE_PERCENT)) || die "$table differs by more than $TOLERANCE_PERCENT%"
@@ -209,6 +219,7 @@ main() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   step="checksums"
+  work="$(mktemp -d)"
   check_files
   step="decrypt with this key"
   secret="$(decrypt session-secret.age | sed -n 's/^SESSION_SECRET=//p')"

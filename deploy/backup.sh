@@ -102,6 +102,7 @@ SELECT json_build_object(
 SQL
   local need free
   need="$(jq -e '.database_bytes' "$WORK/facts.json")"
+  [[ "$need" =~ ^[0-9]{1,15}$ ]] || die "the database size is not a number"
   free="$(df --output=avail -B1 . | tail -n1)"
   ((free > need + SPARE_BYTES)) || die "not enough free disk: $free bytes, need $((need + SPARE_BYTES))"
 }
@@ -133,7 +134,7 @@ write_manifest() {
 publish() {
   local upload_url name expected
   api POST "$RELEASES" --data-binary "{\"tag_name\":\"$tag\",\"name\":\"$tag\",\"draft\":true}"
-  draft_id="$(jq -er '.id' "$WORK/response")"
+  draft_id="$(jq -er '.id | numbers' "$WORK/response")"
   upload_url="$(jq -er '.upload_url | sub("\\{.*$"; "")' "$WORK/response")"
   for name in "${FILES[@]}"; do
     # -T streams the file; --data-binary would load all of it into memory.

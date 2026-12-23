@@ -755,49 +755,129 @@ esac
 """
 
 
+def drill_with_manifest(
+    server: Server, root: Path, write: Callable[[dict[str, Any], str], str]
+) -> tuple[subprocess.CompletedProcess[str], bool]:
+    """Run the drill against a fake Docker. `write` gets a valid manifest and a value that runs
+    a command if bash evaluates it. Returns the run and whether that command was executed."""
+    executable(server.bin / "docker", DRILL_DOCKER)
+    folder, pwned, log = root / "backup", root / "PWNED", root / "docker.log"
+    folder.mkdir()
+    log.touch()
+    files: dict[str, Any] = {}
+    for name, content in (("db.dump.age", b"dump"), ("session-secret.age", b"SESSION_SECRET=x")):
+        path = folder / name
+        with path.open("wb") as out:
+            subprocess.run(
+                [server.age_bin / "age", "-r", public_key(server.identity)],
+                input=content,
+                stdout=out,
+                check=True,
+            )
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        files[name] = {"sha256": digest, "bytes": path.stat().st_size}
+    manifest = json.loads(json.dumps(GOOD_MANIFEST | {"files": files}))
+    # `expected` is set in the script, so its subscript is evaluated even under `set -u`.
+    (folder / "manifest.json").write_text(write(manifest, f"expected[$(touch {pwned})]"))
+    done = sh(
+        *(DEPLOY / "restore-drill.sh", "--backup", folder, "--image", "x"),
+        *("--identity", server.identity),
+        env=server.env | {"DOCKER_LOG": str(log)},
+        check=False,
+    )
+    started = re.search(r"^(run|network create|volume create)", log.read_text(), re.M)
+    refused = re.search("the manifest is not valid|is missing or empty", done.stderr)
+    assert bool(started) is not bool(refused)
+    return done, pwned.exists()
+
+
+def test_drill_accepts_the_valid_manifest(server: Server, tmp_path: Path) -> None:
+    """Keeps the tests below honest: without an attack, the same input gets past the counts."""
+    done, _ = drill_with_manifest(server, tmp_path, lambda good, _: json.dumps(good))
+    assert "search_logs: 5 rows, manifest 5" in done.stdout
+    assert "DRILL FAILED at: start the app" in done.stderr
+
+
+FIELDS: list[tuple[str, ...]] = [
+    ("row_counts", "jobs"),
+    ("row_counts", "users"),
+    ("row_counts", "search_logs"),
+    ("files", "db.dump.age", "bytes"),
+    ("files", "db.dump.age", "sha256"),
+    ("alembic_revision",),
+    ("created_at",),
+    ("server_version",),
+]
+
+
+def with_value(manifest: dict[str, Any], field: tuple[str, ...], value: Any) -> dict[str, Any]:
+    changed = json.loads(json.dumps(manifest))
+    target = changed
+    for part in field[:-1]:
+        target = target[part]
+    target[field[-1]] = value
+    return changed
+
+
+@pytest.mark.parametrize("field", FIELDS, ids=".".join)
+def test_drill_never_runs_what_a_manifest_says(
+    server: Server, tmp_path: Path, field: tuple[str, ...]
+) -> None:
+    done, executed = drill_with_manifest(
+        server, tmp_path, lambda good, bad: json.dumps(with_value(good, field, bad))
+    )
+    assert not executed
+    assert "the manifest is not valid" in done.stderr
+
+
+JOBS = ("row_counts", "jobs")
+
+
 @pytest.mark.parametrize(
-    "path",
+    "write",
     [
-        "row_counts.jobs",
-        "row_counts.users",
-        "row_counts.search_logs",
-        "files.db.dump#age.bytes",
-        "files.db.dump#age.sha256",
-        "alembic_revision",
-        "created_at",
-        "server_version",
+        lambda good, bad: json.dumps(with_value(good, JOBS, bad)) + "\n" + json.dumps(good),
+        # Without readable checksums only the valid document answers the checksum comparison, and
+        # "+" joins the two row counts into one expression.
+        lambda good, bad: (
+            json.dumps(with_value(good, JOBS, bad + "+") | {"files": 5}) + "\n" + json.dumps(good)
+        ),
+        lambda good, bad: json.dumps(good) + "\n" + json.dumps(with_value(good, JOBS, bad)),
+        lambda good, _: json.dumps(good) * 2,
+        lambda good, _: "[" + json.dumps(good) + "]",
+        lambda good, _: "",
+        lambda good, _: "\n",
+        lambda good, bad: json.dumps(good).replace('"jobs": 5', f'"jobs": 5, "jobs": "{bad}"'),
+    ],
+    ids=[
+        "hostile then valid",
+        "hostile without files then valid",
+        "valid then hostile",
+        "valid twice",
+        "in a list",
+        "empty",
+        "blank",
+        "duplicate key, hostile last",
     ],
 )
-def test_drill_never_runs_what_a_manifest_says(
-    server: Server, tmp_path: Path, age_bin: Path, identity: Path, path: str
+def test_drill_takes_exactly_one_manifest(
+    server: Server, tmp_path: Path, write: Callable[[dict[str, Any], str], str]
 ) -> None:
-    executable(server.bin / "docker", DRILL_DOCKER)
-    folder, pwned = tmp_path / "backup", tmp_path / "PWNED"
-    folder.mkdir()
-    recipient = public_key(identity)
-    files = {}
-    for name, content in (("db.dump.age", "dump"), ("session-secret.age", "SESSION_SECRET=x")):
-        data = sh(age_bin / "age", "-r", recipient, input=content.encode(), text=False).stdout
-        (folder / name).write_bytes(data)  # pyright: ignore[reportArgumentType]
-        digest = hashlib.sha256(data).hexdigest()  # pyright: ignore[reportArgumentType]
-        files[name] = {"sha256": digest, "bytes": len(data)}
-    manifest = json.loads(json.dumps(GOOD_MANIFEST | {"files": files}))
-    *parents, last = [
-        part.replace("#", ".") for part in path.replace("db.dump", "db#dump").split(".")
-    ]
-    target = manifest
-    for part in parents:
-        target = target[part]
-    target[last] = f"expected[$(touch {pwned})]"
-    (folder / "manifest.json").write_text(json.dumps(manifest))
-    log = tmp_path / "docker.log"
-    done = sh(DEPLOY / "restore-drill.sh", "--backup", folder, "--image", "x", "--identity",
-              identity, env=server.env | {"DOCKER_LOG": str(log)}, check=False)  # fmt: skip
-    assert not pwned.exists()
+    done, executed = drill_with_manifest(server, tmp_path, write)
+    assert not executed
     assert done.returncode != 0
-    assert "the manifest is not valid" in done.stderr
-    # Refused before a container exists.
-    assert not re.search(r"^(run|network create|volume create)", log.read_text(), re.M)
+    assert re.search("the manifest is not valid|manifest.json is missing or empty", done.stderr)
+
+
+def test_drill_uses_the_value_it_checked_when_a_key_is_repeated(
+    server: Server, tmp_path: Path
+) -> None:
+    def write(good: dict[str, Any], bad: str) -> str:
+        return json.dumps(good).replace('"jobs": 5', f'"jobs": "{bad}", "jobs": 5')
+
+    done, executed = drill_with_manifest(server, tmp_path, write)
+    assert not executed
+    assert "jobs: 5 rows, manifest 5" in done.stdout
 
 
 class Rehearsal:
