@@ -3,6 +3,10 @@
 Jobs are never hard-deleted. Every expiry records ``expired_by_run_id`` so a bad run can be
 undone with :func:`reactivate_run`. All SQL is set-based with bound parameters only.
 
+TTL expiry, board drops and reactivation regroup duplicates in their own transaction. Absence
+and stale-board expiry run inside an ingest run, whose signals step regroups afterwards in a
+separate transaction; a crash in between is repaired by the daily ``sweep_dedupe``.
+
 Board sources (Greenhouse, Lever, Ashby) add two rules on top of per-board absence expiry:
 
 - A dropped board (a 404, or two empty weekly rechecks) is no longer a complete scope, so its
@@ -15,7 +19,7 @@ Board sources (Greenhouse, Lever, Ashby) add two rules on top of per-board absen
   expires nothing, so an outage can never empty the index.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -24,6 +28,18 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ranker.ingest.dedupe import recompute_dedupe
+
+
+async def _change_and_regroup(conn: AsyncConnection, sql: str, params: Mapping[str, object]) -> int:
+    """Run a status UPDATE that returns dedupe keys, then regroup them in the same transaction.
+
+    Without this a live duplicate stays hidden behind its expired canonical row (ING-10).
+    Returns the number of rows the UPDATE changed.
+    """
+    keys = [str(r[0]) for r in await conn.execute(text(sql), params)]
+    if keys:
+        await recompute_dedupe(conn, keys)
+    return len(keys)
 
 
 class VolumeGuard(BaseModel):
@@ -126,16 +142,16 @@ async def expire_dropped_board(
     conn: AsyncConnection, *, source: str, slug: str, run_id: int
 ) -> int:
     """Expire the active jobs of one board that is ``dropped`` in the registry. Returns expired."""
-    result = await conn.execute(
-        text(
+    return await _change_and_regroup(
+        conn,
+        (
             "UPDATE jobs SET status = 'expired', expired_by_run_id = :run_id "
             "WHERE source = :source AND source_scope = :slug AND status = 'active' "
             "AND EXISTS (SELECT 1 FROM source_boards b WHERE b.ats = :source "
-            "AND b.slug = :slug AND b.status = 'dropped')"
+            "AND b.slug = :slug AND b.status = 'dropped') RETURNING dedupe_key"
         ),
         {"source": source, "slug": slug, "run_id": run_id},
     )
-    return int(result.rowcount)  # pyright: ignore[reportAttributeAccessIssue]
 
 
 async def expire_stale_board_jobs(
@@ -191,16 +207,14 @@ async def _expire_ttl(
         ),
         {"source": source, "ttl": cfg.ttl_days},
     )
-    total = (
-        await conn.execute(
-            text(
-                "UPDATE jobs SET status = 'expired', expired_by_run_id = :run_id "
-                "WHERE source = :source AND status = 'active' "
-                "AND COALESCE(posted_at, first_seen_at) < :now - make_interval(days => :ttl)"
-            ),
-            {"source": source, "run_id": run_id, "now": now, "ttl": cfg.ttl_days},
-        )
-    ).rowcount  # pyright: ignore[reportAttributeAccessIssue]
+    total = await _change_and_regroup(
+        conn,
+        "UPDATE jobs SET status = 'expired', expired_by_run_id = :run_id "
+        "WHERE source = :source AND status = 'active' "
+        "AND COALESCE(posted_at, first_seen_at) < :now - make_interval(days => :ttl) "
+        "RETURNING dedupe_key",
+        {"source": source, "run_id": run_id, "now": now, "ttl": cfg.ttl_days},
+    )
     if cfg.unseen_days is not None:
         if healthy is None:
             healthy = bool(
@@ -216,17 +230,15 @@ async def _expire_ttl(
                 ).scalar_one()
             )
         if healthy:
-            total += (
-                await conn.execute(
-                    text(
-                        "UPDATE jobs SET status = 'expired', expired_by_run_id = :run_id "
-                        "WHERE source = :source AND status = 'active' "
-                        "AND last_seen_at < :now - make_interval(days => :unseen)"
-                    ),
-                    {"source": source, "run_id": run_id, "now": now, "unseen": cfg.unseen_days},
-                )
-            ).rowcount  # pyright: ignore[reportAttributeAccessIssue]
-    return int(total)
+            total += await _change_and_regroup(
+                conn,
+                "UPDATE jobs SET status = 'expired', expired_by_run_id = :run_id "
+                "WHERE source = :source AND status = 'active' "
+                "AND last_seen_at < :now - make_interval(days => :unseen) "
+                "RETURNING dedupe_key",
+                {"source": source, "run_id": run_id, "now": now, "unseen": cfg.unseen_days},
+            )
+    return total
 
 
 async def expire_ttl(
@@ -252,14 +264,12 @@ async def expire_ttl(
 async def reactivate_run(engine: AsyncEngine, run_id: int) -> int:
     """Undo every expiry made by ``run_id`` (recovery from a bad run)."""
     async with engine.begin() as conn:
-        result = await conn.execute(
-            text(
-                "UPDATE jobs SET status = 'active', missed_runs = 0, expired_by_run_id = NULL "
-                "WHERE expired_by_run_id = :run_id AND status = 'expired'"
-            ),
+        return await _change_and_regroup(
+            conn,
+            "UPDATE jobs SET status = 'active', missed_runs = 0, expired_by_run_id = NULL "
+            "WHERE expired_by_run_id = :run_id AND status = 'expired' RETURNING dedupe_key",
             {"run_id": run_id},
         )
-        return int(result.rowcount)  # pyright: ignore[reportAttributeAccessIssue]
 
 
 async def purge_source(engine: AsyncEngine, source: str) -> int:

@@ -28,6 +28,7 @@ from ranker.evals.agent_eval import (
     run_eval,
     summary_text,
 )
+from ranker.evals.dedupe_report import dedupe_report, report_text
 from ranker.evals.grading import (
     agreement_report,
     blind_review,
@@ -914,6 +915,26 @@ def runs_report_cmd(
     """Print one JSON line per recent ingest run with the D-20 quality counters."""
     configure_logging(get_settings().log_level)
     raise typer.Exit(asyncio.run(_runs_report(since_hours)))
+
+
+async def _report_dedupe(as_json: bool) -> int:
+    engine = create_engine_from_settings(get_settings())
+    try:
+        async with engine.connect() as conn:
+            report = await dedupe_report(conn)
+    finally:
+        await engine.dispose()
+    typer.echo(json.dumps(report) if as_json else report_text(report))
+    return 0
+
+
+@app.command("report-dedupe")
+def report_dedupe_cmd(
+    as_json: Annotated[bool, typer.Option("--json", help="Full report with every pair")] = False,
+) -> None:
+    """Report merged duplicates, suspected false merges and suspected misses. Read-only."""
+    configure_logging(get_settings().log_level)
+    raise typer.Exit(asyncio.run(_report_dedupe(as_json)))
 
 
 if __name__ == "__main__":

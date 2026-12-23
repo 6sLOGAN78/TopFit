@@ -28,6 +28,7 @@ SCHEDULER_LOCK_KEY = 727274
 MORNING_START = time(21, 30)  # 03:00 IST
 MORNING_LATEST_START = time(0, 0)  # 05:30 IST
 TTL_SWEEP = (0, 30)  # 06:00 IST, after the morning batch
+DEDUPE_SWEEP = (0, 45)  # 06:15 IST, after the TTL sweep
 ENRICH_BACKLOG = (1, 30)  # 07:00 IST
 ABANDONED_AFTER_HOURS = 2
 PRUNE_SEARCH_STATE = (2, 0)  # 07:30 IST, daily
@@ -110,6 +111,10 @@ async def _enqueue_expire_ttl(engine: AsyncEngine, source: str) -> None:
 
 async def _enqueue_boards_recheck(engine: AsyncEngine) -> None:
     await enqueue(engine, "boards_recheck", {}, dedupe_key="boards_recheck")
+
+
+async def _enqueue_dedupe_sweep(engine: AsyncEngine) -> None:
+    await enqueue(engine, "dedupe_sweep", {}, dedupe_key="dedupe_sweep")
 
 
 async def _enqueue_backlog(engine: AsyncEngine) -> None:
@@ -204,6 +209,13 @@ def register_source_jobs(
                 id=f"expire_ttl:{name}",
                 replace_existing=True,
             )
+    scheduler.add_job(  # pyright: ignore[reportUnknownMemberType]
+        _enqueue_dedupe_sweep,
+        _cron(*DEDUPE_SWEEP),
+        args=[engine],
+        id="dedupe_sweep",
+        replace_existing=True,
+    )
     scheduler.add_job(  # pyright: ignore[reportUnknownMemberType]
         _enqueue_boards_recheck,
         _cron(1, 0, "sun"),  # Sunday 06:30 IST, after the D-17 morning read

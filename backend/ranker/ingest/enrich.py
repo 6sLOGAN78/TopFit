@@ -15,6 +15,8 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from ranker.ingest.dedupe import recompute_dedupe
+from ranker.ingest.hashing import dedupe_key
 from ranker.llm.client import LLMGateway
 from ranker.llm.errors import BudgetExceeded, LLMUnavailable
 from ranker.llm.providers import MessageParam
@@ -56,7 +58,10 @@ def needs_enrichment_sql() -> str:
 async def apply_enrichment(
     conn: AsyncConnection, job_id: int, content_hash: str, result: JobEnrichment
 ) -> bool:
-    """Fill only columns still ``unknown``, only for the same content_hash."""
+    """Fill only columns still ``unknown``, only for the same content_hash.
+
+    Seniority is part of the dedupe key, so filling it moves the row to its new group.
+    """
     res = await conn.execute(
         text(
             "UPDATE jobs SET "
@@ -68,7 +73,9 @@ async def apply_enrichment(
             "WHERE id = :id AND content_hash = :h AND status = 'active' AND ("
             "(remote_type = 'remote' AND remote_eligibility = 'unknown' AND :elig <> 'unknown') "
             "OR (seniority = 'unknown' AND :sen <> 'unknown') "
-            "OR (employment_type = 'unknown' AND :emp <> 'unknown'))"
+            "OR (employment_type = 'unknown' AND :emp <> 'unknown')) "
+            "RETURNING old.seniority, new.seniority, title, city, remote_type, dedupe_key, "
+            "(SELECT c.normalized_name FROM companies c WHERE c.id = jobs.company_id)"
         ),
         {
             "id": job_id,
@@ -78,7 +85,20 @@ async def apply_enrichment(
             "emp": result.employment_type,
         },
     )
-    return res.rowcount > 0
+    row = res.first()
+    if row is None:
+        return False
+    before, after, title, city, remote_type, old_key, company = row
+    # Without a company the key cannot be rebuilt; purged rows have no group.
+    if before == after or company is None or str(old_key).startswith("purged:"):
+        return True
+    new_key = dedupe_key(str(company), str(title), str(after), str(city or remote_type))
+    if new_key != old_key:
+        await conn.execute(
+            text("UPDATE jobs SET dedupe_key = :k WHERE id = :id"), {"k": new_key, "id": job_id}
+        )
+        await recompute_dedupe(conn, [str(old_key), new_key])
+    return True
 
 
 async def enqueue_enrichment(
