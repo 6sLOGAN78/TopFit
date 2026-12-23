@@ -8,6 +8,7 @@ import type {
   DonePayload,
   ErrorPayload,
   GuestSession,
+  JobDetail,
   JobResult,
   JobsPayload,
   MemoryView,
@@ -26,6 +27,15 @@ export const MATRIX = {
   saved: ["populated", "empty", "removed"],
   chat: ["new", "streamed", "degraded", "unavailable", "interrupted"],
   profile: ["memories", "no-memories", "delete-dialog"],
+  "/jobs": [
+    "search-match",
+    "profile-match",
+    "guest",
+    "closed",
+    "not-found",
+    "loading",
+    "error",
+  ],
 } as const;
 
 export type Route_ = keyof typeof MATRIX;
@@ -238,6 +248,82 @@ function saved(empty: boolean): SavedPage {
   };
 }
 
+/** The search log behind the "search-match" link. */
+export const LOG_ID = "2f8fad5b-d9cb-469f-a165-70867728950e";
+
+const FEATURES: [string, number, number][] = [
+  ["sem", 0.181, 0.22],
+  ["lex", 0.08, 0.08],
+  ["skill", 0.133, 0.2],
+  ["role", 0.094, 0.12],
+  ["seniority", 0.1, 0.1],
+  ["location", 0.024, 0.08],
+  ["salary", 0.025, 0.05],
+  ["recency", 0.031, 0.05],
+  ["pref", 0.05, 0.05],
+  ["feedback", 0.025, 0.05],
+];
+
+function match(basis: "search" | "profile"): JobDetail["match"] {
+  const omitted = basis === "profile" ? ["sem", "lex", "feedback"] : [];
+  return {
+    basis,
+    fit_label: basis === "search" ? "Good fit" : null,
+    reasons: ["Matches Python, PostgreSQL", "Matches your seniority"],
+    missing_skills: ["AWS", "Kubernetes"],
+    concerns: ["Salary range falls below your minimum"],
+    features: FEATURES.filter(([name]) => !omitted.includes(name)).map(
+      ([name, contribution, maximum]) => ({ name, contribution, maximum }),
+    ),
+    omitted,
+  };
+}
+
+function detail(state: RouteState): JobDetail {
+  const closed = state === "closed";
+  const base = job(closed ? 2 : 1);
+  const source = {
+    job_id: base.id,
+    source: base.source,
+    source_display_name: base.source_display_name,
+    url: base.url,
+  };
+  return {
+    job: base,
+    description: [
+      "About the role",
+      "You will build and run the payments platform with a small team.\n- Design APIs in Python\n- Keep PostgreSQL fast",
+      // Must appear as written, and neither run nor widen the page.
+      '<script>document.title = "run"</script><img src="x" onerror="alert(1)"> [apply](https://example.com/x)',
+      `https://example.com/${"averylongpath".repeat(12)}`,
+    ].join("\n\n"),
+    description_truncated: closed,
+    status: closed ? "closed" : "open",
+    canonical_id: base.id,
+    sources: [
+      ...(closed ? [] : [source]),
+      {
+        ...source,
+        job_id: 3,
+        source: "greenhouse",
+        source_display_name: "Greenhouse",
+      },
+      {
+        ...source,
+        job_id: 4,
+        source: "hn",
+        source_display_name: "Hacker News",
+      },
+    ],
+    match:
+      state === "search-match"
+        ? match("search")
+        : state === "profile-match"
+          ? match("profile")
+          : null,
+  };
+}
+
 /** Call before `page.goto`. Anything unexpected is pushed to `problems`. */
 export async function installMocks<R extends Route_>(
   page: Page,
@@ -265,6 +351,24 @@ export async function installMocks<R extends Route_>(
         // Never answered: the skeleton stays for as long as the checks take.
         if (state === "loading") return;
         return json(search(state));
+      case "GET /api/jobs/{id}":
+        if (state === "loading") return;
+        if (state === "not-found" || state === "error")
+          return request.fulfill({
+            status: state === "error" ? 503 : 404,
+            json: {
+              error: {
+                code: state === "error" ? "unavailable" : "not_found",
+                message: "",
+              },
+            },
+          });
+        if (
+          state === "search-match" &&
+          url.searchParams.get("search_log_id") !== LOG_ID
+        )
+          problems.push("the job page did not send its search log");
+        return json(detail(state));
       case "GET /api/recommendations":
         return json({
           ...SEARCH,

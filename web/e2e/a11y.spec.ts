@@ -9,6 +9,7 @@ import {
 } from "@playwright/test";
 import {
   installMocks,
+  LOG_ID,
   MATRIX,
   type Route_,
   type RouteState,
@@ -25,7 +26,11 @@ const test = base.extend<{ problems: string[] }>({
     async ({ page }, use) => {
       const problems: string[] = [];
       page.on("console", (message) => {
-        if (message.type() === "error")
+        // The browser reports the failures that the job page's error states are given.
+        const expected =
+          /^Failed to load resource: .*\b(404|503)\b/.test(message.text()) &&
+          /\/api\/jobs\/\d+$/.test(message.location().url);
+        if (message.type() === "error" && !expected)
           problems.push(`console: ${message.text()}`);
       });
       page.on("pageerror", (error) =>
@@ -91,6 +96,13 @@ const chatLoaded = (page: Page) =>
 const profileLoaded = heading("What I remember");
 const deleteButton = (page: Page) =>
   page.getByRole("button", { name: "Delete memory: Prefers Pune" });
+
+const LEFT_OUT = /are only compared within a list of results/;
+const jobTitle = heading("Senior Backend Engineer, Payments Platform");
+const matchPoints = (page: Page) =>
+  page.getByRole("list", { name: "Match points" }).getByRole("listitem");
+const saveButton = (page: Page) =>
+  page.getByRole("button", { name: "Save", exact: true });
 
 const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
   search: {
@@ -294,6 +306,75 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
         expect(
           page.getByRole("dialog", { name: "Delete this memory?" }),
         ).toBeVisible(),
+    },
+  },
+  "/jobs": {
+    "search-match": {
+      path: `/jobs/1?from=${LOG_ID}`,
+      loaded: jobTitle,
+      holds: async (page) => {
+        await expect(matchPoints(page)).toHaveCount(10);
+        await expect(page.getByText(LEFT_OUT)).toHaveCount(0);
+        // Markup in the description stays text.
+        await visible(page, '<script>document.title = "run"</script>');
+        await expect(page.locator("main img, main script")).toHaveCount(0);
+        await expect(page).toHaveTitle("Job details · TopFit");
+        await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+          "content",
+          "noindex, nofollow",
+        );
+      },
+    },
+    "profile-match": {
+      path: "/jobs/1",
+      loaded: jobTitle,
+      holds: async (page) => {
+        await expect(matchPoints(page)).toHaveCount(7);
+        await visible(page, LEFT_OUT);
+      },
+    },
+    guest: {
+      path: "/jobs/1",
+      loaded: jobTitle,
+      holds: async (page) => {
+        await expect(
+          page.getByRole("link", { name: /^Create a profile to see/ }),
+        ).toBeVisible();
+        await expect(matchPoints(page)).toHaveCount(0);
+      },
+    },
+    closed: {
+      path: "/jobs/1",
+      loaded: jobTitle,
+      holds: async (page) => {
+        await visible(page, "This job is closed.");
+        await expect(saveButton(page)).toHaveCount(0);
+        await expect(
+          page.getByRole("link", { name: /^Original posting/ }),
+        ).toBeVisible();
+      },
+    },
+    "not-found": {
+      path: "/jobs/1",
+      loaded: heading("We can’t find this job"),
+      holds: (page) =>
+        expect(
+          page.getByRole("main").getByRole("link", { name: "Search jobs" }),
+        ).toBeVisible(),
+    },
+    loading: {
+      path: "/jobs/1",
+      loaded: (page) => page.getByText("Loading job…"),
+      holds: async (page) => {
+        await visible(page, "Loading job…");
+        await articles(page, 0);
+      },
+    },
+    error: {
+      path: "/jobs/1",
+      loaded: heading("Couldn’t load this job"),
+      holds: (page) =>
+        expect(page.getByRole("button", { name: "Try again" })).toBeVisible(),
     },
   },
 };
@@ -858,6 +939,23 @@ test.describe("44px targets", () => {
         page.getByRole("button", { name: "Save", exact: true }).first(),
         page.getByRole("button", { name: "Skip", exact: true }).first(),
       ],
+    ],
+    [
+      "links and Save on /jobs",
+      "/jobs",
+      "guest",
+      (page) => [
+        saveButton(page),
+        page.getByRole("link", { name: /^View posting/ }),
+        page.getByRole("link", { name: /^Greenhouse/ }),
+        page.getByRole("link", { name: /^Create a profile/ }),
+      ],
+    ],
+    [
+      "card title link to /jobs",
+      "feed",
+      "populated",
+      (page) => [page.getByRole("article").getByRole("link").first()],
     ],
   ];
   for (const width of [360, 1280]) {

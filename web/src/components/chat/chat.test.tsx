@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -89,6 +90,9 @@ function job(id: number) {
     score: 1,
   };
 }
+
+/** The transcript. A card title is a link with the same name as a reference to it. */
+const messages = () => within(screen.getByRole("list", { name: "Messages" }));
 
 /** A chat response the test writes to by hand. */
 function live() {
@@ -193,9 +197,9 @@ it("resolves markers from conversation detail after reload", async () => {
   await screen.findByRole("option", { name: "Backend" });
   await user.selectOptions(screen.getByRole("combobox"), CID);
 
-  const link = await screen.findByRole("link", { name: "Engineer 7" });
+  const link = await messages().findByRole("link", { name: "Engineer 7" });
   expect(transcript().textContent).toContain("not [[job:9]]");
-  expect(screen.getAllByRole("link", { name: /Engineer/ })).toHaveLength(1);
+  expect(messages().getAllByRole("link", { name: /Engineer/ })).toHaveLength(1);
   // A closed job keeps its card, without Open, Save or Skip.
   screen.getByText("Closed");
   expect(screen.queryByRole("link", { name: /Open/ })).toBeNull();
@@ -224,7 +228,7 @@ it("announces status and the complete reply, and focuses the jobs", async () => 
     expect(announcement.textContent).toBe("Look at Engineer 7"),
   );
   expect(status.textContent).toBe("");
-  screen.getByRole("link", { name: "Engineer 7" });
+  messages().getByRole("link", { name: "Engineer 7" });
   expect(screen.queryByText(/No jobs matched/)).toBeNull();
 
   await user.click(screen.getByRole("link", { name: "View jobs (1)" }));
@@ -261,7 +265,7 @@ it("never shows part of a marker while streaming", async () => {
   }
   await stream.jobs(7);
   await stream.done();
-  screen.getByRole("link", { name: "Engineer 7" });
+  messages().getByRole("link", { name: "Engineer 7" });
 });
 
 it("says when a search matched nothing", async () => {
