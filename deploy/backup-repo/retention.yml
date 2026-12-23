@@ -1,0 +1,85 @@
+# Belongs in the PRIVATE backup repository as .github/workflows/retention.yml (see README.md).
+# It runs on GitHub, so it keeps working when the server is gone:
+#   1. deletes backup-* releases older than 30 days, except the newest complete one;
+#   2. fails when the newest complete backup is over 36 hours old, and GitHub emails the owner.
+name: retention
+
+on:
+  schedule:
+    # Backups start at 20:30 UTC. After one missed night the newest is over 36 h old by 09:17.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: retention
+
+jobs:
+  retention:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Prune old backups, then check the newest one
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          RETENTION_DAYS: "30"
+          MAX_AGE_HOURS: "36"
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf 'Authorization: Bearer %s\n' "$TOKEN" > "$work/auth"
+          repo="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          api() {
+            curl -sS --fail-with-body --retry 3 --connect-timeout 20 --max-time 120 -X "$1" \
+              -H "@$work/auth" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" -o "$work/response" "$2"
+          }
+
+          page=1
+          : > "$work/pages"
+          while :; do
+            api GET "$repo/releases?per_page=100&page=$page"
+            cat "$work/response" >> "$work/pages"
+            [ "$(jq length "$work/response")" -eq 100 ] || break
+            page=$((page + 1))
+          done
+
+          # Drafts and releases with a missing or unfinished file do not count as complete.
+          # With no complete backup at all, nothing is deleted.
+          jq -s --argjson days "$RETENTION_DAYS" '
+            def complete: .draft == false and
+              (["db.dump.age", "manifest.json", "session-secret.age"]
+                - [.assets[] | select(.state == "uploaded" and .size > 0) | .name]) == [];
+            def at: if .published_at then .published_at | fromdateiso8601
+              else (.tag_name | try (strptime("backup-%Y%m%dT%H%M%SZ") | mktime) catch now) end;
+            add | map(select(.tag_name | startswith("backup-"))) as $backups
+            | ($backups | map(select(complete)) | max_by(at)) as $newest
+            | {
+                newest: (if $newest then $newest.tag_name else null end),
+                age_hours: (if $newest then (now - ($newest | at)) / 3600 | floor else null end),
+                old: [if $newest then $backups[] else empty end
+                  | select(.id != $newest.id and at < now - $days * 86400)
+                  | {id, draft, tag_name}]
+              }' "$work/pages" > "$work/plan"
+
+          jq -r '.old[] | "\(.id) \(.draft) \(.tag_name)"' "$work/plan" > "$work/old"
+          while read -r id draft tag; do
+            api DELETE "$repo/releases/$id"
+            [ "$draft" = true ] || api DELETE "$repo/git/refs/tags/$tag"
+            echo "deleted $tag"
+          done < "$work/old"
+
+          if [ "$(jq -r '.newest' "$work/plan")" = null ]; then
+            echo "::error::There is no complete backup. Nothing was deleted. See docs/runbook.md."
+            exit 1
+          fi
+          echo "newest complete backup: $(jq -r '"\(.newest), \(.age_hours) h old"' "$work/plan")"
+          if ! jq -e --argjson max "$MAX_AGE_HOURS" '.age_hours < $max' "$work/plan" > /dev/null; then
+            echo "::error::The newest complete backup is over $MAX_AGE_HOURS hours old. See docs/runbook.md."
+            exit 1
+          fi

@@ -334,6 +334,17 @@ jobs:
         run: |
           docker run --rm --network none ranker-api:ci python -m ranker.selfcheck | tee selfcheck.json
           jq -e '.ok == true and .dim == 384' selfcheck.json
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.9.18"
+          enable-cache: true
+          working-directory: backend
+      # Synthetic data and a throwaway key. The backend job runs the other backup tests.
+      - name: Backup and restore rehearsal
+        working-directory: backend
+        env:
+          BACKUP_TEST_API_IMAGE: ranker-api:ci
+        run: uv sync --locked && uv run pytest -q tests/test_backup_scripts.py -k "rehearsal or drill"
       - name: Build and push api
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -418,10 +429,10 @@ jobs:
           fi
       - name: Copy deploy files
         run: |
-          scp -o BatchMode=yes deploy/compose.prod.yaml deploy/Caddyfile deploy/deploy.sh deploy/smoke.sh deploy/measure-memory.sh "$DUSER@$HOST:/srv/ranker/"
+          scp -o BatchMode=yes deploy/compose.prod.yaml deploy/Caddyfile deploy/deploy.sh deploy/smoke.sh deploy/measure-memory.sh deploy/backup.sh "$DUSER@$HOST:/srv/ranker/"
       - name: Deploy
         run: |
-          ssh -o BatchMode=yes "$DUSER@$HOST" "cd /srv/ranker && chmod +x deploy.sh smoke.sh measure-memory.sh && IMAGE_TAG=$IMAGE_TAG ./deploy.sh"
+          ssh -o BatchMode=yes "$DUSER@$HOST" "cd /srv/ranker && chmod +x deploy.sh smoke.sh measure-memory.sh backup.sh && IMAGE_TAG=$IMAGE_TAG ./deploy.sh"
       - name: Smoke test over HTTPS
         run: bash deploy/smoke.sh "$PUBLIC_HOSTNAME"
       - name: Remove SSH key
