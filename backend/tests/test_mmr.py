@@ -33,7 +33,9 @@ from ranker.services import recommendations
 from ranker.services.rerank import RerankResult
 from ranker.settings import get_settings
 from tests.fixtures.search.jobs_seed import add_job
+from tests.test_feedback import guest
 from tests.test_feedback_vector import Feed, act, axis, recompute
+from tests.test_memory_effects import add
 
 NOW = datetime(2026, 11, 22, tzinfo=UTC)
 CFG = ranking_config()
@@ -285,3 +287,52 @@ async def test_the_vector_can_be_switched_off_without_the_avoid_sets(
     monkeypatch.setattr(ranking_config(), "use_feedback_vector", False)
     feed.order()
     assert feed.features == {alike: 0.5, senior: 0.0}
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_moving_avoided_jobs_last_keeps_the_company_limit(
+    client: Any, engine: AsyncEngine
+) -> None:
+    """Without a profile, avoided jobs leave the top 10 and open places in it. A third job of
+    one company must not take one of them while other companies are waiting."""
+    company: dict[int, str] = {}
+
+    async def jobs(name: str, count: int, days: float) -> None:
+        for _ in range(count):
+            jid = await add_job(
+                engine,
+                title="Python Developer",
+                company=name,
+                skills=["python"],
+                description="python developer",
+                posted_days_ago=days,
+            )
+            company[jid] = name
+
+    await jobs("Busy", 4, 0)
+    await jobs("Globex", 2, 1)
+    for n in range(12):
+        await jobs(f"Company {n}", 1, 10 + n)
+    owner, _ = guest(client)
+    response = await search(
+        engine,
+        FakeEmbedder(),
+        None,
+        get_settings(),
+        SearchRequest(q="python developer", user_id=owner),
+    )
+    before = [company[item.id] for item in response.items]
+    assert before[:10].count("Busy") == before[:10].count("Globex") == 2
+
+    await add(engine, owner, ("disliked_companies", "Globex"))
+    response = await search(
+        engine,
+        FakeEmbedder(),
+        None,
+        get_settings(),
+        SearchRequest(q="python developer", user_id=owner),
+    )
+    after = [company[item.id] for item in response.items]
+    assert after[-2:] == ["Globex", "Globex"]
+    assert after[:10].count("Busy") == 2
+    assert sorted(after) == sorted(before)
