@@ -14,11 +14,19 @@ import { JobCard } from "@/components/search/job-card";
 import type { JobDetail, JobResult } from "@/lib/api";
 import { JobPage } from "./job-page";
 
-const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  open: vi.fn(),
+}));
 vi.mock("@/lib/session", () => ({
   guestSession: async () => ({ user: { id: "guest" } }),
+  trackingClient: {},
 }));
-vi.mock("@/lib/api", () => ({ getJobApiJobsJobIdGet: api.get }));
+vi.mock("@/lib/api", () => ({
+  getJobApiJobsJobIdGet: api.get,
+  createInteractionApiInteractionsPost: api.open,
+}));
 vi.mock("@/lib/api/@tanstack/react-query.gen", () => ({
   createInteractionApiInteractionsPostMutation: () => ({
     mutationFn: api.post,
@@ -263,3 +271,18 @@ it("links a card title to the job page and keeps the external link", () => {
   rerender(<JobCard job={job} />);
   expect(title().getAttribute("href")).toBe("/jobs/7");
 });
+
+it.each([LOG, null])(
+  "records opening the posting only for a search (%s)",
+  async (log) => {
+    api.open.mockRejectedValue(new Error("offline"));
+    const other = { ...own, job_id: 8, source_display_name: "Lever" };
+    const { user } = show(detail({ sources: [own, other] }), log);
+    await user.click(await screen.findByRole("link", { name: /View posting/ }));
+    expect(api.open.mock.calls.map(([call]) => call.body)).toEqual(
+      log ? [{ job_id: 7, action: "apply_click", search_log_id: LOG }] : [],
+    );
+    // A failed request changes nothing on the page.
+    expect(screen.queryByRole("alert")).toBeNull();
+  },
+);

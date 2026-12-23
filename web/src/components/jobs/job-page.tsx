@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { createInteractionApiInteractionsPostMutation } from "@/lib/api/@tanstack/react-query.gen";
 import { placeText } from "@/lib/format";
+import { onOpened } from "@/lib/impressions";
 import { guestSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import {
@@ -29,17 +30,19 @@ function Outside({
   url,
   className,
   children,
+  ...opened
 }: {
   url: string;
   className: string;
   children: ReactNode;
-}) {
+} & ReturnType<typeof onOpened>) {
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
       className={className}
+      {...opened}
     >
       {children}
       <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
@@ -180,6 +183,7 @@ function Detail({
             {isHttpUrl(job.url) ? (
               <Outside
                 url={job.url}
+                {...onOpened(job.id, searchLogId, "apply_click")}
                 className={cn(
                   buttonVariants({ variant: open ? "default" : "outline" }),
                   "h-11 px-4 font-semibold",

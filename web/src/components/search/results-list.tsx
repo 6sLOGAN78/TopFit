@@ -11,6 +11,7 @@ import {
   searchJobsApiJobsSearchGetInfiniteOptions,
 } from "@/lib/api/@tanstack/react-query.gen";
 import { guestSession } from "@/lib/session";
+import { useImpressions } from "@/lib/impressions";
 import { useParseModel } from "@/lib/parse-model";
 import { toSearchQuery, type SearchUrlState } from "@/lib/search-params";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,9 @@ export function ResultsList({
   const pages = query.data?.pages ?? [];
   const items = pages.flatMap((p) => p.items);
   const first = pages[0];
+  // Without a session the search belongs to nobody, so there is nothing to look up later.
+  const searchLogId = session.data ? first?.search_log_id : null;
+  const tracker = useImpressions(searchLogId);
   const degraded = first?.degraded ?? false;
   const parsed = first?.parsed;
   const relax = first?.relax ?? [];
@@ -200,7 +204,12 @@ export function ResultsList({
       ) : (
         <div className="flex flex-col gap-4" aria-busy={searching}>
           {items.map((job) => (
-            <JobCard key={job.id} job={job} />
+            <JobCard
+              key={job.id}
+              job={job}
+              searchLogId={searchLogId}
+              tracker={tracker}
+            />
           ))}
         </div>
       )}

@@ -26,10 +26,17 @@ const test = base.extend<{ problems: string[] }>({
     async ({ page }, use) => {
       const problems: string[] = [];
       page.on("console", (message) => {
-        // The browser reports the failures that the job page's error states are given.
+        // The browser reports the failures that the error states are given.
+        const { pathname, searchParams } = new URL(
+          message.location().url || "about:blank",
+        );
         const expected =
-          /^Failed to load resource: .*\b(404|503)\b/.test(message.text()) &&
-          /\/api\/jobs\/\d+$/.test(message.location().url);
+          /^Failed to load resource: .*\b(403|404|422|503)\b/.test(
+            message.text(),
+          ) &&
+          (/^\/api\/jobs\/\d+$/.test(pathname) ||
+            searchParams.has("cursor") ||
+            pathname.startsWith("/api/interactions"));
         if (message.type() === "error" && !expected)
           problems.push(`console: ${message.text()}`);
       });
@@ -104,6 +111,20 @@ const matchPoints = (page: Page) =>
 const saveButton = (page: Page) =>
   page.getByRole("button", { name: "Save", exact: true });
 
+const EXPIRED = "This list has expired.";
+/** Ask for the next page, which fails. The button keeps focus and takes another role. */
+async function failNextPage(page: Page, load: string, then: string) {
+  await page.getByRole("button", { name: load, exact: true }).press("Enter");
+  await expect(
+    page.getByRole("button", { name: then, exact: true }),
+  ).toBeFocused();
+}
+async function failedPage(page: Page, text: string, button: string) {
+  await visible(page, text);
+  await articles(page, 2);
+  await expect(page.getByRole("button", { name: button })).toBeVisible();
+}
+
 const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
   search: {
     initial: {
@@ -138,6 +159,18 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
         ).toHaveCount(3);
         await articles(page, 0);
       },
+    },
+    expired: {
+      path: RESULTS,
+      loaded: (page) => page.getByRole("article").first(),
+      act: (page) => failNextPage(page, "Load more jobs", "Refresh results"),
+      holds: (page) => failedPage(page, EXPIRED, "Refresh results"),
+    },
+    "page-failed": {
+      path: RESULTS,
+      loaded: (page) => page.getByRole("article").first(),
+      act: (page) => failNextPage(page, "Load more jobs", "Retry"),
+      holds: (page) => failedPage(page, "Couldn’t load more jobs", "Retry"),
     },
   },
   onboarding: {
@@ -194,6 +227,12 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
         await articles(page, 1);
         await expect(undoButton(page)).toBeVisible();
       },
+    },
+    expired: {
+      path: "/feed",
+      loaded: (page) => page.getByRole("article").first(),
+      act: (page) => failNextPage(page, "Load more", "Refresh results"),
+      holds: (page) => failedPage(page, EXPIRED, "Refresh results"),
     },
   },
   saved: {
@@ -775,6 +814,59 @@ test.describe("undo", () => {
       await expect(page.getByRole("article").first()).toBeFocused();
       expect(await titles()).toEqual(before);
     });
+});
+
+// With the browser's own IntersectionObserver, which the unit tests replace.
+test.describe("views and opens", () => {
+  for (const [route, state] of [
+    ["search", "results"],
+    ["feed", "populated"],
+  ] as const)
+    for (const refused of [false, true])
+      test(`${route}, ${refused ? "refused" : "recorded"}`, async ({
+        page,
+        problems,
+      }) => {
+        await page.setViewportSize({ width: 1280, height: 1600 });
+        const c = CASES.find((c) => c.route === route && c.state === state)!;
+        const bodies: Record<string, unknown>[] = [];
+        page.context().on("request", (request) => {
+          if (request.method() === "POST" && /interactions/.test(request.url()))
+            bodies.push(request.postDataJSON());
+        });
+        await load(page, c, "light", problems);
+        // Registered last, so these win over the mocks.
+        await page
+          .context()
+          .route("https://example.com/job", (r) => r.fulfill({ body: "ok" }));
+        if (refused)
+          // For any other request, this answer ends the session and empties the page.
+          await page
+            .context()
+            .route(/\/api\/interactions/, (r) =>
+              r.fulfill({ status: 403, json: { error: {} } }),
+            );
+        await expect
+          .poll(() => bodies, { timeout: 10_000 })
+          .toEqual([{ search_log_id: LOG_ID, job_ids: [1, 2] }]);
+        await articles(page, 2);
+
+        const card = page.getByRole("article").first();
+        const popup = page.waitForEvent("popup");
+        await card.getByRole("link", { name: /^(View posting|Open)/ }).click();
+        expect((await popup).url()).toBe("https://example.com/job");
+        await card.getByRole("link").first().press("Enter");
+        await expect(page).toHaveURL(`/jobs/1?from=${LOG_ID}`);
+        await expect(jobTitle(page)).toBeVisible();
+        const open = { job_id: 1, search_log_id: LOG_ID };
+        await expect
+          .poll(() => bodies.slice(1))
+          .toEqual([
+            { ...open, action: "apply_click" },
+            { ...open, action: "click" },
+          ]);
+        await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+      });
 });
 
 const DIALOGS = [

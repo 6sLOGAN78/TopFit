@@ -25,6 +25,7 @@ vi.mock("@/lib/session", () => ({
     user: { id: session.owner },
     csrf_token: "t",
   }),
+  trackingClient: {},
   clearGuestSession: () => {
     if (session.renewTo) session.owner = session.renewTo;
   },
