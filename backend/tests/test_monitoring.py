@@ -190,7 +190,7 @@ def test_monitoring_runbook_and_env() -> None:
     doc = (ROOT / "docs/operations/monitoring.md").read_text()
     assert "/api/healthz" in doc
     assert "5 minutes" in doc
-    assert doc.count("pending (owner, 05-12 checkpoint)") == 4
+    assert "pending (owner" not in doc  # all four were set up at launch
     for row in ("API/worker DSN", "Web DSN", "Uptime monitor", "Alert contact"):
         assert row in doc
     env = (ROOT / ".env.example").read_text()

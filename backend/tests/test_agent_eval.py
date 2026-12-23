@@ -487,7 +487,7 @@ def test_intent_measurement_counts_add_up() -> None:
 
 def test_report_states_its_limits() -> None:
     doc = (Path(__file__).parents[2] / "docs" / "evals" / "agent.md").read_text()
-    for needed in ("agent_scenarios.jsonl", "judge-v1", "pending live run", "not model quality"):
+    for needed in ("agent_scenarios.jsonl", "judge-v1", "Live run: 20", "not model quality"):
         assert needed in doc
     for sid in IDS:
         assert re.search(rf"`{sid}`", doc), sid

@@ -18,6 +18,7 @@ from ranker.agent.audit import NEUTRAL_FALLBACK
 from ranker.agent.events import AgentEvent, Done, Error, Jobs, Token, ToolStatus
 from ranker.agent.intent import save_intent, save_scope, stated_effects
 from ranker.agent.loop import run_turn
+from ranker.agent.schemas import TOOL_SPECS
 from ranker.agent.tools import ToolExecutor, ToolOutcome
 from ranker.embeddings.embedder import FakeEmbedder
 from ranker.llm.client import LLMGateway, ToolCall
@@ -1301,3 +1302,10 @@ def test_save_scope_follows_the_final_request(
 ) -> None:
     scope = save_scope(said, SHOWN, found)
     assert (set(scope.ids), scope.limit) == (ids, limit)
+
+
+def test_a_job_id_the_user_types_may_be_looked_up_but_not_saved() -> None:
+    """The tool text once allowed only ids from results, so the model refused a typed one."""
+    text_of = {spec["name"]: spec["description"] for spec in TOOL_SPECS}
+    assert "the user's own message" in text_of["get_job_details"]
+    assert "the user's own message" not in text_of["save_job"]

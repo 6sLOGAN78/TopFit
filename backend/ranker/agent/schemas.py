@@ -124,7 +124,8 @@ _DESCRIPTIONS: dict[str, str] = {
     ),
     "get_job_details": (
         "Fetch the full record of one job by id, for example to answer a question about its "
-        "requirements, salary or location. The id must come from a previous tool result."
+        "requirements, salary or location. The id must come from a previous tool result or from "
+        "the user's own message."
     ),
     "update_preferences": (
         "Record job preferences the user stated (roles, cities, remote type, salary floor, "
