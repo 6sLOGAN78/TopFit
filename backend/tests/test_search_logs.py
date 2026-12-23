@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from ranker.embeddings.embedder import FakeEmbedder
 from ranker.search.service import SearchRequest, search
 from ranker.settings import get_settings
+from ranker.worker.scheduler import prune_search_state
 from tests.fixtures.search.jobs_seed import seed_decoys
 
 pytestmark = pytest.mark.usefixtures("clean_db")
@@ -50,3 +51,29 @@ async def test_query_text_capped(engine: AsyncEngine) -> None:
     async with engine.connect() as conn:
         n = (await conn.execute(text("SELECT length(query_text) FROM search_logs"))).scalar_one()
     assert n <= 500
+
+
+async def test_pruned_log_takes_its_impressions(engine: AsyncEngine) -> None:
+    await seed_decoys(engine)
+    for _ in range(2):
+        await search(engine, FakeEmbedder(), None, get_settings(), SearchRequest(q="python"))
+    async with engine.begin() as conn:
+        await conn.execute(text("INSERT INTO users DEFAULT VALUES"))
+        await conn.execute(
+            text(
+                "INSERT INTO job_impressions(search_log_id,job_id,user_id,position) "
+                "SELECT l.id,l.ranked_ids[1],u.id,1 FROM search_logs l, users u"
+            )
+        )
+        old = await conn.scalar(
+            text(
+                "UPDATE search_logs SET created_at = now() - interval '91 days' "
+                "WHERE id = (SELECT id FROM search_logs LIMIT 1) RETURNING id"
+            )
+        )
+    await prune_search_state(engine)
+    async with engine.connect() as conn:
+        logs = (await conn.execute(text("SELECT id FROM search_logs"))).scalars().all()
+        seen = (await conn.execute(text("SELECT search_log_id FROM job_impressions"))).scalars()
+        assert list(seen) == logs
+    assert len(logs) == 1 and old not in logs
