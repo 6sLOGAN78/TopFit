@@ -606,6 +606,16 @@ test.describe("keyboard", () => {
           await page.keyboard.press("Tab");
         }
         expect(visited.size).toBe(stops);
+        if (name === "City filter") {
+          // The chip's remove button is not a Tab stop, so the keyboard needs another way.
+          await trigger(page).focus();
+          await page.keyboard.press("Enter");
+          const chips = popup.locator('[data-slot="combobox-chip"]');
+          await expect(chips).toHaveCount(1);
+          await popup.getByRole("combobox", { name: "City" }).focus();
+          await page.keyboard.press("Backspace");
+          await expect(chips).toHaveCount(0);
+        }
         await page.keyboard.press("Escape");
       });
   }
