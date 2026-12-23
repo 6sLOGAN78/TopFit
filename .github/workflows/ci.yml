@@ -46,6 +46,11 @@ jobs:
         run: uv run python -m ranker.openapi_export --check
       - name: Pytest (testcontainers, pgvector PG18)
         run: uv run pytest -q
+      # Policy and dated exceptions: security/README.md. A failure here blocks images and deploy.
+      - name: Audit Python dependencies
+        run: python3 ../security/audit.py pip "$RUNNER_TEMP/pip-audit.json" --run
+      - name: Audit bundled libraries
+        run: python3 ../security/audit.py bundled
 
   web:
     if: github.event_name != 'workflow_dispatch'
@@ -82,6 +87,9 @@ jobs:
         env:
           # Start the build from the step above instead of building again.
           A11Y_SKIP_BUILD: "1"
+      # Full tree, including development tools.
+      - name: Audit npm dependencies
+        run: python3 ../security/audit.py npm "$RUNNER_TEMP/npm-audit.json" --run
 
   # Fuzzes every endpoint against a live uvicorn + Postgres (fake embedder and LLM).
   schemathesis:

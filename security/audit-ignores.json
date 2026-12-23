@@ -1,0 +1,11 @@
+[
+  {
+    "ecosystem": "pip",
+    "id": "GHSA-rr9w-vmjp-9cg9",
+    "package": "pillow",
+    "reason": "CVE-2026-137940: an ImageMath integer divide or modulo by -1 crashes the process. No fixed release exists; 13.0.0 is the latest (checked 2026-12-23).",
+    "exposure": "Not reachable. Pillow comes in only through fastembed. Nothing in backend/ranker, fastembed or pypdf uses ImageMath, and tests/test_audit_policy.py checks that it is never loaded.",
+    "added": "2026-12-23",
+    "expires": "2027-01-22"
+  }
+]
