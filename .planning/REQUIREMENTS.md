@@ -243,7 +243,7 @@ Deferred. Tracked but not in the current roadmap.
 | PROF-02 | Phase 4 | Complete |
 | PROF-03 | Phase 4 | Complete |
 | PROF-04 | Phase 4 | Complete |
-| PROF-05 | Phase 6 | Pending |
+| PROF-05 | Phase 7 | Pending |
 | PROF-06 | Phase 4 | Complete |
 | RANK-01 | Phase 4 | Complete |
 | RANK-02 | Phase 4 | Complete |
@@ -262,25 +262,25 @@ Deferred. Tracked but not in the current roadmap.
 | AGENT-04 | Phase 5 | Complete |
 | AGENT-05 | Phase 5 | Complete |
 | AGENT-06 | Phase 5 | Complete |
-| AGENT-07 | Phase 6 | Pending |
+| AGENT-07 | Phase 7 | Pending |
 | AGENT-08 | Phase 5 | Complete |
 | AGENT-09 | Phase 5 | Complete |
 | MEM-01 | Phase 5 | Complete |
 | MEM-02 | Phase 5 | Complete |
 | MEM-03 | Phase 5 | Complete |
-| MEM-04 | Phase 6 | Pending |
+| MEM-04 | Phase 7 | Pending |
 | MEM-05 | Phase 5 | Complete |
 | MEM-06 | Phase 5 | Complete |
 | EVAL-01 | Phase 3 | Verified |
 | EVAL-02 | Phase 3 | Verified |
 | EVAL-03 | Phase 3 | Verified |
 | EVAL-04 | Phase 4 | Complete |
-| EVAL-05 | Phase 6 | Pending |
+| EVAL-05 | Phase 8 | Pending |
 | EVAL-06 | Phase 5 | Complete |
-| EVAL-07 | Phase 6 | Pending |
+| EVAL-07 | Phase 8 | Pending |
 | EVAL-08 | Phase 3 | Complete |
-| EVAL-09 | Phase 6 | Pending |
-| EVAL-10 | Phase 6 | Pending |
+| EVAL-09 | Phase 8 | Pending |
+| EVAL-10 | Phase 8 | Pending |
 | UI-01 | Phase 3 | Verified |
 | UI-02 | Phase 4 | Complete |
 | UI-03 | Phase 4 | Complete |
@@ -294,10 +294,10 @@ Deferred. Tracked but not in the current roadmap.
 | UI-11 | Phase 6 | Pending |
 | UI-12 | Phase 5 | Complete |
 | UI-13 | Phase 5 | Complete |
-| UI-14 | Phase 6 | Pending |
+| UI-14 | Phase 8 | Pending |
 | UI-15 | Phase 6 | Pending |
 | SEC-01 | Phase 4 | Complete |
-| SEC-02 | Phase 6 | Pending |
+| SEC-02 | Phase 7 | Pending |
 | SEC-03 | Phase 4 | Complete |
 | SEC-04 | Phase 3 | Verified |
 | SEC-05 | Phase 4 | Complete |
@@ -309,22 +309,22 @@ Deferred. Tracked but not in the current roadmap.
 | OPS-03 | Phase 3 | Verified |
 | OPS-04 | Phase 1 | Complete |
 | OPS-05 | Phase 5 | Complete |
-| OPS-06 | Phase 6 | Pending |
+| OPS-06 | Phase 8 | Pending |
 | OPS-07 | Phase 6 | Pending |
 | OPS-08 | Phase 6 | Pending |
 | OPS-09 | Phase 6 | Pending |
 | OPS-10 | Phase 3 | Verified |
-| OPS-11 | Phase 6 | Pending |
+| OPS-11 | Phase 8 | Pending |
 | LNCH-01 | Phase 5 | Complete |
-| LNCH-02 | Phase 6 | Pending |
-| LNCH-03 | Phase 6 | Pending |
+| LNCH-02 | Phase 8 | Pending |
+| LNCH-03 | Phase 8 | Pending |
 
 **Coverage:**
 - v1 requirements: 116 total (89 marked [MVP])
 - Mapped to phases: 116 ✓
 - Unmapped: 0
 - MVP (Phases 1–5): 89 requirements = all 88 [MVP] + FND-07 (pulled forward; MEM-02 depends on it)
-- v1 completion (Phase 6): 25 requirements (ING-13 moved to Phase 2 per ADR 0001 / D-14)
+- v1 completion (Phases 6–8: 12 + 4 + 9): 25 requirements (ING-13 moved to Phase 2 per ADR 0001 / D-14)
 
 ---
 *Requirements defined: 2026-11-21*

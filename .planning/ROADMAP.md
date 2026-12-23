@@ -22,12 +22,14 @@ SPEC.md §17 used phases 0–10. This roadmap compresses them into 6 coarse phas
 | 3 | 3 + 7a |
 | 4 | 4–5 + parts of 8 |
 | 5 | 6, 7b, MVP parts of 8–10 |
-| 6 | post-MVP v1 completion |
+| 6 | post-MVP v1: results and launch readiness |
+| 7 | post-MVP v1: accounts, chat extras, memory |
+| 8 | post-MVP v1: public evals, observability, launch proof |
 
 ## Milestones
 
 - **MVP (ship-and-apply):** Phases 1–5. All 88 `[MVP]` requirements, plus FND-07 (`tasks` queue). FND-07 is pulled forward on purpose because MVP memory extraction (MEM-02) depends on it.
-- **v1 complete:** Phase 6. The remaining 25 non-MVP v1 requirements.
+- **v1 complete:** Phases 6–8. The remaining 25 non-MVP v1 requirements (split from one phase on 2026-12-22).
 
 ## Phases
 
@@ -43,7 +45,9 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Hybrid Search & Eval Baseline** - Correct lexical + vector + RRF retrieval with hard filters, guest search UI with chips, and a frozen-snapshot eval with a CI gate (completed 2026-12-21)
 - [x] **Phase 4: Profiles, Ranking & Personalised Feed** - Resume → editable profile, services/ + pure rank(), cached LLM rerank with degraded mode, fit labels, save/skip, ablation, guest-session security (completed 2026-12-22)
 - [x] **Phase 5: Grounded Agent, Memory & MVP Launch** - Streaming tool-calling chat with grounding and cross-session memory, profile page, accessibility polish, Sentry, README: MVP is live
-- [ ] **Phase 6: v1 Completion** - HN + dedupe (+ Greenhouse/Lever if needed), Rocchio/MMR, accounts, full evals + /evals page, admin dashboard, production ops, real-user launch proof
+- [ ] **Phase 6: Better Results & Launch Readiness** - HN jobs, dedupe gaps, Rocchio/MMR, pagination, job detail, about/privacy, impressions, backups, retention, load test, dependency audits
+- [ ] **Phase 7: Accounts, Chat Extras & Memory** - Email + password accounts that keep guest data, profile through chat, compare jobs, superseding memories
+- [ ] **Phase 8: Public Evals, Observability & Launch Proof** - Calibrated judge, resume eval, /evals page, admin dashboard, Prometheus/Grafana, demo video, real users
 
 ## Phase Details
 
@@ -428,51 +432,102 @@ Scope all private data to the session. Use the gateway for every model call. Sho
 **UI hint**: yes
 **Research**: Yes. Run `/gsd:plan-phase --research-phase 5`: Anthropic streaming + strict tool use + `between_tools` thinking + prompt caching in one request; verify exact request shapes against live docs.
 
-### Phase 6: v1 Completion
+### Phase 6: Better Results & Launch Readiness
 
-**Goal**: Ranker reaches full v1:
-
-- a richer, deduplicated index
-- learning personalisation (Rocchio feedback, MMR diversity)
-- accounts and the richer agent/UI features
-- full evals published publicly
-- production-grade operations
-- proof of real usage
-
+**Goal**: Users get a richer, deduplicated index whose order learns from their saves and skips, can open and trust each job, and the service is backed up and load-tested.
 **Mode:** mvp
-**Depends on**: Phase 5
-**Requirements**: ING-03, ING-10, SRCH-08, PROF-05, RANK-09, RANK-10, AGENT-07, MEM-04, SEC-02, SEC-08, UI-10, UI-11, UI-14, UI-15, EVAL-05, EVAL-07, EVAL-09, EVAL-10, OPS-06, OPS-11, OPS-07, OPS-08, OPS-09, LNCH-02, LNCH-03
+**Depends on**: Phase 5 (execution only; planned in parallel, chat and memory code excluded)
+**Requirements**: ING-03, ING-10, SRCH-08, RANK-09, RANK-10, UI-10, UI-11, UI-15, SEC-08, OPS-07, OPS-08, OPS-09
 **Success Criteria** (what must be TRUE):
 
-  1. The index includes jobs extracted from the monthly HN "Who is hiring" thread, plus Greenhouse/Lever boards. Cross-source duplicates show once, junior and senior roles at one company stay separate, and a duplicate is promoted when its canonical job expires.
-  2. Accounts and richer features:
-     - A user can register with email + password and keep their guest data.
-     - A user can build a profile through chat without a resume.
-     - A user can compare 2–3 jobs in chat and page through results.
-     - A user can open a job detail page with the full description and a match breakdown, and read `/about` and `/privacy`.
-  3. Saves and skips shift future results through the feedback vector. Results show diversity beyond the company cap. Contradicting memories supersede older ones, which are kept for audit.
-  4. A public `/evals` page shows results per git SHA:
-     - ≥ 30 personas
-     - ≥ 25 agent scenarios
-     - an LLM judge calibrated against ≥ 50 human labels, with agreement reported
-     - resume-parse skills F1 and years-of-experience accuracy on ≥ 15 gold resumes
-  5. Operations and launch proof:
-     - The admin dashboard shows ingest runs, index size by source, online metrics from batched impressions (save rate, CTR@10, skip rate) and LLM cost per day.
-     - `/metrics` is exposed, Prometheus scrapes it, and Grafana at `/grafana` (login required) shows provisioned-as-code dashboards for API latency/errors, search latency, LLM tokens/cost, ingest and memory, with at least one alert rule.
-     - Daily backups run, and the restore is documented in the runbook.
-     - `search_logs` retention stays within the storage budget.
-     - k6 shows 20 rps with p95 < 300 ms.
-     - CI runs `pip-audit` and `npm audit`.
-     - ≥ 20 real users and ≥ 100 logged interactions within 2 weeks of launch, a 2-minute demo video, and 3–5 ADRs.
+  1. The index includes jobs extracted from the monthly HN "Who is hiring" thread. Cross-source duplicates show once, junior and senior roles at one company stay separate, and a duplicate is promoted when its canonical job expires.
+  2. Saves and skips shift later results through the feedback vector without counting the same feedback twice, and results show diversity beyond the company cap.
+  3. A user can page through results, open a job page with the full description and match breakdown, and read `/about` and `/privacy`.
+  4. Impressions are recorded in batches when cards become visible.
+  5. Daily backups run off the server and a restore has been performed and documented; `search_logs` stays within the storage budget; k6 shows 20 rps with p95 < 300 ms; CI runs `pip-audit` and `npm audit`.
 
-**Plans**: TBD
+**Plans**: 13 plans in 9 waves
+
+Plans:
+
+**Wave 1**
+
+- [ ] [06-00](phases/06-better-results-launch-readiness/06-00-PLAN.md) — Gate on Phase 5, assign migration numbers, record drift
+
+**Wave 2** *(after Wave 1)*
+
+- [ ] [06-01](phases/06-better-results-launch-readiness/06-01-PLAN.md) — Promote duplicates on every expiry path; report merges and misses
+- [ ] [06-08](phases/06-better-results-launch-readiness/06-08-PLAN.md) — pip-audit and npm audit in CI with dated ignores
+
+**Wave 3** *(after Wave 2)*
+
+- [ ] [06-02](phases/06-better-results-launch-readiness/06-02-PLAN.md) — HN "Who is hiring" source, cached and off by default
+- [ ] [06-03](phases/06-better-results-launch-readiness/06-03-PLAN.md) — Rocchio feedback vector with undo
+- [ ] [06-09](phases/06-better-results-launch-readiness/06-09-PLAN.md) — Encrypted off-site backups, restore drill script, runbook
+
+**Wave 4** *(after Wave 3)*
+
+- [ ] [06-04](phases/06-better-results-launch-readiness/06-04-PLAN.md) — MMR before the company cap; offline evaluation decides defaults
+- [ ] [06-06](phases/06-better-results-launch-readiness/06-06-PLAN.md) — Job page with full description and match breakdown
+
+**Wave 5** *(after Wave 4)*
+
+- [ ] [06-05](phases/06-better-results-launch-readiness/06-05-PLAN.md) — Prove cursor stability; recover from expired lists
+
+**Wave 6** *(after Wave 5)*
+
+- [ ] [06-07](phases/06-better-results-launch-readiness/06-07-PLAN.md) — Batched impressions and click events for CTR@10
+
+**Wave 7** *(after Wave 6)*
+
+- [ ] [06-10](phases/06-better-results-launch-readiness/06-10-PLAN.md) — Search log budget; load test with an ingest window
+
+**Wave 8** *(after Wave 7)*
+
+- [ ] [06-11](phases/06-better-results-launch-readiness/06-11-PLAN.md) — /about and /privacy, checked against code
+
+**Wave 9** *(after Wave 8)*
+
+- [ ] [06-12](phases/06-better-results-launch-readiness/06-12-PLAN.md) — Owner checkpoint, then live HN, restore drill and target load test
+
 **UI hint**: yes
-**Research**: Optional. Greenhouse/Lever board APIs only if not already covered in Phase 2. Everything else uses standard patterns.
+
+### Phase 7: Accounts, Chat Extras & Memory
+
+**Goal**: A returning user can keep their data under an account, and chat can build a profile, compare jobs and handle changed preferences.
+**Mode:** mvp
+**Depends on**: Phase 5, Phase 6
+**Requirements**: SEC-02, PROF-05, AGENT-07, MEM-04
+**Success Criteria** (what must be TRUE):
+
+  1. A user can register with email + password and keep their guest data. Sign-up states that a forgotten password cannot be recovered.
+  2. A user can build a profile through chat without a resume.
+  3. A user can compare 2–3 jobs in chat, and ask for saved jobs and recommendations.
+  4. Contradicting memories supersede older ones, which are kept for audit.
+
+**Plans**: TBD (plan after Phase 5 lands)
+**UI hint**: yes
+
+### Phase 8: Public Evals, Observability & Launch Proof
+
+**Goal**: Quality, health and real usage are measured and shown honestly.
+**Mode:** mvp
+**Depends on**: Phase 6, Phase 7
+**Requirements**: EVAL-05, EVAL-07, EVAL-09, EVAL-10, UI-14, OPS-06, OPS-11, LNCH-02, LNCH-03
+**Success Criteria** (what must be TRUE):
+
+  1. A public `/evals` page shows results per git SHA: ≥ 30 personas, ≥ 25 agent scenarios, an LLM judge calibrated against ≥ 50 ratings by the owner with agreement reported, and resume-parse skills F1 and years-of-experience accuracy on ≥ 15 gold resumes.
+  2. The admin dashboard shows ingest runs, index size by source, online metrics from impressions (save rate, CTR@10, skip rate, searches per session) and LLM cost per day.
+  3. `/metrics` is scraped by Prometheus, and Grafana at `/grafana` (login required) shows provisioned-as-code dashboards for API, search, LLM, ingest and memory, with at least one alert rule.
+  4. ≥ 20 real users and ≥ 100 logged interactions within 2 weeks of launch, a 2-minute demo video, and 3–5 ADRs.
+
+**Plans**: TBD (plan after Phase 7 lands)
+**UI hint**: yes
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Frontend work in Phases 3–5 can overlap with backend work once the search endpoint exists.
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Frontend work in Phases 3–5 can overlap with backend work once the search endpoint exists.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -481,4 +536,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Frontend work 
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
-| 6. v1 Completion | 0/TBD | Not started | - |
+| 6. Better Results & Launch Readiness | 0/13 | In progress | - |
+| 7. Accounts, Chat Extras & Memory | 0/TBD | Not started | - |
+| 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |

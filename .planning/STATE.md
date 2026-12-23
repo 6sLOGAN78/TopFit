@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 5 complete at bec980d. Next is Phase 6, planned on branch plan/phase-06.
+stopped_at: Phase 6 plans merged. Executing 06-00.
 last_updated: "2026-12-23T11:50:00.000Z"
 last_activity: 2026-12-23
 progress:
-  total_phases: 6
+  total_phases: 8
   completed_phases: 5
-  total_plans: 81
+  total_plans: 94
   completed_plans: 78
-  percent: 83
+  percent: 63
 ---
 
 # Project State
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-21)
 
 **Core value:** A user describes what they want (by resume or conversation) and gets a short list of real, currently open jobs ranked well for them, with honest reasons. Hybrid search and ranking over a fresh index must still work when the LLM is unavailable.
-**Current focus:** Phase 05 — grounded agent memory mvp launch
+**Current focus:** Phase 06 — better results and launch readiness
 
 ## Current Position
 
-Phase: 05
-Plan: wave 12 of 12 (17 of 17 plans complete)
-Status: Phase complete, ready for Phase 6
+Phase: 06
+Plan: wave 1 of 9 (0 of 13 plans complete)
+Status: Executing
 Last activity: 2026-12-23
 
 Progress: [████████░░] 77%
