@@ -19,3 +19,6 @@ evals/results/
 # Claude Code agent worktrees (local only)
 .claude/worktrees/
 bench/.config-local/
+
+# Local agent eval report
+docs/evals/agent-latest.json

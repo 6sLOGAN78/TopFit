@@ -618,6 +618,11 @@ async def search(
                 )
                 for c in cands
             ]
+        if ctx:
+            # No approved profile, so no personal ranking: still put what they avoid last.
+            scored = sorted(
+                scored, key=lambda sc: ctx.dislikes(hydrated[sc.candidate.id]["company_key"] or "")
+            )
     ranked_ids = [sc.candidate.id for sc in scored]
     q_terms = _query_terms(q)
     items: list[JobResult] = []
