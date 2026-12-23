@@ -39,7 +39,13 @@ from ranker.search.models import (
     SetAsideCount,
 )
 from ranker.search.parse import lex_text_for, parse_query
-from ranker.search.rank import Candidate, Scored, diversify, score_candidates, why_matched
+from ranker.search.rank import (
+    Candidate,
+    Scored,
+    diversify,
+    score_candidates,
+    why_matched,
+)
 from ranker.search.sql import (
     HYDRATE_SQL,
     PERSONAL_HYDRATE_SQL,
@@ -304,7 +310,18 @@ async def _cursor_page(
     req: SearchRequest,
     ctx: Context | None,
 ) -> SearchResponse:
-    """Hydrate the next page of a stored ranking; no retrieval and no new search_logs row."""
+    """Hydrate the next page of a stored ranking; no retrieval, LLM call or new search_logs row.
+
+    The first request ranks once and stores the whole order, after the rerank, MMR and the
+    company cap. Every later page is a slice of that list, so a new index generation, config or
+    feedback vector cannot move or repeat a job. Between pages a job can only disappear (closed,
+    saved or skipped). It is not replaced and offsets do not shift, so a page may be short. A
+    slice with nothing left is passed over: an empty page always means the end of the list.
+
+    The list ends at the stored pool: 100 jobs, or 50 with a profile. The cursor is refused
+    (422 ``invalid_cursor``) after 24 hours, for another user or surface, after a profile
+    change, and once the log row is deleted.
+    """
     secret = settings.session_secret.get_secret_value()
     sid, off = _read_cursor(secret, cursor)
     size = cfg.page_size
@@ -319,18 +336,16 @@ async def _cursor_page(
             raise HTTPException(status_code=422, detail="invalid_cursor")
         ranked_raw: list[Any] = list(row["ranked_ids"] or [])
         ranked = [int(i) for i in ranked_raw]
-        page_ids = ranked[off : off + size]
         evidence = {r["job_id"]: r.get("evidence", {}) for r in row["results"]}
-        if ctx:
-            page_ids = [
-                i
-                for i in page_ids
-                if i not in ctx.feedback.saved_ids and i not in ctx.feedback.skipped_ids
-            ]
+        hidden = ctx.feedback.saved_ids | ctx.feedback.skipped_ids if ctx else frozenset[int]()
+        page_ids: list[int] = []
         hydrated: dict[int, Any] = {}
-        if page_ids:
-            rows = (await conn.execute(HYDRATE_SQL, {"ids": page_ids})).mappings().all()
-            hydrated = {int(r["id"]): r for r in rows}
+        while off < len(ranked) and not hydrated:
+            page_ids = [i for i in ranked[off : off + size] if i not in hidden]
+            off += size
+            if page_ids:
+                rows = (await conn.execute(HYDRATE_SQL, {"ids": page_ids})).mappings().all()
+                hydrated = {int(r["id"]): r for r in rows}
     stored = {
         k: v for k, v in dict(row["filters"] or {}).items() if k in SearchFilters.model_fields
     }
@@ -351,10 +366,9 @@ async def _cursor_page(
             now=now,
         )
         items.append(job.model_copy(update=evidence.get(jid, {})))
-    nxt = off + size
     return SearchResponse(
         items=items,
-        next_cursor=_make_cursor(secret, sid, nxt) if nxt < len(ranked) else None,
+        next_cursor=_make_cursor(secret, sid, off) if off < len(ranked) else None,
         search_log_id=sid,
         parsed=ParsedSummary(
             parse_source=plog.get("source", "rules"),
