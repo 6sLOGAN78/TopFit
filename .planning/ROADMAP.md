@@ -462,7 +462,7 @@ Plans:
 **Wave 3** *(after Wave 2)*
 
 - [x] [06-02](phases/06-better-results-launch-readiness/06-02-PLAN.md) — HN "Who is hiring" source, cached and off by default
-- [ ] [06-03](phases/06-better-results-launch-readiness/06-03-PLAN.md) — Rocchio feedback vector with undo
+- [x] [06-03](phases/06-better-results-launch-readiness/06-03-PLAN.md) — Rocchio feedback vector with undo
 - [ ] [06-09](phases/06-better-results-launch-readiness/06-09-PLAN.md) — Encrypted off-site backups, restore drill script, runbook
 
 **Wave 4** *(after Wave 3)*
@@ -536,6 +536,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
-| 6. Better Results & Launch Readiness | 4/13 | In progress | - |
+| 6. Better Results & Launch Readiness | 5/13 | In progress | - |
 | 7. Accounts, Chat Extras & Memory | 0/TBD | Not started | - |
 | 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |
