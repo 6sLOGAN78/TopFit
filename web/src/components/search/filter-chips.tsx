@@ -69,7 +69,7 @@ export function takeFocus(kind: FocusRequest["kind"]): FocusRequest | null {
 }
 
 const pressed =
-  "data-pressed:bg-foreground data-pressed:text-on-dark data-pressed:hover:bg-foreground";
+  "data-pressed:bg-foreground data-pressed:text-background data-pressed:hover:bg-foreground";
 
 function modelName(source: Chip["source"]): string | null {
   if (source === "haiku") return "Claude Haiku";
@@ -188,7 +188,7 @@ function FieldEditor({
               id="chip-remote-ok"
               checked={remoteOk}
               onCheckedChange={setRemoteOk}
-              className="data-checked:bg-foreground"
+              className="data-checked:bg-primary"
             />
           </div>
         </>
@@ -224,7 +224,7 @@ function FieldEditor({
               id="chip-no-est"
               checked={noEst}
               onCheckedChange={setNoEst}
-              className="data-checked:bg-foreground"
+              className="data-checked:bg-primary"
             />
           </div>
         </>
@@ -311,11 +311,7 @@ function FieldEditor({
           </Select>
         </div>
       ) : null}{" "}
-      <Button
-        type="button"
-        onClick={apply}
-        className="h-10 bg-foreground px-4 font-semibold text-on-dark hover:bg-foreground/90"
-      >
+      <Button type="button" onClick={apply} className="h-11 px-4 font-semibold">
         Apply filter
       </Button>
     </div>
@@ -371,13 +367,15 @@ export function FilterChips({
   }
 
   return (
-    <div ref={rootRef} className="flex flex-wrap items-center gap-2">
+    // Chips look 32px high. Their ::after boxes make each target 44px, and the 12px row
+    // gap keeps those boxes from overlapping.
+    <div ref={rootRef} className="flex flex-wrap items-center gap-x-2 gap-y-3">
       {chips.map((chip, i) => {
         const model = modelName(chip.source);
         return (
           <span
             key={chip.field}
-            className="inline-flex h-8 items-center rounded-full bg-foreground pr-1 pl-3 text-sm text-on-dark"
+            className="inline-flex h-8 items-center rounded-full bg-foreground pr-1 pl-3 text-sm text-background [--ring:var(--background)]"
           >
             <Popover
               open={openField === chip.field}
@@ -385,7 +383,7 @@ export function FilterChips({
             >
               <PopoverTrigger
                 data-chip-label
-                className="inline-flex items-center gap-1 rounded-full pr-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="relative inline-flex items-center gap-1 rounded-full pr-1 after:absolute after:top-1/2 after:h-11 after:-translate-y-1/2 after:right-0 after:-left-3"
               >
                 {model ? (
                   <>
@@ -408,7 +406,7 @@ export function FilterChips({
               type="button"
               aria-label={`Remove filter: ${FIELD_LABEL[chip.field]} ${chip.value}`}
               onClick={() => remove(chip, i)}
-              className="inline-flex size-6 items-center justify-center rounded-full outline-none hover:bg-on-dark/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="relative ml-1.5 inline-flex size-6 items-center justify-center rounded-full after:absolute after:top-1/2 after:h-11 after:-translate-y-1/2 after:-inset-x-2.5 hover:bg-background/15"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
@@ -426,7 +424,7 @@ export function FilterChips({
         >
           <PopoverTrigger
             data-add-filter
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-hairline-strong bg-transparent px-3 text-sm text-muted-foreground outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="relative inline-flex h-8 items-center gap-1 rounded-full border border-hairline-strong bg-transparent px-3 text-sm text-muted-foreground after:absolute after:top-1/2 after:h-11 after:-translate-y-1/2 after:inset-x-0 hover:bg-surface"
           >
             <Plus aria-hidden="true" className="size-4" />
             Add filter
@@ -438,7 +436,7 @@ export function FilterChips({
                   key={f}
                   type="button"
                   onClick={() => setPicked(f)}
-                  className="h-9 rounded-md px-2 text-left text-sm outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-11 rounded-md px-2 text-left text-sm hover:bg-surface"
                 >
                   {FIELD_LABEL[f]}
                 </button>

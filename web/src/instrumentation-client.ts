@@ -1,8 +1,13 @@
 import * as Sentry from "@sentry/nextjs";
+import { config } from "zod";
 
 import { initOptions } from "@/lib/monitoring";
 
 export { initOptions, scrubEvent } from "@/lib/monitoring";
+
+// Zod otherwise probes for eval, which the CSP blocks and reports on every page. Next runs
+// this file before any page code, and schemas read the setting when they are created.
+config({ jitless: true });
 
 /** Inert unless NEXT_PUBLIC_SENTRY_DSN was set at build time. */
 export function initClientSentry(): boolean {

@@ -54,7 +54,7 @@ export function SearchAlerts({
           type="button"
           variant="outline"
           onClick={onRetry}
-          className="mt-2 h-10 px-4 font-semibold text-foreground"
+          className="mt-2 h-11 px-4 font-semibold text-foreground"
         >
           Retry search
         </Button>

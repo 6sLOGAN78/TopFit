@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CircleAlert } from "lucide-react";
 import type { JobResult } from "@/lib/api";
 import { resolveMarkers } from "@/lib/chat-stream";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,7 +36,8 @@ export function ChatNotice({
       role={alert ? "alert" : undefined}
       className="flex flex-wrap items-center gap-2 rounded-xl border p-4 text-sm"
     >
-      <p className="min-w-0 wrap-anywhere">{notice.text}</p>
+      <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+      <p className="min-w-0 flex-1 wrap-anywhere">{notice.text}</p>
       {notice.search ? (
         <Link
           href="/"
@@ -79,7 +81,7 @@ function Reply({
             key={index}
             href={`#${jobHeadingId(segment.jobId)}`}
             onClick={(e) => focusById(e, jobHeadingId(segment.jobId))}
-            className="rounded-sm font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="rounded-sm font-semibold text-primary underline underline-offset-4"
           >
             {cards.get(segment.jobId)!.title}
           </a>

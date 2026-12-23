@@ -16,14 +16,14 @@ export default function Chat() {
   const { conversations, conversationId, cards, loading } = chat;
   const selected = loading?.id ?? conversationId ?? "";
   return (
-    <main className="mx-auto grid w-full max-w-[1200px] grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 py-8 md:px-8 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="mx-auto grid w-full max-w-[1200px] grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 py-8 md:px-8 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Conversation"
             value={selected}
             onChange={(e) => void chat.open(e.target.value)}
-            className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-base"
           >
             <option value="">New chat</option>
             {selected && !conversations.some((c) => c.id === selected) ? (
@@ -91,13 +91,13 @@ export default function Chat() {
           <a
             href="#chat-jobs"
             onClick={(e) => focusById(e, "chat-jobs")}
-            className="flex min-h-11 items-center self-start rounded-md text-sm font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 items-center self-start rounded-md text-sm font-semibold text-primary underline underline-offset-4"
           >
             View jobs ({cards.size})
           </a>
         ) : null}
       </div>
       <ChatJobs cards={cards} closed={chat.closed} />
-    </main>
+    </div>
   );
 }

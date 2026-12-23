@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CircleAlert } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MemoryList, memoryNotes } from "@/components/profile/memories";
 import { PreferenceForm } from "@/components/profile/preferences";
@@ -57,7 +58,7 @@ export default function Profile() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[688px] space-y-8 px-4 py-8 md:px-6">
+    <div className="mx-auto w-full max-w-[688px] space-y-8 px-4 py-8 md:px-6">
       <h1 className="text-2xl font-semibold">Profile</h1>
       {loading ? (
         <>
@@ -70,7 +71,8 @@ export default function Profile() {
       ) : null}
       {failed && !loading ? (
         <div className="space-y-2">
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="flex gap-2 text-sm text-destructive">
+            <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
             Couldn’t load your profile.
           </p>
           <Button variant="outline" className="h-11 px-4" onClick={reload}>
@@ -120,6 +122,6 @@ export default function Profile() {
         />
       ) : null}
       <PrivacyControls heading="h2" />
-    </main>
+    </div>
   );
 }

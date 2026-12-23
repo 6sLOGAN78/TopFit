@@ -194,7 +194,7 @@ export function MemoryList({
         ref={heading}
         id="memories-heading"
         tabIndex={-1}
-        className="rounded-md font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="rounded-md font-semibold"
       >
         What I remember
       </h2>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Check, CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   useInfiniteQuery,
@@ -55,7 +56,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
     retry: false,
   });
   const [announcement, setAnnouncement] = useState("");
-  const list = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const next = useRef<number | null>(null);
   const mutation = useMutation({
     ...createInteractionApiInteractionsPostMutation(),
@@ -98,7 +99,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
     mutation.mutate({ body });
   }
   return (
-    <main
+    <div
       ref={list}
       className="mx-auto flex w-full max-w-[848px] flex-col gap-4 px-4 py-8 md:px-6"
     >
@@ -156,7 +157,10 @@ export function JobList({ saved = false }: { saved?: boolean }) {
             closed={"closed" in job && job.closed === true}
             actions={
               saved ? (
-                <span className="text-sm font-semibold">Saved</span>
+                <span className="flex items-center gap-1 text-sm font-semibold">
+                  <Check aria-hidden="true" className="size-4 text-success" />
+                  Saved
+                </span>
               ) : (
                 <>
                   <Button
@@ -197,7 +201,11 @@ export function JobList({ saved = false }: { saved?: boolean }) {
       })}
       {failure && !missing ? (
         <div role="alert" className="space-y-3">
-          <h2 tabIndex={-1} className="text-lg font-semibold">
+          <h2
+            tabIndex={-1}
+            className="flex items-center gap-2 text-lg font-semibold"
+          >
+            <CircleAlert aria-hidden="true" className="size-5 shrink-0" />
             Couldn’t load jobs
           </h2>
           <Button
@@ -244,6 +252,6 @@ export function JobList({ saved = false }: { saved?: boolean }) {
           </Link>
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }

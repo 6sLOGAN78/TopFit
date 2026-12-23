@@ -32,7 +32,7 @@ export function SiteHeader() {
       <div className="mx-auto flex min-h-14 w-full max-w-3xl flex-wrap items-center justify-between px-4 sm:px-6">
         <Link
           href="/"
-          className="rounded-md text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 items-center rounded-md text-base font-semibold"
         >
           TopFit
         </Link>
@@ -68,7 +68,7 @@ export function SiteHeader() {
               href={href === "/" && path !== "/" ? lastSearch : href}
               aria-current={path === href ? "page" : undefined}
               onClick={() => setMenu(false)}
-              className="flex min-h-11 items-center rounded-md px-1 text-sm font-semibold whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:underline-offset-8 sm:px-2"
+              className="flex min-h-11 items-center rounded-md px-1 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:underline-offset-8 sm:px-2"
             >
               {label}
             </Link>

@@ -2,8 +2,10 @@
 
 import { useId, type ReactNode } from "react";
 import {
+  Ban,
   Building2,
   Check,
+  CircleCheck,
   CircleHelp,
   ExternalLink,
   Globe,
@@ -80,7 +82,7 @@ function StaleTag({ reasons }: { reasons: JobResult["ghost_reasons"] }) {
         aria-label={label}
         className={tagClass(
           "orange",
-          "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "relative cursor-pointer after:absolute after:inset-x-0 after:-inset-y-3",
         )}
       >
         <TriangleAlert aria-hidden="true" />
@@ -171,7 +173,7 @@ export function JobCard({
         render={<span tabIndex={0} />}
         className={tagClass(
           salary.style,
-          "tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative tabular-nums after:absolute after:inset-x-0 after:-inset-y-3",
         )}
       >
         {salary.text}
@@ -190,19 +192,16 @@ export function JobCard({
     <article
       tabIndex={personal ? -1 : undefined}
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-2 rounded-xl bg-card wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring p-4 ring-1 ring-border sm:p-6"
+      className="flex min-w-0 flex-col gap-2 rounded-xl bg-card wrap-anywhere p-4 ring-1 ring-border sm:p-6"
     >
       <h3
         id={titleId}
         tabIndex={headingId ? -1 : undefined}
-        className="line-clamp-2 rounded-sm text-base leading-normal font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="line-clamp-2 rounded-sm text-base leading-normal font-semibold text-foreground"
       >
         {job.title}
       </h3>
-      <p
-        className="truncate text-sm leading-normal text-charcoal"
-        title={job.company ?? undefined}
-      >
+      <p className="text-sm leading-normal wrap-anywhere text-charcoal">
         {job.company ?? "Company not stated"} · {placeText(job)}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -212,12 +211,25 @@ export function JobCard({
               job.fit_label === "Strong fit" ? "green" : "purple",
             )}
           >
+            {job.fit_label === "Strong fit" ? (
+              <CircleCheck aria-hidden="true" />
+            ) : (
+              <Check aria-hidden="true" />
+            )}
             {job.fit_label}
           </span>
         ) : null}
-        {closed ? <span className={tagClass("orange")}>Closed</span> : null}
+        {closed ? (
+          <span className={tagClass("orange")}>
+            <Ban aria-hidden="true" />
+            Closed
+          </span>
+        ) : null}
         {personal && job.remote_eligibility === "unknown" ? (
-          <span className={tagClass("outline")}>Eligibility unknown</span>
+          <span className={tagClass("outline")}>
+            <CircleHelp aria-hidden="true" />
+            Eligibility unknown
+          </span>
         ) : null}
         {region ? <RegionBadge tag={region} /> : null}
         {salaryTag}

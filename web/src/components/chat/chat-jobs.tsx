@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import { createInteractionApiInteractionsPostMutation } from "@/lib/api/@tanstack/react-query.gen";
 import type { Interaction, JobResult } from "@/lib/api";
 import { SkipDialog } from "@/components/feed/skip-dialog";
@@ -23,7 +24,11 @@ function Actions({ job, position }: { job: JobResult; position: number }) {
   const event = { job_id: job.id, position, search_log_id: null };
   if (mutation.isSuccess)
     return (
-      <span role="status" className="text-sm font-semibold">
+      <span
+        role="status"
+        className="flex items-center gap-1 text-sm font-semibold"
+      >
+        <Check aria-hidden="true" className="size-4 text-success" />
         {mutation.variables.body.action === "save"
           ? "Job saved."
           : "Job skipped."}
@@ -74,7 +79,7 @@ export function ChatJobs({
       <h2
         id="chat-jobs"
         tabIndex={-1}
-        className="rounded-md text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="rounded-md text-base font-semibold"
       >
         Jobs from this chat
       </h2>

@@ -25,6 +25,8 @@ import {
   deleteResumeApiProfileResumeDelete,
 } from "@/lib/api";
 import Link from "next/link";
+import { useTheme } from "@/app/providers";
+import type { Theme } from "@/lib/theme";
 const MODELS: { value: ParseModel; name: string; description: string }[] = [
   {
     value: "haiku",
@@ -67,6 +69,7 @@ export function SettingsSheet() {
             Search settings
           </SheetTitle>
         </SheetHeader>
+        <ThemeChoice />
         <div className="flex flex-col gap-4 px-4">
           <Label id="parse-model-label" className="text-sm font-semibold">
             Query parsing model
@@ -88,7 +91,7 @@ export function SettingsSheet() {
                   <RadioGroupItem
                     id={`parse-model-${m.value}`}
                     value={m.value}
-                    className="mt-0.5 data-checked:border-brand data-checked:bg-brand"
+                    className="mt-0.5"
                   />
                   <Label
                     htmlFor={`parse-model-${m.value}`}
@@ -126,6 +129,41 @@ export function SettingsSheet() {
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+const THEMES: { value: Theme; name: string }[] = [
+  { value: "system", name: "System" },
+  { value: "light", name: "Light" },
+  { value: "dark", name: "Dark" },
+];
+
+function ThemeChoice() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="flex flex-col gap-2 px-4">
+      <Label id="theme-label" className="text-sm font-semibold">
+        Theme
+      </Label>
+      <RadioGroup
+        aria-labelledby="theme-label"
+        className="gap-0"
+        value={theme}
+        onValueChange={(v) => setTheme(v as Theme)}
+      >
+        {THEMES.map((t) => (
+          <div key={t.value} className="flex min-h-11 items-center gap-3">
+            <RadioGroupItem id={`theme-${t.value}`} value={t.value} />
+            <Label
+              htmlFor={`theme-${t.value}`}
+              className="min-h-11 flex-1 text-sm font-normal"
+            >
+              {t.name}
+            </Label>
+          </div>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }
 
@@ -224,7 +262,7 @@ function Deletion({ account, done }: { account: boolean; done: () => void }) {
             Type DELETE to confirm
             <input
               autoComplete="off"
-              className="h-11 rounded-lg border px-2 text-base"
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-base"
               value={confirmation}
               onChange={(e) => setConfirmation(e.target.value)}
             />
