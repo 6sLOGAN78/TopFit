@@ -1,0 +1,32 @@
+{
+  "hits": [
+    {
+      "objectID": "90000002",
+      "title": "Ask HN: Who wants to be hired? (December 2026)",
+      "author": "whoishiring",
+      "created_at": "2026-12-01T16:00:01Z",
+      "num_comments": 300
+    },
+    {
+      "objectID": "90000001",
+      "title": "Ask HN: Who is hiring? (December 2026)",
+      "author": "whoishiring",
+      "created_at": "2026-12-01T16:00:00Z",
+      "num_comments": 7
+    },
+    {
+      "objectID": "90000003",
+      "title": "Ask HN: Freelancer? Seeking freelancer? (December 2026)",
+      "author": "whoishiring",
+      "created_at": "2026-12-01T15:59:59Z",
+      "num_comments": 40
+    },
+    {
+      "objectID": "80000001",
+      "title": "Ask HN: Who is hiring? (October 2026)",
+      "author": "whoishiring",
+      "created_at": "2026-10-01T15:00:00Z",
+      "num_comments": 250
+    }
+  ]
+}
