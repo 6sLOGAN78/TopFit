@@ -49,23 +49,29 @@ A guest session cannot be renewed. After 30 days, or when the cookie is lost, no
 
 ### Measured
 
-Measured on 2026-12-24 with `bench/seed_profile.py` and `ranker logs-report`: the real `search()` with the real embedding model, over `bench/queries.txt`, on 3,000 synthetic jobs. 200 guest searches, then 200 by a user with a profile. No LLM.
+Measured on 2026-12-24 with `ranker logs-report`: rows written by the real search, with the real embedding model, over `bench/queries.txt` and synthetic jobs. No LLM. The large samples are the logs that the [load test](../evals/load-test.md) left behind.
 
-| Search | Stored bytes per row, mean | p95 | Bytes per row on disk, with TOAST and indexes |
-|---|---:|---:|---:|
-| Guest | 2,426 | 2,584 | **3,154** |
-| Personal | 11,439 | 13,010 | **12,616** |
+| Sample | Search | Rows | Stored bytes per row, mean | p95 | Bytes per row on disk, with TOAST and indexes |
+|---|---|---:|---:|---:|---:|
+| First, 3,000 jobs | Guest | 200 | 2,426 | 2,584 | 3,154 |
+| | Personal | 200 | 11,439 | 13,010 | 12,616 |
+| **Large, 3,000 jobs** | Guest | 12,258 | 2,424 | 2,599 | **2,949** |
+| | Personal | 6,259 | 11,326 | 13,112 | **11,851** |
+| Large, 46,000 jobs | Guest | 7,805 | 2,417 | 2,541 | 3,080 |
+| | Personal | 4,487 | 8,629 | 10,124 | 9,292 |
 
-A personal row is four times as large because it stores the score and reasons of every ranked job. A guest row stores only the first page.
+A personal row is about four times as large because it stores the score and reasons of every ranked job. A guest row stores only the first page. Small tables look larger per row because of free space in their files.
 
 A seen job (`job_impressions`) takes 78 bytes, or 151 on disk. A page of 20 jobs adds at most 3 KB per search.
 
 ### Projection
 
+With the large sample at 3,000 jobs, about the size of production:
+
 | 90 days of | Guest rows only | Personal rows only | Budget |
 |---|---:|---:|---:|
-| 1,000 searches a day | 0.26 GiB | **1.06 GiB** | 1 GiB |
-| One address at its limit of 300 an hour (7,200 a day) | 1.90 GiB | **7.61 GiB** | 5 GiB |
+| 1,000 searches a day | 0.25 GiB | 0.99 GiB | 1 GiB |
+| One address at its limit of 300 an hour (7,200 a day) | 1.78 GiB | **7.15 GiB** | 5 GiB |
 
 Assumptions:
 
@@ -75,7 +81,9 @@ Assumptions:
 
 ### Decision
 
-The rule was written before the measurement: add a size guard only if 90 days of logs pass 1 GiB at 1,000 searches a day, or 5 GiB for one address at its limit. Guest searches pass neither. **Personal searches pass both, so there is a guard.**
+The rule was written before the measurement: add a size guard only if 90 days of logs pass 1 GiB at 1,000 searches a day, or 5 GiB for one address at its limit.
+
+**One address that only makes personal searches passes the second limit in every sample** (5.6 to 7.6 GiB), **so there is a guard.** Normal use is on the edge of the first limit: 0.99 GiB in the large sample and 1.06 in the first one, and only if every search were personal. Guest searches pass neither.
 
 ### Size guard
 
@@ -83,7 +91,7 @@ After the 90-day cleanup, the same daily job adds up the size of all search logs
 
 - **It never deletes a log younger than 7 days.** "Load more" uses the log for 24 hours. After that, a week keeps the match reasons and seen jobs of recent searches.
 - If the last 7 days alone pass 1 GiB, it stops there and logs the warning `search_logs_over_budget`. One address at its limit reaches about 0.6 GiB in 7 days, so this needs several of them. Then lower the limits or enlarge the disk.
-- It counts the rows that exist, not the size of the files. **A delete does not shrink the files.** Postgres reuses the free space for new logs. A guard that read the file size would delete more every day, until only 7 days were left. To give space back to the server, run `VACUUM FULL search_logs`, which blocks searches while it runs.
+- It counts the rows that exist, not the size of the files. Its estimate was 3 to 6% above the real size on disk in the large samples, so it acts slightly early. **A delete does not shrink the files.** Postgres reuses the free space for new logs. A guard that read the file size would delete more every day, until only 7 days were left. To give space back to the server, run `VACUUM FULL search_logs`, which blocks searches while it runs.
 
 ### What a user loses when a log is deleted
 
