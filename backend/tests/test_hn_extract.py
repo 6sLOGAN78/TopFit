@@ -8,6 +8,9 @@ from typing import Any
 import pytest
 import structlog
 from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
 from ranker.ingest.hn_extract import (
     EMPTY,
     MAX_CHARS,
@@ -20,9 +23,6 @@ from ranker.ingest.hn_extract import (
     extract_comment,
     looks_like_url,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
-
 from ranker.llm.client import LLMGateway
 from ranker.llm.errors import BudgetExceeded, LLMOutputInvalid, LLMUnavailable
 from ranker.llm.providers.fake import FakeProvider

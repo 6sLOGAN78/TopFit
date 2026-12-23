@@ -319,3 +319,17 @@ async def test_gateway_uses_provider_cost_when_larger(engine: AsyncEngine) -> No
     assert rows[0]["cost_usd"] == Decimal("0.5")
     assert rows[0]["input_tokens"] == 2000
     assert spent == Decimal("0.5")
+
+
+@respx.mock
+@pytest.mark.parametrize("code", [400, 402])
+async def test_refused_request_is_not_blamed_on_the_output(code: int) -> None:
+    """Callers that cache unusable output must be able to tell "no credits" apart."""
+    respx.post(URL).mock(return_value=httpx.Response(code))
+    with pytest.raises(LLMOutputInvalid) as refused:
+        await _parse(OpenRouterProvider(SecretStr(KEY), 5.0))
+    assert refused.value.request_rejected
+    respx.post(URL).mock(return_value=_ok("not json"))
+    with pytest.raises(LLMOutputInvalid) as invalid:
+        await _parse(OpenRouterProvider(SecretStr(KEY), 5.0))
+    assert not invalid.value.request_rejected
