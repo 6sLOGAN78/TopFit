@@ -1,7 +1,11 @@
-"""Guest search rate limits on a Postgres fixed-window counter table (SEC-04).
+"""Search and chat rate limits on a Postgres fixed-window counter table (SEC-04).
 
-Two buckets per new search: a signed ``rk_gid`` guest cookie and an HMAC of the client IP
-(never the raw IP). Cursor (load-more) requests are not counted.
+Search has two hourly buckets per new search: a signed ``rk_gid`` guest cookie and an HMAC of
+the client IP (never the raw IP). Cursor (load-more) requests are not counted, and a refused
+search is.
+
+Chat has two daily (UTC) buckets per new turn: the account and an HMAC of the client IP. They
+are counted together or not at all, so a refused message uses no allowance.
 """
 
 import hashlib
@@ -15,7 +19,7 @@ from uuid import UUID
 from fastapi import Request, Response
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ranker.api.errors import RateLimited
 from ranker.settings import Settings
@@ -32,12 +36,18 @@ _HIT_SQL = text(
 )
 
 
-async def _hit(engine: AsyncEngine, bucket: str, now: datetime) -> tuple[int, datetime]:
-    async with engine.begin() as conn:
-        row = (
-            await conn.execute(_HIT_SQL, {"bucket": bucket, "window": "1 hour", "now": now})
-        ).one()
+async def _hit_on(
+    conn: AsyncConnection, bucket: str, now: datetime, window: str
+) -> tuple[int, datetime]:
+    row = (await conn.execute(_HIT_SQL, {"bucket": bucket, "window": window, "now": now})).one()
     return int(row[0]), row[1]
+
+
+async def _hit(
+    engine: AsyncEngine, bucket: str, now: datetime, window: str = "1 hour"
+) -> tuple[int, datetime]:
+    async with engine.begin() as conn:
+        return await _hit_on(conn, bucket, now, window)
 
 
 def _serializer(settings: Settings) -> URLSafeTimedSerializer:
@@ -78,10 +88,10 @@ def normalize_ip(ip: str) -> str:
     return str(addr)
 
 
-def _ip_bucket(settings: Settings, ip: str) -> str:
+def _ip_bucket(settings: Settings, ip: str, prefix: str = "search:ip:") -> str:
     ip = normalize_ip(ip)
     key = settings.session_secret.get_secret_value().encode()
-    return "search:ip:" + hmac.new(key, ip.encode(), hashlib.sha256).hexdigest()[:32]
+    return prefix + hmac.new(key, ip.encode(), hashlib.sha256).hexdigest()[:32]
 
 
 async def rate_limit_search(request: Request, response: Response) -> UUID | None:
@@ -116,3 +126,32 @@ async def rate_limit_search(request: Request, response: Response) -> UUID | None
     if worst is not None:
         raise RateLimited(retry_after=worst)
     return gid
+
+
+async def check_chat_limit(request: Request, owner: UUID) -> None:
+    """Count one chat turn, or raise ``RateLimited`` and count nothing.
+
+    The upsert locks each counter row until commit, so concurrent turns queue behind one
+    another. Buckets are always taken account first, then address, which rules out deadlock.
+    """
+    settings: Settings = request.app.state.settings
+    if not settings.rate_limit_enabled:
+        return
+    engine: AsyncEngine = request.app.state.engine
+    now = datetime.now(UTC)
+    ip_bucket = _ip_bucket(settings, client_ip(request, settings), prefix="chat:ip:")
+    async with engine.begin() as conn:
+        is_guest = await conn.scalar(text("SELECT is_guest FROM users WHERE id=:id"), {"id": owner})
+        account = (
+            (f"chat:u:{owner}", settings.rate_limit_chat_user_per_day)
+            if is_guest is False
+            else (f"chat:g:{owner}", settings.rate_limit_chat_guest_per_day)
+        )
+        worst: int | None = None
+        for bucket, limit in (account, (ip_bucket, settings.rate_limit_chat_ip_per_day)):
+            count, start = await _hit_on(conn, bucket, now, "1 day")
+            if count > limit:
+                wait = max(1, math.ceil((start + timedelta(days=1) - now).total_seconds()))
+                worst = max(worst or 0, wait)
+        if worst is not None:
+            raise RateLimited(retry_after=worst)  # leaving the block rolls the hits back

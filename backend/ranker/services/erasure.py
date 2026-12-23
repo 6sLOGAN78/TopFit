@@ -89,7 +89,10 @@ async def erase(engine: AsyncEngine, user_id: UUID, guest_id: UUID) -> bool:
             text("""
             DELETE FROM rate_limit_counters WHERE bucket=ANY(CAST(:buckets AS text[]))
         """),
-            {"buckets": [f"search:g:{gid}" for gid in aliases]},
+            {
+                "buckets": [f"search:g:{gid}" for gid in aliases]
+                + [f"chat:g:{user_id}", f"chat:u:{user_id}"]
+            },
         )
         # Cascades cover sessions, profiles, interactions, job_state, and rerank_cache.
         await conn.execute(text("DELETE FROM users WHERE id=:id"), owner)

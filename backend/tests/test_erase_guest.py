@@ -75,6 +75,8 @@ async def seed(engine: AsyncEngine, uid: UUID, gid: UUID, job: int):
             """INSERT INTO llm_calls(user_id,purpose,model,cost_usd,success)
             VALUES (:id,'resume_parse','m',0.25,true)""",
             """INSERT INTO rate_limit_counters VALUES (:bucket,now(),1)""",
+            """INSERT INTO rate_limit_counters VALUES ('chat:g:'||CAST(:id AS text),now(),1),
+            ('chat:u:'||CAST(:id AS text),now(),1)""",
             "INSERT INTO conversations(id,user_id) VALUES (gen_random_uuid(),:id)",
             """INSERT INTO messages(conversation_id,user_id,role,content)
             SELECT id,user_id,'user','private' FROM conversations WHERE user_id=:id""",
@@ -126,7 +128,8 @@ async def test_erasure(engine: AsyncEngine, client: TestClient):
             )
             == 0
         )
-        assert await conn.scalar(text("SELECT bucket FROM rate_limit_counters")) == f"search:g:{gb}"
+        buckets = set(await conn.scalars(text("SELECT bucket FROM rate_limit_counters")))
+        assert buckets == {f"search:g:{gb}", f"chat:g:{b}", f"chat:u:{b}"}
         assert await conn.scalar(text("SELECT sum(cost_usd) FROM llm_monthly_spend")) == Decimal(
             "0.25"
         )

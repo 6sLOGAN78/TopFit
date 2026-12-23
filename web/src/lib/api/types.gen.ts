@@ -81,6 +81,24 @@ export type ChatMessageView = {
 };
 
 /**
+ * ChatRequest
+ */
+export type ChatRequest = {
+    /**
+     * Conversation Id
+     */
+    conversation_id?: string | null;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Turn Key
+     */
+    turn_key: string;
+};
+
+/**
  * Chip
  */
 export type Chip = {
@@ -165,6 +183,24 @@ export type DeleteAccount = {
 };
 
 /**
+ * DonePayload
+ */
+export type DonePayload = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Degraded
+     */
+    degraded: boolean;
+    /**
+     * Message Id
+     */
+    message_id: number;
+};
+
+/**
  * Education
  */
 export type Education = {
@@ -200,6 +236,20 @@ export type ErrorBody = {
     details?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * ErrorPayload
+ */
+export type ErrorPayload = {
+    /**
+     * Code
+     */
+    code: 'llm_unavailable' | 'rate_limited' | 'internal' | 'conversation_full';
     /**
      * Message
      */
@@ -427,6 +477,16 @@ export type JobResult = {
      * Why Matched
      */
     why_matched: string;
+};
+
+/**
+ * JobsPayload
+ */
+export type JobsPayload = {
+    /**
+     * Items
+     */
+    items: Array<JobResult>;
 };
 
 /**
@@ -920,6 +980,34 @@ export type SetAsideCount = {
 
 export type SkipReason = 'too_senior' | 'wrong_location' | 'wrong_stack' | 'job_closed' | 'not_interested';
 
+/**
+ * TokenPayload
+ */
+export type TokenPayload = {
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * ToolStatusPayload
+ */
+export type ToolStatusPayload = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * State
+     */
+    state: 'running' | 'done' | 'error';
+    /**
+     * Tool
+     */
+    tool: string;
+};
+
 export type TriggerIngestApiAdminIngestSourcePostData = {
     body?: never;
     headers?: {
@@ -1063,6 +1151,49 @@ export type GetMeApiAuthMeGetResponses = {
 };
 
 export type GetMeApiAuthMeGetResponse = GetMeApiAuthMeGetResponses[keyof GetMeApiAuthMeGetResponses];
+
+export type ChatApiChatPostData = {
+    body: ChatRequest;
+    path?: never;
+    query?: never;
+    url: '/api/chat';
+};
+
+export type ChatApiChatPostErrors = {
+    /**
+     * Refused before the stream started
+     */
+    401: ErrorResponse;
+    /**
+     * Origin or CSRF verification failed
+     */
+    403: ErrorResponse;
+    /**
+     * Refused before the stream started
+     */
+    404: ErrorResponse;
+    /**
+     * Refused before the stream started
+     */
+    409: ErrorResponse;
+    /**
+     * Refused before the stream started
+     */
+    422: ErrorResponse;
+    /**
+     * Refused before the stream started
+     */
+    429: ErrorResponse;
+};
+
+export type ChatApiChatPostError = ChatApiChatPostErrors[keyof ChatApiChatPostErrors];
+
+export type ChatApiChatPostResponses = {
+    /**
+     * Events: token (TokenPayload), tool_status (ToolStatusPayload), jobs (JobsPayload), then exactly one of done (DonePayload) or error (ErrorPayload).
+     */
+    200: unknown;
+};
 
 export type ListConversationsApiConversationsGetData = {
     body?: never;
