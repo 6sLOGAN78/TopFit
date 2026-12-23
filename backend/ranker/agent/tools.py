@@ -133,30 +133,35 @@ def _about(job: JobResult) -> str:
     return " ".join([*parts, *job.skills])
 
 
+def _chosen[T](wanted: T | None, saved: T) -> T:
+    """None means "not mentioned", so the saved value applies. An empty value switches it off."""
+    return saved if wanted is None else wanted
+
+
 def _filters(
     args: SearchToolFilters | None, prefs: Preferences
 ) -> tuple[SearchFilters, int | None]:
     """The tool's filters over the stored preferences, plus the exact annual salary floor."""
     wanted = args or SearchToolFilters.model_validate(dict.fromkeys(SearchToolFilters.model_fields))
     cities: list[str] = []
-    for raw in wanted.cities or prefs.cities:
+    for raw in _chosen(wanted.cities, prefs.cities):
         city = clean_query(raw)[:60]
         if city:
             cities.append(normalize_location(city).city or city)
-    modes = list(wanted.remote_types or prefs.remote_types)
+    modes = list(_chosen(wanted.remote_types, prefs.remote_types))
     remote_ok = bool(cities) and "remote" in modes
     # "Bengaluru, remote is fine" means either. "Remote only" must not be narrowed to the
     # user's stored cities, so the mode filter stays unless the cities came with the call.
     if remote_ok and modes == ["remote"] and wanted.cities:
         modes = []
-    floor = wanted.min_salary_inr_annual or prefs.min_salary_inr_annual or None
+    floor = _chosen(wanted.min_salary_inr_annual, prefs.min_salary_inr_annual) or None
     return (
         SearchFilters(
             cities=cities[:10],
             remote_ok=remote_ok,
             work_modes=modes,
-            seniority=list(wanted.seniority or prefs.seniority),
-            employment_types=list(wanted.employment_types or prefs.employment_types),
+            seniority=list(_chosen(wanted.seniority, prefs.seniority)),
+            employment_types=list(_chosen(wanted.employment_types, prefs.employment_types)),
             min_salary_lpa=-(-floor // _LAKH) if floor else None,
             posted_within_days=wanted.posted_within_days,
         ),
@@ -342,6 +347,13 @@ class ToolExecutor:
             raise _Refused("not saved: the user's latest message did not ask to save a job")
         scope = save_scope(self._user_text, self._shown, self._found)
         if args.job_id not in scope.ids:
+            if args.job_id not in {i for i, _ in self._shown} | set(self._found):
+                # Looked up just now, so the user has not seen it: there is nothing to ask about.
+                raise _Refused(
+                    "not saved: the user has not been shown this job yet. Show it with its marker "
+                    "and say in one statement that it is not saved and they can save it from the "
+                    "card"
+                )
             raise _Refused(
                 "not saved: it is not clear that the user meant this job; ask which one they mean"
             )

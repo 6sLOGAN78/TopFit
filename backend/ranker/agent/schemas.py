@@ -120,7 +120,9 @@ _DESCRIPTIONS: dict[str, str] = {
         "Search Ranker's index of currently open jobs and return a ranked short list with a "
         "reason for each match. Use it for any request to find, show or widen jobs. The "
         "query is free text describing the role and skills. Pass hard filters only when the "
-        "user stated them. Salary is annual INR (10 LPA = 1000000). limit defaults to 10, max 20."
+        "user stated them. A null filter uses the user's saved preference; 0 for salary or an "
+        "empty list switches that saved preference off for this search. Salary is annual INR "
+        "(10 LPA = 1000000). limit defaults to 10, max 20."
     ),
     "get_job_details": (
         "Fetch the full record of one job by id, for example to answer a question about its "

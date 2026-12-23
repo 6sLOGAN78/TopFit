@@ -1309,3 +1309,43 @@ def test_a_job_id_the_user_types_may_be_looked_up_but_not_saved() -> None:
     text_of = {spec["name"]: spec["description"] for spec in TOOL_SPECS}
     assert "the user's own message" in text_of["get_job_details"]
     assert "the user's own message" not in text_of["save_job"]
+
+
+@pytest.mark.parametrize(
+    ("saved", "dropped"),
+    [
+        ({"min_salary_inr_annual": 9_000_000}, {"min_salary_inr_annual": 0}),
+        ({"cities": ["Pune"]}, {"cities": []}),
+        ({"remote_types": ["remote"]}, {"remote_types": []}),
+        ({"seniority": ["senior"]}, {"seniority": []}),
+        ({"employment_types": ["internship"]}, {"employment_types": []}),
+    ],
+)
+async def test_a_saved_filter_applies_until_the_search_drops_it(
+    engine: AsyncEngine, saved: dict[str, Any], dropped: dict[str, Any]
+) -> None:
+    owner = await new_owner(engine)
+    job = await bengaluru_job(engine, seniority="junior", employment_type="full_time")
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("INSERT INTO user_profiles (user_id, preferences) VALUES (:o, CAST(:p AS jsonb))"),
+            {"o": owner, "p": json.dumps(saved)},
+        )
+    ex = await executor(engine, owner, "drop that and search again")
+    _, unsaid = searching()
+    assert (await ex.execute(call("search_jobs", unsaid))).job_ids == []
+    _, without = searching(**dropped)
+    assert (await ex.execute(call("search_jobs", without, "tu_2"))).job_ids == [job]
+
+
+async def test_saving_a_job_only_looked_up_is_refused_without_a_question(
+    engine: AsyncEngine,
+) -> None:
+    owner = await new_owner(engine)
+    seen = await bengaluru_job(engine)
+    unseen = await bengaluru_job(engine, "Data Engineer", company="Razorpay")
+    ex = await executor(engine, owner, f"save job {unseen}", allowed={seen}, shown=[seen])
+    assert not failed(await ex.execute(call("get_job_details", {"job_id": unseen})))
+    outcome = await ex.execute(call("save_job", {"job_id": unseen}, "tu_2"))
+    assert failed(outcome) and await _interactions(engine) == 0
+    assert "not been shown" in body(outcome) and "ask" not in body(outcome)
