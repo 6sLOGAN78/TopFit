@@ -144,3 +144,16 @@ def test_normalize_ip() -> None:
     assert normalize_ip("2001:db8:1:3::1") != normalize_ip("2001:db8:1:2::1")
     assert normalize_ip("::ffff:203.0.113.7") == "203.0.113.7"
     assert normalize_ip("garbage") == "garbage"
+
+
+def test_job_pages_have_their_own_ip_limit(
+    make_client: Callable[[dict[str, str]], TestClient],
+) -> None:
+    c = make_client({"RATE_LIMIT_JOB_IP_PER_HOUR": "3"})
+    for _ in range(3):
+        assert c.get("/api/jobs/999999").status_code == 404
+        c.cookies.clear()
+    refused = c.get("/api/jobs/999999")
+    assert refused.status_code == 429
+    assert 1 <= int(refused.headers["Retry-After"]) <= 3600
+    assert _get(c) == 200  # searching still works

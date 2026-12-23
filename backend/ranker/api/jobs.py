@@ -3,10 +3,11 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
 from ranker.api.auth import optional_user
 from ranker.search.models import ErrorResponse
+from ranker.search.ratelimit import rate_limit_job
 from ranker.services.interactions import MAX_ID
 from ranker.services.job_details import JobDetail, get_job_page
 
@@ -14,7 +15,15 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 _PRIVATE = {"Cache-Control": "private, no-store"}
 
 
-@router.get("/{job_id}", responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
+@router.get(
+    "/{job_id}",
+    dependencies=[Depends(rate_limit_job)],
+    responses={
+        404: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+        429: {"model": ErrorResponse},
+    },
+)
 async def get_job(
     request: Request,
     response: Response,

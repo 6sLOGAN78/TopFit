@@ -1583,6 +1583,10 @@ export type GetJobApiJobsJobIdGetErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
 };
 
 export type GetJobApiJobsJobIdGetError = GetJobApiJobsJobIdGetErrors[keyof GetJobApiJobsJobIdGetErrors];

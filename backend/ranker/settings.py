@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_guest_per_hour: int = 60
     rate_limit_ip_per_hour: int = 300
+    rate_limit_job_ip_per_hour: int = 600
     rate_limit_trust_xff: bool = False
     rate_limit_chat_guest_per_day: int = 20
     rate_limit_chat_user_per_day: int = 100

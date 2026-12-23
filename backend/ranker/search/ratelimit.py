@@ -1,8 +1,8 @@
-"""Search and chat rate limits on a Postgres fixed-window counter table (SEC-04).
+"""Search, job page and chat rate limits on a Postgres fixed-window counter table (SEC-04).
 
 Search has two hourly buckets per new search: a signed ``rk_gid`` guest cookie and an HMAC of
 the client IP (never the raw IP). Cursor (load-more) requests are not counted, and a refused
-search is.
+search is. Job pages have one hourly bucket per IP, apart from the search ones.
 
 Chat has two daily (UTC) buckets per new turn: the account and an HMAC of the client IP. They
 are counted together or not at all, so a refused message uses no allowance.
@@ -126,6 +126,19 @@ async def rate_limit_search(request: Request, response: Response) -> UUID | None
     if worst is not None:
         raise RateLimited(retry_after=worst)
     return gid
+
+
+async def rate_limit_job(request: Request) -> None:
+    """Scoring a job page can run an embedding, so one address cannot ask for it endlessly."""
+    settings: Settings = request.app.state.settings
+    if not settings.rate_limit_enabled:
+        return
+    now = datetime.now(UTC)
+    bucket = _ip_bucket(settings, client_ip(request, settings), prefix="job:ip:")
+    count, start = await _hit(request.app.state.engine, bucket, now)
+    if count > settings.rate_limit_job_ip_per_hour:
+        wait = max(1, math.ceil((start + WINDOW - now).total_seconds()))
+        raise RateLimited(retry_after=wait)
 
 
 async def check_chat_limit(request: Request, owner: UUID) -> None:
