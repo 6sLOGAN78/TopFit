@@ -456,7 +456,7 @@ Plans:
 
 **Wave 2** *(after Wave 1)*
 
-- [ ] [06-01](phases/06-better-results-launch-readiness/06-01-PLAN.md) — Promote duplicates on every expiry path; report merges and misses
+- [x] [06-01](phases/06-better-results-launch-readiness/06-01-PLAN.md) — Promote duplicates on every expiry path; report merges and misses
 - [ ] [06-08](phases/06-better-results-launch-readiness/06-08-PLAN.md) — pip-audit and npm audit in CI with dated ignores
 
 **Wave 3** *(after Wave 2)*
@@ -536,6 +536,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
-| 6. Better Results & Launch Readiness | 1/13 | In progress | - |
+| 6. Better Results & Launch Readiness | 2/13 | In progress | - |
 | 7. Accounts, Chat Extras & Memory | 0/TBD | Not started | - |
 | 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |
