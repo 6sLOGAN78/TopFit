@@ -394,7 +394,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 6** *(after Wave 5)*
 
-- [ ] [05-06](phases/05-grounded-agent-memory-mvp-launch/05-06-PLAN.md) — Native SSE chat with rate limits and message bounds
+- [x] [05-06](phases/05-grounded-agent-memory-mvp-launch/05-06-PLAN.md) — Native SSE chat with rate limits and message bounds
 - [ ] [05-07](phases/05-grounded-agent-memory-mvp-launch/05-07-PLAN.md) — Evaluate ten grounded scenarios
 
 **Wave 7** *(after Wave 6)*
