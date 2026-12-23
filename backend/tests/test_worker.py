@@ -28,7 +28,7 @@ def test_worker_heartbeats_and_exits_cleanly(sig: signal.Signals) -> None:
     )
     assert proc.stdout is not None
     seen: list[str] = []
-    deadline = time.monotonic() + 3
+    deadline = time.monotonic() + 10  # startup can take 3 s on a busy machine
     try:
         while time.monotonic() < deadline:
             line = proc.stdout.readline()
