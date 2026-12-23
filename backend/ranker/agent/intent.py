@@ -29,13 +29,37 @@ _SAVE = re.compile(
 )
 _REMEMBER = re.compile(
     r"\b(?:remember|store|record)\b"
-    r"|\b(?:save|update|change)\s+(?:(?:this|that|it|my|the|any|these)\s+)?"
-    r"(?:preferences?|settings?|profile)\b"
+    r"|\b(?:save|update|change|add|put)\b.{0,25}?\b(?:preferences?|settings?|profile|memory)\b"
+)
+
+
+# Text about someone else, a posting or the past, up to where the user speaks for themselves.
+_SELF = (
+    r"(?:,|\b(?:and|so|but|because))\s+(?:now|please|i|i'm|im|i'd|i've|we"
+    r"|save|bookmark|shortlist|keep|find|search|show)\b|\bnow\b"
+)
+_NOT_THE_USER = re.compile(
+    r"(?:(?<!to )(?<!with )(?<!near )\b(?:my|our)\s+(?:\w+\s+)?(?:friend|roommate|flatmate"
+    r"|manager|boss|brother|sister|mom|mum|mother|dad|father|wife|husband|partner|cousin"
+    r"|colleague|coworker|parent|uncle|aunt|teacher|mentor|recruiter|girlfriend|boyfriend"
+    r"|son|daughter)s?\b"
+    r"|\b(?:he|she)\b"
+    r"|\b(?:the|this|that|their)\s+(?:\w+\s+)?(?:posting|post|job|listing|description|ad"
+    r"|company|recruiter|role)\s+(?:\w+\s+)?(?:says?|said|mentions?|asks?|states?|lists?"
+    r"|requires?)\b"
+    r"|(?<!'m )(?<!am )(?<!get )\bused to\b|\b(?:previously|formerly)\b"
+    r"|\bi was\b(?!\s+(?:looking|hoping|wondering|thinking|searching|trying)\b))"
+    rf"(?:[^.!?;\n]|\.(?=\S))*?(?={_SELF}|[!?;\n]|\.(?:\s|$)|$)"
 )
 
 
 def _plain(said: str) -> str:
     return said.casefold().replace("\u2019", "'")
+
+
+def _own_words(text: str) -> str:
+    """The text without what it reports about other people, postings or the user's past."""
+    return _NOT_THE_USER.sub(" ", text)
 
 
 def _asked(said: str, wanted: re.Pattern[str]) -> tuple[bool, bool]:
@@ -63,6 +87,7 @@ _REWRITES = (
     (re.compile(r"\bnothing but\b"), "only"),
     (re.compile(r"\b(?:other than|apart from|instead of|rather than)\b"), "not"),
     (re.compile(r"(?<=\d),(?=\d)"), ""),
+    (re.compile(r"\b(?:don't|dont|do not) mind\b"), "am fine with"),
 )
 _SENTENCE_END = re.compile(r"((?:[!?;\n]|\.(?=\s|$))+)")
 _CONTRAST = re.compile(r"\b(?:but|however|although|though)\b")
@@ -83,7 +108,7 @@ _WANT = re.compile(
     r"\b(?:want|wanna|need|prefer\w*|like|love|enjoy|looking|seeking|show|find|search"
     r"|interested|roles?|jobs?|openings?|positions?|work\w*|only|least|minimum|min|lpa"
     r"|lakhs?|lacs?|crores?|salary|i am|i'm|im|live|based|switch\w*|move|relocat\w*"
-    r"|fine|ok|okay|wfh|under|below)\b"
+    r"|fine|ok|okay|wfh|under|below|expect\w*)\b"
 )
 _NEGATORS = frozenset(
     "no not never without except excluding exclude avoid avoiding hate hates dislike skip "
@@ -148,7 +173,19 @@ _UNITS = {
     **dict.fromkeys(("cr", "crore", "crores"), 1e7),
     "k": 1e3,
 }
-_MONTHLY = re.compile(r"\bmonth(?:ly)?\b|/\s*mo\b|\bpm\b")
+_MONTHLY_AFTER = re.compile(
+    r"^\s*(?:/-\s*)?(?:rs|inr|rupees)?\s*(?:(?:a|per|each|every|/)\s*month\b|/\s*mo\b|monthly\b|pm\b)"
+)
+_SEGMENT = re.compile(r",(?=\s)|\b(?:and|but|so)\b")
+# What the user is paid today is not what they ask for.
+_CURRENT_PAY = re.compile(
+    r"\b(?:current(?:ly)?|present(?:ly)?|existing|previous|last)\b"
+    r"|(?<!to )\b(?:earn(?:ing)?|making|drawing|get(?:ting)? paid)\b"
+    r"|\bmy (?:ctc|salary|package|pay|stipend) (?:is|was)\b"
+)
+_AIM = re.compile(
+    r"\b(?:expect\w*|want|need|looking|at ?least|min(?:imum)?|above|over|more than)\b"
+)
 
 
 @cache
@@ -208,13 +245,16 @@ def _mentions(effect_field: str, value: str, clause: str, said: str) -> list[tup
 def _negated(clause: str, start: int, end: int) -> bool:
     """The nearest cue before the words, or a remark right after them, rejects them."""
     after = clause[end:].split(",")[0]
+    before = clause[:start]
+    if re.match(r"\s+only\b", after):  # "no onsite, remote only"
+        before = before.rsplit(",", 1)[-1]
     if _DENIED_AFTER.search(after):
         return True
     if _ALLOWED_AFTER.search(after):
         return False
     negated = False
     recent: list[str] = []  # words since the last comma
-    for word in re.findall(r"[\w']+|,", clause[:start]):
+    for word in re.findall(r"[\w']+|,", before):
         if word == ",":
             recent = []
             continue
@@ -230,20 +270,30 @@ def _negated(clause: str, start: int, end: int) -> bool:
 
 def _salary_verdicts(value: int, clause: str) -> list[bool]:
     """One entry per amount in the clause equal to ``value``: is it stated as a floor?"""
-    months = (1, 12) if _MONTHLY.search(clause) else (1,)
     out: list[bool] = []
     for found in _AMOUNT.finditer(clause):
         amount, unit = float(found[1]), found[2]
-        before = clause[: found.start()][-30:]
+        segment = _SEGMENT.split(clause[: found.start()])[-1]
+        before = segment[-45:]
         if not unit and amount < _RUPEES and not _PAY_CUE.search(before):
             continue
         # A bare small number is lakhs ("at least 10"); a large one is rupees.
         scales = (_UNITS[unit],) if unit else (1, 1e5) if amount < 200 else (1,)
-        if not any(abs(amount * s * m - value) <= value * 0.01 for s in scales for m in months):
+        monthly = unit != "lpa" and (
+            _MONTHLY_AFTER.search(clause[found.end() :]) or re.search(r"\bmonthly\b", segment)
+        )
+        year = 12 if monthly else 1
+        if not any(abs(amount * s * year - value) <= value * 0.01 for s in scales):
+            continue
+        current = _CURRENT_PAY.search(segment)
+        if current and not _AIM.search(segment[current.end() :]):
+            out.append(False)
             continue
         if ceiling := _CEILING.search(before):
             # "nothing under 10" is a floor; "under 10" is not.
-            out.append(bool(re.search(r"\b(?:no|not|nothing|never)\b", before[: ceiling.end()])))
+            out.append(
+                bool(re.search(r"\b(?:no|not|nothing|never)\b|n't\b", before[: ceiling.end()]))
+            )
         else:
             out.append(not _negated(clause, found.start(), found.end()))
     return out
@@ -254,6 +304,7 @@ def _statements(said: str) -> list[tuple[str, bool]]:
     text = _plain(said)
     for pattern, replacement in _REWRITES:
         text = pattern.sub(replacement, text)
+    text = _own_words(text)
     parts = [*_SENTENCE_END.split(text), ""]
     out: list[tuple[str, bool]] = []
     for sentence, end in zip(parts[::2], parts[1::2], strict=False):
@@ -276,8 +327,19 @@ _ADVICE = re.compile(
 _POLITE = re.compile(r"\b(?:can|could|would|will) you\b|\bplease\b")
 
 
+_RETRACTED = re.compile(
+    r"\b(?:never ?mind|scratch that|(?:cancel|forget|undo) (?:it|that)|on second thoughts?)\b"
+    r"|\b(?:don't|do not)(?:\s+save (?:it|that|them))?\s*(?=$|[.!?,;\n])"
+)
+
+
+def _save_text(said: str) -> str:
+    return _own_words(_plain(said)).replace("all but", "all except")
+
+
 def _save_requests(text: str) -> list[tuple[int, int]]:
-    """(start of the save verb, end of its clause) for every request to save."""
+    """(start of the save verb, end of its clause) for every request that still stands."""
+    taken_back = max((m.start() for m in _RETRACTED.finditer(text)), default=-1)
     out: list[tuple[int, int]] = []
     start = 0
     for end in [*_CLAUSE.finditer(text), None]:
@@ -287,7 +349,9 @@ def _save_requests(text: str) -> list[tuple[int, int]]:
         if verb is not None:
             before = clause[: verb.start()]
             asking = "?" in ending and not _POLITE.search(clause)
-            if not (asking or _NEGATION.search(before) or _ADVICE.search(before)):
+            if stop > taken_back and not (
+                asking or _NEGATION.search(before) or _ADVICE.search(before)
+            ):
                 out.append((start + verb.start(), stop))
         start = end.end() if end else stop
     return out
@@ -295,7 +359,7 @@ def _save_requests(text: str) -> list[tuple[int, int]]:
 
 def save_intent(said: str) -> bool:
     """True when the message asks to save or bookmark something."""
-    return bool(_save_requests(_plain(said)))
+    return bool(_save_requests(_save_text(said)))
 
 
 def stated_effects(effects: Sequence[PreferenceEffect], said: str) -> list[PreferenceEffect]:
@@ -351,6 +415,12 @@ _NUMBERED = re.compile(r"(?:#|\bnumber\s+)(\d+)\b")
 _PLURAL = re.compile(r"\b(?:all|both|these|those|them|every)\b")
 _EXCEPTION = re.compile(r"\b(?:except|excluding|without|not|other than|apart from)\b")
 _LOOKUP = re.compile(r"\b(?:find|search|look for|show|get)\b")
+_NEW_JOBS = re.compile(r"\b(?:find|search|look for|jobs|roles|openings|positions)\b")
+_NUMBERS = {
+    word: number
+    for number, word in enumerate("two three four five six seven eight nine ten".split(), 2)
+}
+_COUNT = re.compile(rf"\b(?:first|top|best)\s+({'|'.join(_NUMBERS)}|\d{{1,2}})\b")
 _ANY_OF_THESE = re.compile(r"\b(?:best|top|one|match|result)\b")
 # Words that say nothing about which job is meant.
 _FILLER = frozenset(
@@ -371,7 +441,7 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
     ``shown`` is (id, searchable text) for the last reply that had cards, in display order.
     ``found`` is this turn's search results, best first, for "find X and save the best one".
     """
-    text = _plain(said).replace("all but", "all except")
+    text = _save_text(said)
     shown_ids = [i for i, _ in shown]
     cards = {i: _words(_plain(about)) for i, about in shown}
     targets: set[int] = set()
@@ -382,19 +452,25 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
         if _EXCEPTION.search(wanted):
             return _NOTHING
         ids = [int(i) for i in _JOB_ID.findall(wanted)]
-        positions = [
-            _ORDINALS.get(word) or int(digits) for word, digits in _ORDINAL.findall(wanted)
-        ]
+        positions: list[int] = []
+        for count in _COUNT.findall(wanted):  # "the first two"
+            positions.extend(range(1, (_NUMBERS.get(count) or int(count)) + 1))
+        positions.extend(
+            _ORDINALS.get(word) or int(digits)
+            for word, digits in _ORDINAL.findall(_COUNT.sub(" ", wanted))
+        )
         for number in (int(n) for n in _NUMBERED.findall(_JOB_ID.sub(" ", wanted))):
             (positions if number <= max(len(shown), len(found)) else ids).append(number)
         lookup = _LOOKUP.search(text[:start])
-        fresh = bool(lookup and (positions or _ANY_OF_THESE.search(wanted)))
+        plural = bool(_PLURAL.search(wanted))
+        # "find X and save them" means the new results; "show me these and save them" does not.
+        renewed = bool(lookup and _NEW_JOBS.search(text[lookup.start() : start]))
+        fresh = bool(lookup and (positions or _ANY_OF_THESE.search(wanted) or (plural and renewed)))
         pool = list(found) if fresh else shown_ids
         if not positions and re.search(r"\b(?:best|top)\b", wanted):
             positions.append(1)
         if re.search(r"\blast\b", wanted):
             positions.append(len(pool))
-        plural = bool(_PLURAL.search(wanted))
         words = {w for w in _words(wanted) - _FILLER - set(_ORDINALS) if not w[0].isdigit()}
         known = {w for w in words if any(w in card for card in cards.values())}
         matching = {i for i, card in cards.items() if known <= card}
@@ -403,7 +479,10 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
         elif positions:
             picked = {pool[p - 1] for p in positions if 0 < p <= len(pool)}
         elif fresh:
-            picked = set(pool) if len(pool) == 1 else set[int]()  # "one" of several: ask which
+            # "one" of several: ask which.
+            alone = len(pool) == (2 if "both" in wanted else 1)
+            everything = plural and "both" not in wanted
+            picked = set(pool) if alone or everything else set[int]()
         elif words - known:
             picked = set[int]()  # names something that was not shown
         elif known:
@@ -418,7 +497,7 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
             continue
         requests += 1
         targets |= picked
-        several |= (plural and not fresh) or len(set(ids)) > 1 or len(set(positions)) > 1
+        several |= plural or len(set(ids)) > 1 or len(set(positions)) > 1
     if not targets:
         return _NOTHING
     return SaveScope(frozenset(targets), len(targets) if several or requests > 1 else 1)

@@ -63,6 +63,17 @@ class Context:
             )
         )
 
+    def dislikes(self, company_key: str) -> bool:
+        """The user asked to avoid this company, its industry or its stage."""
+        p = self.prefs
+        if company_key in {normalize_company_name(name) for name in p.disliked_companies}:
+            return True
+        tag = company_tags().companies.get(company_key)
+        if tag is None:
+            return False
+        industries = {v.casefold() for v in p.exclude_industries}
+        return (tag.industry or "").casefold() in industries or tag.stage in p.avoid_company_stages
+
 
 async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
     async with engine.connect() as conn:

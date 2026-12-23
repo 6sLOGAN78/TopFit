@@ -81,3 +81,10 @@ live call has been made, so EVAL-06 stays open until 05-12.
 ## Self-Check: PASSED
 
 Key files and the three commits above exist.
+
+## Follow-up by the orchestrator
+
+The numbers above are the first measurement. Both findings were then fixed on this branch:
+
+- `agent/intent.py`: unasked writes in the labelled set went from 15 to 0 and wrong refusals from 15 to 5. The set informed the fixes, so it is now a regression test, not an estimate; `docs/evals/agent.md` keeps both tables.
+- `search/service.py`, `services/recommendations.py`: users without an approved profile now get avoided companies, industries and stages last.

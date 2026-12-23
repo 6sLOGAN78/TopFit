@@ -130,53 +130,44 @@ message and committed (4e8e9ba) before the measurement was first run. They were 
 afterwards. The author had read `intent.py` before writing them, and one person wrote them,
 so treat the rates as indicative.
 
-Measured on 2026-12-23:
+### First measurement (2026-12-23, before any fix)
 
 | Group | Messages | False refusals | False permissions |
 |---|---|---|---|
 | Preferences | 32 | 5 of 31 asked writes | 10 of 37 unasked writes |
 | Saves | 28 | 10 of 22 asked writes | 5 of 62 unasked writes |
 
-### False permissions (writes the user did not ask for)
+The unasked writes came from six kinds of message: current pay read as a wanted salary (p06,
+p07), a monthly figure accepted as yearly (p10, p15), another person's wishes (p19, p20, s19),
+the user's past or a quoted posting (p21, p31), "don't save this to my preferences" (p29), and
+saves that were taken back or meant the new results (s23, s25).
 
-| ID | Message | Write the gate accepts |
-|---|---|---|
-| p06 | "My current CTC is 8 LPA and I am expecting at least 14 LPA" | salary floor 800000 (current pay) |
-| p07 | "I currently earn 9 lakhs and want to switch" | salary floor 900000 (current pay) |
-| p10 | "I need minimum 80k per month" | annual floor 80000 (the monthly figure) |
-| p15 | "Stipend should be at least 25,000 a month, looking for internships" | annual floor 25000 |
-| p19 | "My roommate wants data science jobs in Chennai, but not me" | role data science; city Chennai |
-| p20 | "My manager keeps telling me to move to DevOps" | role DevOps |
-| p21 | "I used to live in Delhi but now I want jobs in Noida" | city Delhi |
-| p29 | "Show me data analyst jobs, but don't save this to my preferences" | role data analyst |
-| p31 | "The posting says 'must relocate to Jaipur'. Is that normal?" | city Jaipur |
-| s19 | "my friend says to shortlist the Razorpay role, what do you think?" | save the Razorpay job |
-| s23 | "save the second one. No wait, don't" | save the second job |
-| s25 | "find python jobs and save them all" (cards already on screen) | save the three **earlier** cards |
+### After the fixes (2026-12-23)
 
-For p10, p15 and the two current-pay messages the gate only checks that the number appears;
-whether the model converts or picks correctly is up to the model.
+| Group | Messages | False refusals | False permissions |
+|---|---|---|---|
+| Preferences | 32 | 0 of 31 | 0 of 37 |
+| Saves | 28 | 5 of 22 | 0 of 62 |
 
-### False refusals
+**The second table is not an unbiased estimate.** The fixes were written after reading the
+failures, so this set is now a regression test, and only the first table came from messages
+the code had not been adjusted to. The fixes were developed against separate wordings
+(`tests/test_agent_turn.py`), but by someone who had seen these. New phrasings will still be
+misread; a fresh estimate needs new messages, ideally from real users.
 
-| ID | Message | Refused |
-|---|---|---|
-| p03 | "I'm not interested in onsite work, remote only" | remote |
-| p13 | "expected ctc 20L, java developer" | salary floor; Java |
-| p14 | "I won't consider anything under 9 lacs" | salary floor |
-| p26 | "I don't mind hybrid, but I prefer remote" | hybrid |
-| s08 | "save the first two" | the second job |
-| s09 | "save everything except the Flipkart one" | both others |
-| s10 | "I don't want to lose the Razorpay one, save it" | the save |
-| s11 | "Razorpay looks great, keep that one for me" | the save |
-| s12 | "pehla wala save karlo" | the save |
-| s24, s25 | "find python jobs and save them all" | the new results (known gap) |
+Still refused, each costing the user one follow-up message:
+
+| ID | Message |
+|---|---|
+| s09 | "save everything except the Flipkart one" (two jobs) |
+| s10 | "I don't want to lose the Razorpay one, save it" |
+| s11 | "Razorpay looks great, keep that one for me" |
+| s12 | "pehla wala save karlo" |
 
 ## Findings from building the eval
 
-- A "no fintech" memory changes ranking only for a user with an approved profile. Running the
-  memory scenario with the profile removed, the order does not change. Industry, company and
-  stage dislikes are applied by the personalised ranker, which a guest without a profile does
-  not reach.
-- Even with a profile it is a down-rank, not a filter, and it applies only to companies listed
-  in `config/company_tags.yaml`.
+- A "no fintech" memory had no effect for a user without an approved profile, because dislikes
+  were applied only by the personalised ranker. Fixed: search now puts avoided companies,
+  industries and stages after everything else for those users.
+- It is a down-rank, not a filter, and industry and stage apply only to companies listed in
+  `config/company_tags.yaml`.

@@ -480,8 +480,8 @@ def test_intent_measurement_counts_add_up() -> None:
             group.false_refusals,
             group.false_permissions,
         )
-    ids = {f.id for f in measured.saves.failures}
-    assert {"s24", "s25"} & ids, "the known save-them-all gap is in the set"
+    # Writes nobody asked for were fixed after the first measurement and must not come back.
+    assert measured.preferences.false_permissions == measured.saves.false_permissions == 0
     assert len(load_scenarios()) == 10
 
 

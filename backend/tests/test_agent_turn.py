@@ -353,6 +353,27 @@ async def test_tool_search_applies_preferences_and_trims_results(engine: AsyncEn
     assert set(job_payloads(history)) == {good, remote} and "description" not in history
 
 
+async def test_tool_search_puts_avoided_jobs_last_without_a_profile(engine: AsyncEngine) -> None:
+    owner = await new_owner(engine)
+    # The avoided two match the query better, so they lead until the user says no.
+    company = await bengaluru_job(engine, "Python Backend Engineer", company="Globex")
+    industry = await bengaluru_job(engine, "Python Backend Engineer", company="Stripe")
+    other = await bengaluru_job(engine, "Office Coordinator", company="Initech", skills=[])
+    args = {"query": "python backend engineer", "filters": None, "limit": None}
+
+    async def order(tu: str) -> list[int]:
+        ex = await executor(engine, owner, "no fintech, and I don't want to work at Globex")
+        if tu == "tu_1":
+            return (await ex.execute(call("search_jobs", args, tu))).job_ids
+        patch = pref(exclude_industries=["fintech"], disliked_companies=["Globex"])
+        assert (await ex.execute(call("update_preferences", {"patch": patch}, "tu_p"))).wrote
+        return (await ex.execute(call("search_jobs", args, tu))).job_ids
+
+    before = await order("tu_1")
+    assert before[-1] == other and set(before) == {company, industry, other}
+    assert await order("tu_2") == [other, *before[:2]]
+
+
 @pytest.mark.parametrize("limit", [0, 21])
 async def test_tool_search_rejects_a_bad_limit(engine: AsyncEngine, limit: int) -> None:
     ex = await executor(engine, await new_owner(engine), "python jobs")
@@ -1205,3 +1226,73 @@ async def test_message_cap_holds_at_the_claim(engine: AsyncEngine) -> None:
     assert [e.code for e in events if isinstance(e, Error)] == ["conversation_full"]
     assert provider.requests == []
     assert await one(engine, "SELECT count(*) FROM messages") == 1
+
+
+# ---- whose wish it is (from the write-intent measurement in docs/evals/agent.md) ----
+
+
+@pytest.mark.parametrize(
+    ("said", "values"),
+    [
+        ("I'm making 11 lpa now, looking for a change", {"min_salary_inr_annual": 1_100_000}),
+        ("my ctc is 6 lakhs, I need remote work", {"min_salary_inr_annual": 600_000}),
+        ("present salary 7 lpa, want at least 10 lpa", {"min_salary_inr_annual": 700_000}),
+        ("I want at least 50k monthly", {"min_salary_inr_annual": 50_000}),
+        ("minimum 1 lakh per month", {"min_salary_inr_annual": 100_000}),
+        ("my sister is looking for design jobs in Mumbai", {"cities": ["Mumbai"]}),
+        ("our mentor says to look for golang roles", {"target_roles": ["golang"]}),
+        ("I previously worked in Chennai, now I want Pune", {"cities": ["Chennai"]}),
+        ("I was based in Delhi, but I want Pune jobs", {"cities": ["Delhi"]}),
+        ("find remote jobs, but don't add that to my profile", {"remote_types": ["remote"]}),
+        ("the job description mentions living in Kochi", {"cities": ["Kochi"]}),
+        ("not interested in onsite or remote only", {"remote_types": ["remote"]}),
+    ],
+)
+def test_other_wishes_and_facts_are_not_preferences(said: str, values: dict[str, Any]) -> None:
+    assert stated_effects(_effects(**values), said) == []
+
+
+@pytest.mark.parametrize(
+    ("said", "values"),
+    [
+        ("present salary 7 lpa, want at least 10 lpa", {"min_salary_inr_annual": 1_000_000}),
+        ("I want to earn 12 lpa", {"min_salary_inr_annual": 1_200_000}),
+        ("I want at least 50k monthly", {"min_salary_inr_annual": 600_000}),
+        ("minimum 1 lakh per month", {"min_salary_inr_annual": 1_200_000}),
+        ("at least 15 LPA, joining next month", {"min_salary_inr_annual": 1_500_000}),
+        ("my wife lives in Pune, so I want jobs in Pune", {"cities": ["Pune"]}),
+        ("I previously worked in Chennai, now I want Pune", {"cities": ["Pune"]}),
+        ("I was looking for backend jobs in Pune", {"cities": ["Pune"]}),
+        ("I am used to remote work and want remote jobs", {"remote_types": ["remote"]}),
+        ("no office work, remote only", {"remote_types": ["remote"]}),
+        ("I don't mind onsite roles", {"remote_types": ["onsite"]}),
+        ("I wouldn't take anything below 20 lpa", {"min_salary_inr_annual": 2_000_000}),
+        ("expected salary 18L", {"min_salary_inr_annual": 1_800_000}),
+    ],
+)
+def test_own_wishes_survive_those_checks(said: str, values: dict[str, Any]) -> None:
+    effects = _effects(**values)
+    assert stated_effects(effects, said) == effects
+
+
+@pytest.mark.parametrize(
+    ("said", "found", "ids", "limit"),
+    [
+        ("search go roles and save all of them", [44, 55], {44, 55}, 2),
+        ("find python jobs and save these", [44, 55], {44, 55}, 2),
+        ("find python jobs and save them", [], set[int](), 0),
+        ("save the top 2", [44], {11, 22}, 2),
+        ("save the first two", [], {11, 22}, 2),
+        ("find go jobs and save the best two", [44, 55, 66], {44, 55}, 2),
+        ("my brother told me to save the second one", [], set[int](), 0),
+        ("save the first one. never mind", [], set[int](), 0),
+        ("save the first one, actually don't", [], set[int](), 0),
+        ("save the first one. actually don't, save the second one", [], {22}, 1),
+        ("don't worry, save the second one", [], {22}, 1),
+    ],
+)
+def test_save_scope_follows_the_final_request(
+    said: str, found: list[int], ids: set[int], limit: int
+) -> None:
+    scope = save_scope(said, SHOWN, found)
+    assert (set(scope.ids), scope.limit) == (ids, limit)
