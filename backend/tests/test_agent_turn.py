@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 import json
 import re
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import aclosing
 from typing import Any
 from uuid import UUID, uuid4
@@ -27,13 +27,14 @@ from ranker.llm.providers import (
     BlockStart,
     BlockStop,
     MessageEnd,
+    ParsedResult,
     StreamEvent,
     UsageEvent,
 )
 from ranker.llm.providers.fake import FakeProvider
 from ranker.llm.schemas import StructuredPref
-from ranker.services import conversations, memory, memory_extraction
 from ranker.search.config import ranking_config
+from ranker.services import conversations, memory, memory_extraction
 from ranker.services.memory import PreferenceEffect
 from ranker.services.profile_models import Preferences
 from ranker.settings import get_settings
@@ -509,7 +510,7 @@ def turn_events(
     conversation_id: UUID | None = None,
     turn_key: UUID | None = None,
     **settings: Any,
-) -> AsyncIterator[AgentEvent]:
+) -> AsyncGenerator[AgentEvent]:
     config = get_settings().model_copy(update=settings)
     return run_turn(
         engine=engine,
@@ -662,9 +663,7 @@ async def test_looping_provider_stops_at_six_rounds(engine: AsyncEngine) -> None
 async def test_fabricated_citation_gets_one_repair_round(engine: AsyncEngine) -> None:
     owner = await new_owner(engine)
     job = await bengaluru_job(engine)
-    provider = Scripted(
-        calls(searching()), says("Try [[job:999999]]"), says(f"Try [[job:{job}]]")
-    )
+    provider = Scripted(calls(searching()), says("Try [[job:999999]]"), says(f"Try [[job:{job}]]"))
     events = await run(engine, provider, owner, "python jobs")
     assert len(provider.requests) == 3
     assert provider.requests[2]["messages"][-1]["role"] == "user"
@@ -676,12 +675,8 @@ async def test_repair_that_fails_again_is_stripped(engine: AsyncEngine) -> None:
     owner = await new_owner(engine)
     job = await bengaluru_job(engine)
     provider = Scripted(
-        calls(searching()),
-        says("Try [<b>[job:999999]]"),
-        says("Again [[job:888888]]"),
-        says("Again [[job:888888]]"),
+        calls(searching()), says("Try [[job:999999]]"), says("Again [[job:888888]]")
     )
-    provider.rounds[1] = says("Try [[job:999999]]")
     events = await run(engine, provider, owner, "python jobs")
     assert len(provider.requests) == 3
     content = await check_stored(engine, events, "complete")
@@ -826,7 +821,7 @@ async def _assert_interrupted(engine: AsyncEngine, content: str) -> None:
     assert (reply["status"], reply["content"]) == ("interrupted", content)
     assert await pending_spend(engine) == 0
     assert await one(engine, "SELECT count(*) FROM llm_calls WHERE success=false") == 1
-    lease = "SELECT count(*) FROM messages WHERE tool_calls @> '[{\\"type\\": \\"lease\\"}]'"
+    lease = """SELECT count(*) FROM messages WHERE tool_calls @> '[{"type":"lease"}]'"""
     assert await one(engine, lease) == 0
 
 
@@ -834,7 +829,7 @@ async def test_closing_the_stream_persists_the_reply_once(engine: AsyncEngine) -
     provider = Hanging()
     stream = turn_events(engine, provider, await new_owner(engine), "hi")
     assert isinstance(await anext(stream), Token)
-    await stream.aclose()  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    await stream.aclose()
     await _assert_interrupted(engine, "Looking")
 
 

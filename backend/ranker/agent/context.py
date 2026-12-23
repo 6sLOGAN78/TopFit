@@ -129,11 +129,13 @@ def _render(turn: Turn) -> list[MessageParam]:
                 if later["role"] != "tool":
                     break
                 results.extend(_blocks(later, "tool_result"))
-            said: list[dict[str, Any]] = [{"type": "text", "text": content}] if content else []
+            # The stored text is the reply written after the tools ran, so it goes last.
             if uses and {u.get("id") for u in uses} == {r.get("tool_use_id") for r in results}:
-                out.append({"role": "assistant", "content": [*said, *uses]})
+                out.append({"role": "assistant", "content": uses})
                 out.append({"role": "user", "content": results})
-            elif content:
+                if not content and not any(x["role"] == "assistant" for x in turn[i + 1 :]):
+                    content = "(The reply was interrupted.)"
+            if content:
                 out.append({"role": "assistant", "content": content})
     # The API needs a user message first.
     return out if turn[0]["role"] == "user" else []
