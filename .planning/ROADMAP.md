@@ -403,7 +403,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 8** *(after Wave 7)*
 
-- [ ] [05-10](phases/05-grounded-agent-memory-mvp-launch/05-10-PLAN.md) — Manage preferences, memories and erasure
+- [x] [05-10](phases/05-grounded-agent-memory-mvp-launch/05-10-PLAN.md) — Manage preferences, memories and erasure
 
 **Wave 9** *(after Wave 8)*
 
