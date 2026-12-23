@@ -126,12 +126,61 @@ async def count_user_messages(conn: AsyncConnection, owner: UUID, conversation_i
 async def get_owned(conn: AsyncConnection, owner: UUID, conversation_id: UUID) -> Any | None:
     row = await conn.execute(
         text("""
-        SELECT id,title,summary,created_at,updated_at FROM conversations
+        SELECT id,title,summary,summary_through_message_id,xmin::text AS version,
+               created_at,updated_at
+        FROM conversations
         WHERE id=:cid AND user_id=:owner
     """),
         {"cid": conversation_id, "owner": owner},
     )
     return row.mappings().first()
+
+
+async def messages_since(
+    conn: AsyncConnection, owner: UUID, conversation_id: UUID, after_id: int
+) -> list[dict[str, Any]]:
+    """Every stored message (tool rows included) newer than ``after_id``, oldest first."""
+    rows = await conn.execute(
+        text("""
+        SELECT id,role,content,tool_calls,token_count FROM messages
+        WHERE conversation_id=:cid AND user_id=:owner AND id>:after ORDER BY id
+    """),
+        {"cid": conversation_id, "owner": owner, "after": after_id},
+    )
+    return [dict(row) for row in rows.mappings()]
+
+
+async def set_summary(
+    conn: AsyncConnection,
+    owner: UUID,
+    conversation_id: UUID,
+    summary: str,
+    through_message_id: int,
+    *,
+    version: str,
+) -> bool:
+    """Store a summary if the row is untouched since ``version`` and the watermark advances.
+
+    ``version`` is the row's ``xmin`` from ``get_owned``. Any update gives the row a new one,
+    including ``delete_memory`` clearing a summary that was already null. It is one UPDATE, so
+    Postgres rechecks the condition after waiting for a concurrent writer.
+    """
+    row = await conn.execute(
+        text("""
+        UPDATE conversations SET summary=:summary,summary_through_message_id=:through
+        WHERE id=:cid AND user_id=:owner AND xmin::text=:version
+          AND (summary_through_message_id IS NULL OR summary_through_message_id<:through)
+        RETURNING id
+    """),
+        {
+            "summary": summary,
+            "through": through_message_id,
+            "cid": conversation_id,
+            "owner": owner,
+            "version": version,
+        },
+    )
+    return row.first() is not None
 
 
 async def list_conversations(

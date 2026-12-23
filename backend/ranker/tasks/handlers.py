@@ -151,6 +151,23 @@ def make_memory_extract_handler(
     return handler
 
 
+def make_conversation_summary_handler(engine: AsyncEngine, gateway: LLMGateway) -> Handler:
+    from ranker.agent.context import summarize_conversation
+
+    async def handler(task: Task) -> None:
+        owner, cid = task.payload.get("owner"), task.payload.get("conversation_id")
+        if not isinstance(owner, str) or not isinstance(cid, str):
+            raise ValueError("invalid conversation_summary payload")
+
+        async def work() -> None:
+            if await summarize_conversation(engine, gateway, UUID(owner), UUID(cid)):
+                raise TaskDeferred(_MIN_DEFER_S)  # more backlog, or the row changed
+
+        await _run_private(engine, task, work)
+
+    return handler
+
+
 def build_handlers(settings: Settings, engine: AsyncEngine) -> dict[str, Handler]:
     from ranker.ingest.enrich import make_backlog_handler, make_enrich_handler
     from ranker.llm.client import build_gateway
@@ -163,4 +180,5 @@ def build_handlers(settings: Settings, engine: AsyncEngine) -> dict[str, Handler
         "expire_ttl": make_expire_ttl_handler(engine),
         "boards_recheck": make_boards_recheck_handler(settings, engine),
         "memory_extract": make_memory_extract_handler(settings, engine, gateway),
+        "conversation_summary": make_conversation_summary_handler(engine, gateway),
     }
