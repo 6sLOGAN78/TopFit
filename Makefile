@@ -3,7 +3,7 @@ DEPLOY_USER ?= deploy
 DEPLOY_KEY ?= $(HOME)/.ssh/ranker_deploy
 IMAGE_TAG ?= sha-$(shell git rev-parse --short=7 HEAD)
 
-.PHONY: help dev down db test lint fmt typecheck web-check build selfcheck logs psql deploy smoke web-a11y
+.PHONY: help dev down db test lint fmt typecheck web-check build selfcheck logs psql deploy smoke web-a11y audit
 .DEFAULT_GOAL := help
 
 help: ## List targets
@@ -38,6 +38,13 @@ web-check: ## Web lint, typecheck, build
 
 web-a11y: ## Browser accessibility matrix (needs: npx playwright install chromium)
 	cd web && npm run test:a11y
+
+audit: ## Dependency audits (policy: security/README.md)
+	@dir=$$(mktemp -d) && status=0; \
+	python3 security/audit.py pip "$$dir/pip.json" --run || status=1; \
+	python3 security/audit.py npm "$$dir/npm.json" --run || status=1; \
+	python3 security/audit.py bundled || status=1; \
+	exit $$status
 
 build: ## Build local api and web images
 	docker build -t ranker-api:dev backend

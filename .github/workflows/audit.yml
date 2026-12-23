@@ -1,0 +1,34 @@
+# Catches advisories published while nobody pushes. ci.yml runs the same checks before a deploy.
+name: audit
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.9.18"
+          enable-cache: true
+          working-directory: backend
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: web/.nvmrc
+      # Each check runs even when an earlier one fails, so one run shows every problem.
+      - name: Audit Python dependencies
+        run: python3 security/audit.py pip "$RUNNER_TEMP/pip-audit.json" --run
+      - name: Audit npm dependencies
+        if: ${{ !cancelled() }}
+        run: python3 security/audit.py npm "$RUNNER_TEMP/npm-audit.json" --run
+      - name: Audit bundled libraries
+        if: ${{ !cancelled() }}
+        run: python3 security/audit.py bundled

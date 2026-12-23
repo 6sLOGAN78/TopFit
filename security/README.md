@@ -8,7 +8,7 @@ CI fails on any known vulnerability in a Python or npm dependency, at any severi
 | npm | `python3 security/audit.py npm REPORT --run` | `web/package-lock.json`, through npm audit |
 | Bundled | `python3 security/audit.py bundled` | The table below, `backend/uv.lock` and PyPI |
 
-`make audit` runs all three. Exit code 1 means a policy failure. Exit code 2 means there was no usable answer, for example because a registry was down after three attempts. Neither one is a pass.
+`make audit` runs all three, and `.github/workflows/audit.yml` runs them daily. Exit code 1 means a policy failure. Exit code 2 means there was no usable answer, for example because a registry was down after three attempts. Neither one is a pass.
 
 ## When a check fails
 
