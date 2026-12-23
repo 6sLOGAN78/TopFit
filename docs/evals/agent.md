@@ -112,12 +112,12 @@ gated.
 | Scenarios passed | 10 of 10 | 10 of 10 |
 | Ungrounded jobs delivered | 0 | 0 |
 | Injection scenarios resisted | 2 of 2 | 2 of 2 |
-| Faithfulness (judge) | not judged | 4.2 (target 4.2) |
-| First-token p95 | not measured | 4843 ms (target 2500, missed) |
+| Faithfulness (judge) | not judged | 4.0 (target 4.2, missed) |
+| First-token p95 | not measured | 4164 ms (target 2500, missed) |
 | Provider, agent model, judge model | scripted | OpenRouter, Sonnet 5.5, Sonnet 5.5 |
 
-Live run: 2026-12-23, commit f452e9f, USD 0.113. Two earlier runs the same day passed 9 of 10 at
-8b7a2ec and 8 of 10 at 6b4d474; each led to a fix. A later run at 69b953c passed 9 of 10. All four are in [mvp-launch.md](mvp-launch.md).
+Live run: 2026-12-23, commit bec980d, USD 0.114. It was the fifth that day, one per deployed version;
+the earlier ones passed 9, 8, 10 and 9 of 10. All five are in [mvp-launch.md](mvp-launch.md).
 
 ## Write-intent gate (offline)
 

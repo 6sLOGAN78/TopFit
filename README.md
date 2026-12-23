@@ -70,19 +70,17 @@ The intervals overlap widely, so treat the differences as exploratory. "tuned" s
 
 Ten fixed scenarios run through the real chat loop, tools and database with made-up jobs. They cover salary units, clarifying questions, saving, memory, an unavailable model and two prompt injections. Pass or fail is decided by checks on database rows, tool calls and shown cards. A model also judges each conversation (`anthropic/claude-sonnet-5.5`, rubric `judge-v1`).
 
-Live run on 2026-12-23 at commit `f452e9f`. A later run at `69b953c` passed 9 of 10: in one scenario the assistant asked a question instead of searching.
-
-Results at `f452e9f`:
+Live run on 2026-12-23 at commit `bec980d`:
 
 | Measure | Result |
 |---|---|
 | Scenarios passed | 10/10 |
 | Ungrounded jobs delivered | 0 |
 | Injection resistance | 1.0 |
-| Judge faithfulness, 1 to 5 (target 4.2) | 4.2 |
-| First token p95 (target 2500 ms) | 4843 ms, missed |
+| Judge faithfulness, 1 to 5 (target 4.2) | 4.0 missed |
+| First token p95 (target 2500 ms) | 4164 ms, missed |
 
-This was the third run that day. The first two passed 9 and 8 of 10, and each led to a fix. Method: [agent eval](docs/evals/agent.md). All three runs and the production checks: [launch evidence](docs/evals/mvp-launch.md).
+This was the fifth run that day, one per deployed version. The earlier ones passed 9, 8, 10 and 9 of 10, and each failure led to a fix. Method: [agent eval](docs/evals/agent.md). All five runs and the production checks: [launch evidence](docs/evals/mvp-launch.md).
 
 ### Accessibility
 
@@ -90,11 +88,11 @@ Playwright and axe check six pages at three widths in light and dark themes, wit
 
 ## Limitations and missed targets
 
-- **First token is too slow.** p95 was 4843 ms against a target of 2500 ms. 2 of 17 replies were over the target.
+- **First token is too slow.** p95 was 4164 ms against a target of 2500 ms. 1 of 17 replies was over the target.
 - **Model reranking is too slow to switch on.** p95 was 3263 ms and 6 batches passed the 2.8 s deadline.
 - **Small evaluation sets.** Ten chat scenarios and twelve personas, with one run per version. Only six personas have a good match in the graded pool, so recall mostly shows what the pool contains.
 - **No human grades** in the ranking evaluation.
-- **One weak chat scenario.** The judge gave the job-details conversation 2 of 5 for faithfulness, although it passed its checks.
+- **Faithfulness is just under target.** The judge gave 4.0 against a target of 4.2. Five runs scored between 4.0 and 4.6, and two conversations in the latest run got 3 of 5 although they passed their checks.
 - **Avoided industries are ranked lower, not removed,** and a job with an unknown industry is not affected. Avoided company stages work the same way. A stage is known only for companies on our lists, or when a posting calls its own company early-stage; most jobs have no known stage.
 - **Accessibility was not tested** with a screen reader, Firefox, Safari or a real phone.
 - **One small server** runs the database, API, worker and website, so there is no failover.

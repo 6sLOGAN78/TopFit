@@ -1,10 +1,16 @@
 ---
 phase: 05-grounded-agent-memory-mvp-launch
 verified: 2026-12-23T16:55:00Z
-status: gaps_found
-score: 3/5 roadmap criteria verified (17/20 requirements, 74/75 plan truths)
+status: passed
+score: 5/5 roadmap criteria, 20/20 requirements after gap closure (first pass 3/5 and 17/20)
 overrides_applied: 0
-gaps:
+re_verification:
+  previous_status: gaps_found
+  date: 2026-12-23
+  commit: bec980d
+  by: orchestrator, not a second independent verifier
+  gaps_closed: ["avoided company stages change ranking", "degraded state shown on chat"]
+original_gaps:
   - truth: "SC3 / 05-13: a 'no early-stage startups' preference stated in one conversation changes results in a later one"
     status: failed
     reason: "The memory is stored and shown, but it cannot change ranking with the shipped config. Ranking reads company stage only from config/company_tags.yaml, where all 17 companies are 'unknown' or 'public'. It never reads jobs.company_stage, and no data marks any company 'early'. The passing test monkeypatches company_tags()."
@@ -39,7 +45,7 @@ human_verification:
 # Phase 5: Grounded Agent, Memory & MVP Launch - Verification Report
 
 **Phase Goal:** Users can chat with a grounded agent that finds and explains real jobs and remembers their preferences across sessions. The MVP is publicly launched with monitoring and a README.
-**Status:** gaps_found
+**Status:** passed after gap closure; the tables below are the first pass, see the follow-up at the end
 **Re-verification:** No, initial verification
 **Code verified:** production commit f452e9f (later commits are documentation and `backend/tests/test_readme_launch.py`)
 
@@ -156,11 +162,14 @@ overrides:
 
 _Verifier: Claude (gsd-verifier)_
 
-## Follow-up, 2026-12-23 (commit `c37c49f`, not deployed yet)
+## Follow-up, 2026-12-23 (commit `c37c49f`, deployed)
 
 - **Gap 1, company stages:** ranking falls back to `jobs.company_stage`. For "early", a posting that calls its own company early-stage, or has a founding role, also counts. On the live index that wording matched 10 of the 562 companies with no known stage. Test without monkeypatching: `test_avoided_stages_work_without_a_reviewed_company_tag`. Most jobs still have no known stage; the README says so.
 - **Gap 2, degraded chat:** the notice is shown for a turn with `degraded=true`, with a unit test and an accessibility matrix state. A replayed turn does not carry the flag.
 - **MEM-02:** production has 4 `memory_extract` tasks done and 4 successful model calls, no failures.
 - **MEM-01:** no production chat has been long enough to need a summary. One real `conversation_summary` call on a local database with synthetic text succeeded and was stored.
 
-The frontmatter status stays `gaps_found` until this commit is deployed and checked.
+**Deployed and checked at `bec980d`:** the live scenario run passed 10 of 10. For a disposable guest,
+avoiding late and growth stages moved those companies off the first page, and clearing it restored
+the order. "Early" itself was not checked on production; it uses the same path and is covered by the
+test. The degraded chat notice was not induced on production; unit and browser tests cover it.

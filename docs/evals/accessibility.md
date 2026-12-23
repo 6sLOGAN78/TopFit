@@ -94,4 +94,4 @@ Each fault was added temporarily, caught, and reverted.
 - Focus rings are checked for presence, not for contrast or clipping. `contrast.test.ts` covers ring colour against the theme tokens.
 - Hover states are not audited.
 - Not every state exists here: save or delete failures, rate limits and search errors are outside the matrix.
-- CI runs the same spec on every push; it passed at `f452e9f`, before the degraded chat state was added.
+- CI runs the same spec on every push; it last passed at `bec980d`.

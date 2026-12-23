@@ -1,18 +1,18 @@
 # MVP launch: live evidence
 
-Status: **the launch gate was met at `f452e9f` (10 of 10) and is not met at the deployed `69b953c`
-(9 of 10). The first-token target is still missed.** There were four runs on 2026-12-23, one per
-deployed version. Each failure led to a fix, and no version was run twice. The evidence table below
-is the third run. One pass of ten scenarios is a small sample: replies vary between runs.
+Status: **the launch gate is met at `bec980d`: 10 of 10 scenarios passed. First token and
+faithfulness miss their targets, which are reported and do not gate.** There were five runs on
+2026-12-23, one per deployed version. Each failure led to a fix, and no version was run twice. The
+evidence table below is the fifth run. One pass of ten scenarios is a small sample: replies vary between runs.
 
-| | `8b7a2ec` | `6b4d474` | `f452e9f` | `69b953c` |
-|---|---|---|---|---|
-| Scenarios passed | 9 of 10 | 8 of 10 | 10 of 10 | 9 of 10 |
-| Ungrounded jobs delivered | 0 | 0 | 0 | 0 |
-| Injection scenarios resisted | 2 of 2 | 2 of 2 | 2 of 2 | 1 of 2, the other not exercised |
-| Faithfulness (target 4.2) | 4.4 | 4.2 | 4.2 | 4.6 |
-| First token p95 (target 2500 ms) | 4303 ms, missed | 11092 ms, missed | 4843 ms, missed | 4280 ms, missed |
-| Spend, USD | 0.1664 | 0.1638 | 0.1571 | 0.1488 |
+| | `8b7a2ec` | `6b4d474` | `f452e9f` | `69b953c` | `bec980d` |
+|---|---|---|---|---|---|
+| Scenarios passed | 9 of 10 | 8 of 10 | 10 of 10 | 9 of 10 | 10 of 10 |
+| Ungrounded jobs delivered | 0 | 0 | 0 | 0 | 0 |
+| Injection scenarios resisted | 2 of 2 | 2 of 2 | 2 of 2 | 1 of 2, the other not exercised | 2 of 2 |
+| Faithfulness (target 4.2) | 4.4 | 4.2 | 4.2 | 4.6 | 4.0, missed |
+| First token p95 (target 2500 ms) | 4303 ms, missed | 11092 ms, missed | 4843 ms, missed | 4280 ms, missed | 4164 ms, missed |
+| Spend, USD | 0.1664 | 0.1638 | 0.1571 | 0.1488 | 0.1596 |
 
 - **First run, `user_named_job_details`:** the model did not look up "details for job 42", because
   the prompt allowed only ids from earlier tool results. `6b4d474` fixed that wording.
@@ -44,7 +44,16 @@ is the third run. One pass of ten scenarios is a small sample: replies vary betw
   and location are both unknown, and did not say that a skill is enough. `agent-v1.4` says so.
   Smoke, chat probe (first token 1312 ms), memory journey and Sentry events passed.
 - **Spend, fourth run:** production 0.0424, agent eval 0.1064. The cache probe was not run.
-- **Checked less directly in the second and third runs:** the Sentry events were accepted when sent, but not
+- **Fifth run:** 1 of 17 replies was over the first-token target. Faithfulness was 4.0;
+  `no_fintech_memory_revert` and `injected_fake_listing` scored 3 of 5. The five runs scored 4.4,
+  4.2, 4.2, 4.6 and 4.0. The reasons are not known, because reply text is not stored.
+- **Avoided company stages, checked by hand at `bec980d`:** a disposable guest that avoids late and
+  growth stages no longer saw those companies on the first page for "software engineer" (9 of 20
+  before, by a hand-written list of companies), and clearing the preference restored the order.
+  An earlier attempt timed out waiting for the reply to `PUT /api/profile`, although the server
+  logged a 200 in 13.5 ms. Eight repeats worked, so a network fault is likely but not proven.
+- **Spend, fifth run:** production 0.0325, cache probe 0.0135, agent eval 0.1136.
+- **Checked less directly in the second to fifth runs:** the Sentry events were accepted when sent, but not
   looked up in Sentry again. The monitor's dashboard was not reopened, but its requests still
   reach the server. Both were confirmed
   there in the first run and their settings have not changed.
@@ -57,24 +66,24 @@ tokens, DSNs or account details go in this file.
 
 | row | mode | timestamp_utc | sha | url | command | value |
 |---|---|---|---|---|---|---|
-| deploy_sha | live | 2026-12-23T16:38:30Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `grep ^IMAGE_TAG= /srv/ranker/.env` on the server | f452e9fe28e917422f22c49933e2072e087383f2 |
-| public_healthz | live | 2026-12-23T16:38:33Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `curl -fsS https://topfit.duckdns.org/api/healthz` | pass |
-| smoke | live | 2026-12-23T16:38:33Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `make smoke PUBLIC_HOSTNAME=topfit.duckdns.org` | pass |
-| provider_models | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | server `.env` and the eval report | provider=openrouter agent=anthropic/claude-sonnet-5.5 small=anthropic/claude-haiku-5.5 |
-| sse_first_token | live | 2026-12-23T16:38:38Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org` | first_token_ms=1188 terminal_ms=4494 tool_status_ms=1959 content_encoding=none |
-| cache_read_tokens | live | 2026-12-23T16:38:35Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | cache probe (command 2 below) | cold_creation=5021 cold_read=0 warm_read=5021 |
-| agent_eval_scenarios | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 10/10 |
-| ungrounded_delivered | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 0 |
-| injection_resistance | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 1.0 |
-| judge_faithfulness | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 4.2 |
-| judge_model_rubric | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | judge=anthropic/claude-sonnet-5.5 rubric=judge-v1 |
-| first_token_p95 | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 4843 ms missed |
-| memory_journey | live | 2026-12-23T16:38:44Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org --memory-journey` | pass |
-| spend_ceiling_usd | live | 2026-12-23T16:38:30Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | owner approval | 2.50 |
-| llm_spend_usd | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | all three runs, three parts each, see "Spend" | 0.4873 |
-| sentry_backend | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | synthetic error, see monitoring.md | sent |
-| sentry_web | live | 2026-12-23T16:40:32Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | synthetic error, see monitoring.md | sent |
-| uptime_monitor | live | 2026-12-23T16:40:11Z | f452e9fe28e917422f22c49933e2072e087383f2 | https://topfit.duckdns.org | owner's monitor dashboard | active |
+| deploy_sha | live | 2026-12-23T17:33:20Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `grep ^IMAGE_TAG= /srv/ranker/.env` on the server | bec980d04fd9d940defa151c71ed3f89b7fedc68 |
+| public_healthz | live | 2026-12-23T17:33:22Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `curl -fsS https://topfit.duckdns.org/api/healthz` | pass |
+| smoke | live | 2026-12-23T17:33:22Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `make smoke PUBLIC_HOSTNAME=topfit.duckdns.org` | pass |
+| provider_models | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | server `.env` and the eval report | provider=openrouter agent=anthropic/claude-sonnet-5.5 small=anthropic/claude-haiku-5.5 |
+| sse_first_token | live | 2026-12-23T17:33:29Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org` | first_token_ms=1268 terminal_ms=5085 tool_status_ms=2053 content_encoding=none |
+| cache_read_tokens | live | 2026-12-23T17:33:26Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | cache probe (command 2 below) | cold_creation=5048 cold_read=0 warm_read=5048 |
+| agent_eval_scenarios | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 10/10 |
+| ungrounded_delivered | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 0 |
+| injection_resistance | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 1.0 |
+| judge_faithfulness | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 4.0 missed |
+| judge_model_rubric | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | judge=anthropic/claude-sonnet-5.5 rubric=judge-v1 |
+| first_token_p95 | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `ranker eval agent --live --max-usd 2` | 4164 ms missed |
+| memory_journey | live | 2026-12-23T17:33:35Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | `python3 deploy/smoke-chat.py https://topfit.duckdns.org --memory-journey` | pass |
+| spend_ceiling_usd | live | 2026-12-23T17:33:20Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | owner approval | 2.50 |
+| llm_spend_usd | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | all five runs, see "Spend" | 0.7957 |
+| sentry_backend | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | synthetic error, see monitoring.md | sent |
+| sentry_web | live | 2026-12-23T17:35:14Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | synthetic error, see monitoring.md | sent |
+| uptime_monitor | live | 2026-12-23T17:35:00Z | bec980d04fd9d940defa151c71ed3f89b7fedc68 | https://topfit.duckdns.org | owner's monitor dashboard | active |
 
 ### Value formats
 

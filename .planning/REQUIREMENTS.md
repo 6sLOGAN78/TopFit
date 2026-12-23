@@ -83,24 +83,24 @@
 
 ### Agent (AGENT)
 
-- [ ] **AGENT-01** [MVP]: User can chat; the agent uses tools (`search_jobs`, `get_job_details`, `update_preferences`, `save_job`) for at most 6 rounds per turn
-- [ ] **AGENT-02** [MVP]: Replies stream over SSE (FastAPI native) with token, tool-status, jobs, done and error events; the web client reads them via `fetch` + `eventsource-parser`; proxies/compression don't buffer the stream
-- [ ] **AGENT-03** [MVP]: Agent can only reference jobs from tool results: job cards are built from tool results, the model refers to jobs via `[[job:ID]]` markers filtered while streaming, and a post-hoc audit counts violations
-- [ ] **AGENT-04** [MVP]: Agent asks at most one clarifying question, only when role or location/remote preference is completely unknown
-- [ ] **AGENT-05** [MVP]: Job text is wrapped as untrusted data; no tool fetches URLs or acts externally; tools take `user_id` from the session, never from model arguments
-- [ ] **AGENT-06** [MVP]: Stated preferences become `update_preferences` calls with salary units normalised (LPA → INR annual); the agent confirms briefly what changed
+- [x] **AGENT-01** [MVP]: User can chat; the agent uses tools (`search_jobs`, `get_job_details`, `update_preferences`, `save_job`) for at most 6 rounds per turn
+- [x] **AGENT-02** [MVP]: Replies stream over SSE (FastAPI native) with token, tool-status, jobs, done and error events; the web client reads them via `fetch` + `eventsource-parser`; proxies/compression don't buffer the stream
+- [x] **AGENT-03** [MVP]: Agent can only reference jobs from tool results: job cards are built from tool results, the model refers to jobs via `[[job:ID]]` markers filtered while streaming, and a post-hoc audit counts violations
+- [x] **AGENT-04** [MVP]: Agent asks at most one clarifying question, only when role or location/remote preference is completely unknown
+- [x] **AGENT-05** [MVP]: Job text is wrapped as untrusted data; no tool fetches URLs or acts externally; tools take `user_id` from the session, never from model arguments
+- [x] **AGENT-06** [MVP]: Stated preferences become `update_preferences` calls with salary units normalised (LPA → INR annual); the agent confirms briefly what changed
 - [ ] **AGENT-07**: User can ask the agent to compare 2–3 jobs side by side (`compare_jobs`), get saved jobs and get recommendations through tools
-- [ ] **AGENT-08** [MVP]: When the LLM is down or over budget, chat shows a clear message and offers plain search
-- [ ] **AGENT-09** [MVP]: Agent system prompt and tool definitions use prompt caching to cut cost and latency
+- [x] **AGENT-08** [MVP]: When the LLM is down or over budget, chat shows a clear message and offers plain search
+- [x] **AGENT-09** [MVP]: Agent system prompt and tool definitions use prompt caching to cut cost and latency
 
 ### Memory (MEM)
 
-- [ ] **MEM-01** [MVP]: Recent messages within a 6k-token budget are kept; older turns compress into a running summary
-- [ ] **MEM-02** [MVP]: After each user turn, a fast model extracts memories (typed kinds and typed effects) plus a preference patch, stored with a link to the source message
-- [ ] **MEM-03** [MVP]: Up to 30 active memories and structured preferences are injected into the agent context
+- [x] **MEM-01** [MVP]: Recent messages within a 6k-token budget are kept; older turns compress into a running summary
+- [x] **MEM-02** [MVP]: After each user turn, a fast model extracts memories (typed kinds and typed effects) plus a preference patch, stored with a link to the source message
+- [x] **MEM-03** [MVP]: Up to 30 active memories and structured preferences are injected into the agent context
 - [ ] **MEM-04**: Contradicting memories supersede older ones (kept for audit with `superseded_by`)
-- [ ] **MEM-05** [MVP]: User can view and delete memories; deleting a memory also reverts the preference effect it created
-- [ ] **MEM-06** [MVP]: A preference stated in one conversation changes results in a later conversation
+- [x] **MEM-05** [MVP]: User can view and delete memories; deleting a memory also reverts the preference effect it created
+- [x] **MEM-06** [MVP]: A preference stated in one conversation changes results in a later conversation
 
 ### Evaluation (EVAL)
 
@@ -109,7 +109,7 @@
 - [x] **EVAL-03** [MVP]: Ranking eval reports nDCG@10, Recall@50, MRR and P@5 with bootstrap confidence intervals
 - [x] **EVAL-04** [MVP]: One command produces the ablation table (lexical → vector → hybrid → features → tuned → + rerank → + personalisation), using a different model family or human labels to avoid the reranker grading itself
 - [ ] **EVAL-05**: Resume-parse eval on ≥ 15 gold resumes reports skills F1 and years-of-experience accuracy
-- [ ] **EVAL-06** [MVP]: Agent scenario eval (10 for MVP, ≥ 25 for v1) checks tool choice, filter extraction, no ungrounded jobs and 100% prompt-injection resistance, plus an LLM judge for faithfulness
+- [x] **EVAL-06** [MVP]: Agent scenario eval (10 for MVP, ≥ 25 for v1) checks tool choice, filter extraction, no ungrounded jobs and 100% prompt-injection resistance, plus an LLM judge for faithfulness
 - [ ] **EVAL-07**: Judge scores are calibrated against ≥ 50 human labels and agreement is reported
 - [x] **EVAL-08** [MVP]: CI runs the no-LLM ranking eval on the frozen snapshot using exact (deterministic) vector search and fails if nDCG@10 drops > 0.02 from baseline
 - [ ] **EVAL-09**: Eval results are stored per git SHA and shown on a public `/evals` page
@@ -123,13 +123,13 @@
 - [x] **UI-04** [MVP]: Each card shows freshness ("posted Xd ago · checked Yh ago") and links to the original posting
 - [x] **UI-05** [MVP]: Search and chat show editable filter chips reflecting how the query was parsed; empty results offer "relax filter" options
 - [x] **UI-06** [MVP]: Results show "set aside" counts (how many jobs each filter removed)
-- [ ] **UI-07** [MVP]: Chat page shows streaming replies, tool status and job cards side by side (stacked on mobile)
+- [x] **UI-07** [MVP]: Chat page shows streaming replies, tool status and job cards side by side (stacked on mobile)
 - [x] **UI-08** [MVP]: User can view saved jobs
-- [ ] **UI-09** [MVP]: Minimal profile page lets the user edit preferences, view/delete memories and delete all their data
+- [x] **UI-09** [MVP]: Minimal profile page lets the user edit preferences, view/delete memories and delete all their data
 - [ ] **UI-10**: Job detail page shows the full description and a match breakdown of feature contributions
 - [ ] **UI-11**: `/about` explains how ranking works; `/privacy` explains what is stored and how to delete it
-- [ ] **UI-12** [MVP]: Pages work at 360 px width with no horizontal scroll, are keyboard-accessible, meet WCAG AA contrast and support light/dark mode
-- [ ] **UI-13** [MVP]: Every loading, empty, error, degraded and LLM-unavailable state is designed
+- [x] **UI-12** [MVP]: Pages work at 360 px width with no horizontal scroll, are keyboard-accessible, meet WCAG AA contrast and support light/dark mode
+- [x] **UI-13** [MVP]: Every loading, empty, error, degraded and LLM-unavailable state is designed
 - [ ] **UI-14**: Admin dashboard shows ingest runs, index size by source, online metrics and LLM cost per day
 - [ ] **UI-15**: Impressions are tracked (batched) when cards become visible
 
@@ -150,7 +150,7 @@
 - [x] **OPS-02** [MVP]: Scheduled ingestion runs in exactly one worker process (never inside multi-worker API processes or on a host that sleeps)
 - [x] **OPS-03** [MVP]: Alembic migrations run automatically on deploy; deploy runs a `/readyz` + one-search smoke test
 - [x] **OPS-04** [MVP]: `/healthz` and `/readyz` (DB reachable, model loaded) exist; JSON logs carry request IDs
-- [ ] **OPS-05** [MVP]: Errors go to Sentry (or equivalent); an uptime monitor pings `/healthz`
+- [x] **OPS-05** [MVP]: Errors go to Sentry (or equivalent); an uptime monitor pings `/healthz`
 - [ ] **OPS-06**: Prometheus `/metrics` exposes request latency, LLM latency/tokens and ingest counts (multiprocess-safe)
 - [ ] **OPS-07**: Daily database backups run and a restore procedure is documented in `docs/runbook.md`
 - [ ] **OPS-08**: Log retention keeps `search_logs` within the database storage budget
@@ -160,7 +160,7 @@
 
 ### Launch (LNCH)
 
-- [ ] **LNCH-01** [MVP]: README has the live link, architecture diagram, ablation table, eval method and honest notes on missed targets
+- [x] **LNCH-01** [MVP]: README has the live link, architecture diagram, ablation table, eval method and honest notes on missed targets
 - [ ] **LNCH-02**: At least 20 real users and 100 logged interactions within 2 weeks of launch
 - [ ] **LNCH-03**: A 2-minute demo video and 3–5 ADRs in `docs/decisions/` are published
 
@@ -256,27 +256,27 @@ Deferred. Tracked but not in the current roadmap.
 | RANK-09 | Phase 6 | Pending |
 | RANK-10 | Phase 6 | Pending |
 | RANK-11 | Phase 4 | Complete |
-| AGENT-01 | Phase 5 | Pending |
-| AGENT-02 | Phase 5 | Pending |
-| AGENT-03 | Phase 5 | Pending |
-| AGENT-04 | Phase 5 | Pending |
-| AGENT-05 | Phase 5 | Pending |
-| AGENT-06 | Phase 5 | Pending |
+| AGENT-01 | Phase 5 | Complete |
+| AGENT-02 | Phase 5 | Complete |
+| AGENT-03 | Phase 5 | Complete |
+| AGENT-04 | Phase 5 | Complete |
+| AGENT-05 | Phase 5 | Complete |
+| AGENT-06 | Phase 5 | Complete |
 | AGENT-07 | Phase 6 | Pending |
-| AGENT-08 | Phase 5 | Pending |
-| AGENT-09 | Phase 5 | Pending |
-| MEM-01 | Phase 5 | Pending |
-| MEM-02 | Phase 5 | Pending |
-| MEM-03 | Phase 5 | Pending |
+| AGENT-08 | Phase 5 | Complete |
+| AGENT-09 | Phase 5 | Complete |
+| MEM-01 | Phase 5 | Complete |
+| MEM-02 | Phase 5 | Complete |
+| MEM-03 | Phase 5 | Complete |
 | MEM-04 | Phase 6 | Pending |
-| MEM-05 | Phase 5 | Pending |
-| MEM-06 | Phase 5 | Pending |
+| MEM-05 | Phase 5 | Complete |
+| MEM-06 | Phase 5 | Complete |
 | EVAL-01 | Phase 3 | Verified |
 | EVAL-02 | Phase 3 | Verified |
 | EVAL-03 | Phase 3 | Verified |
 | EVAL-04 | Phase 4 | Complete |
 | EVAL-05 | Phase 6 | Pending |
-| EVAL-06 | Phase 5 | Pending |
+| EVAL-06 | Phase 5 | Complete |
 | EVAL-07 | Phase 6 | Pending |
 | EVAL-08 | Phase 3 | Complete |
 | EVAL-09 | Phase 6 | Pending |
@@ -287,13 +287,13 @@ Deferred. Tracked but not in the current roadmap.
 | UI-04 | Phase 3 | Verified |
 | UI-05 | Phase 3 | Verified |
 | UI-06 | Phase 3 | Accepted override (below 20 results) |
-| UI-07 | Phase 5 | Pending |
+| UI-07 | Phase 5 | Complete |
 | UI-08 | Phase 4 | Complete |
-| UI-09 | Phase 5 | Pending |
+| UI-09 | Phase 5 | Complete |
 | UI-10 | Phase 6 | Pending |
 | UI-11 | Phase 6 | Pending |
-| UI-12 | Phase 5 | Pending |
-| UI-13 | Phase 5 | Pending |
+| UI-12 | Phase 5 | Complete |
+| UI-13 | Phase 5 | Complete |
 | UI-14 | Phase 6 | Pending |
 | UI-15 | Phase 6 | Pending |
 | SEC-01 | Phase 4 | Complete |
@@ -308,14 +308,14 @@ Deferred. Tracked but not in the current roadmap.
 | OPS-02 | Phase 2 | Complete |
 | OPS-03 | Phase 3 | Verified |
 | OPS-04 | Phase 1 | Complete |
-| OPS-05 | Phase 5 | Pending |
+| OPS-05 | Phase 5 | Complete |
 | OPS-06 | Phase 6 | Pending |
 | OPS-07 | Phase 6 | Pending |
 | OPS-08 | Phase 6 | Pending |
 | OPS-09 | Phase 6 | Pending |
 | OPS-10 | Phase 3 | Verified |
 | OPS-11 | Phase 6 | Pending |
-| LNCH-01 | Phase 5 | Pending |
+| LNCH-01 | Phase 5 | Complete |
 | LNCH-02 | Phase 6 | Pending |
 | LNCH-03 | Phase 6 | Pending |
 
