@@ -407,7 +407,7 @@ Keep guest search available during model outages. Use session ownership on all p
 
 **Wave 9** *(after Wave 8)*
 
-- [ ] [05-11](phases/05-grounded-agent-memory-mvp-launch/05-11-PLAN.md) — Theme and focus tokens across all routes
+- [x] [05-11](phases/05-grounded-agent-memory-mvp-launch/05-11-PLAN.md) — Theme and focus tokens across all routes
 
 **Wave 10** *(after Wave 9)*
 
