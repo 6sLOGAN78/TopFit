@@ -84,7 +84,7 @@ This was the third run that day. The first two passed 9 and 8 of 10, and each le
 
 ### Accessibility
 
-Playwright and axe check six pages at three widths in light and dark themes, with keyboard walks and 200% zoom: 264 of 264 tests passed. This is an automated check with a mocked API, not a claim of WCAG conformance. Method and limits: [accessibility audit](docs/evals/accessibility.md).
+Playwright and axe check six pages at three widths in light and dark themes, with keyboard walks and 200% zoom: 276 of 276 tests passed. This is an automated check with a mocked API, not a claim of WCAG conformance. Method and limits: [accessibility audit](docs/evals/accessibility.md).
 
 ## Limitations and missed targets
 
@@ -93,7 +93,7 @@ Playwright and axe check six pages at three widths in light and dark themes, wit
 - **Small evaluation sets.** Ten chat scenarios and twelve personas, with one run per version. Only six personas have a good match in the graded pool, so recall mostly shows what the pool contains.
 - **No human grades** in the ranking evaluation.
 - **One weak chat scenario.** The judge gave the job-details conversation 2 of 5 for faithfulness, although it passed its checks.
-- **Avoided industries are ranked lower, not removed,** and a job with an unknown industry is not affected. Avoided company stages work only for companies on a reviewed list.
+- **Avoided industries are ranked lower, not removed,** and a job with an unknown industry is not affected. Avoided company stages work the same way. A stage is known only for companies on our lists, or when a posting calls its own company early-stage; most jobs have no known stage.
 - **Accessibility was not tested** with a screen reader, Firefox, Safari or a real phone.
 - **One small server** runs the database, API, worker and website, so there is no failover.
 

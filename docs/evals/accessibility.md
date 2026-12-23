@@ -1,9 +1,9 @@
 # Accessibility and layout audit (web)
 
 - **Date:** 2026-12-23
-- **Tested commit:** `f23eb9e`
+- **Tested commit:** `c37c49f`
 - **Command:** `make web-a11y` (or `npm run test:a11y` in `web/`). First time: `npx playwright install chromium`.
-- **Result:** 264 of 264 tests passed, twice in a row. No exceptions and no `test.fixme`.
+- **Result:** 276 of 276 tests passed. No exceptions and no `test.fixme`.
 
 This is an automated check of the cases below. It is not a conformance claim; see [Limits](#limits).
 
@@ -34,9 +34,9 @@ This is an automated check of the cases below. It is not a conformance claim; se
 | `/onboarding` | upload, review draft | 12 | 4 | 8 |
 | `/feed` | populated, empty, degraded | 18 | 6 | 12 |
 | `/saved` | populated, empty | 12 | 4 | 8 |
-| `/chat` | new, streamed reply with jobs, model unavailable, interrupted | 24 | 8 | 16 |
+| `/chat` | new, streamed reply with jobs, degraded ranking, model unavailable, interrupted | 30 | 10 | 20 |
 | `/profile` | memories, no memories, delete-memory dialog | 18 | 6 | 8 |
-| **Total** | 19 states | **114** | **38** | **72** |
+| **Total** | 20 states | **120** | **40** | **76** |
 
 The delete-memory dialog is walked in the dialog tests instead.
 
@@ -94,4 +94,4 @@ Each fault was added temporarily, caught, and reverted.
 - Focus rings are checked for presence, not for contrast or clipping. `contrast.test.ts` covers ring colour against the theme tokens.
 - Hover states are not audited.
 - Not every state exists here: save or delete failures, rate limits and search errors are outside the matrix.
-- CI runs the same spec, but the CI step itself has not run yet.
+- CI runs the same spec on every push; it passed at `f452e9f`, before the degraded chat state was added.

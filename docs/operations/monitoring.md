@@ -1,7 +1,7 @@
 # Monitoring runbook (OPS-05)
 
 Errors go to Sentry; liveness is checked by an external uptime monitor on `/api/healthz`.
-Nothing here is configured until the owner completes the 05-12 checkpoint. See "Setup status".
+Both have been active since 2026-12-23. See "Setup status".
 
 ## Sentry
 
