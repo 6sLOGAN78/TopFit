@@ -113,9 +113,27 @@ def _fold(value: str) -> str:
     return unicodedata.normalize("NFKC", value).replace("\u3002", ".")
 
 
+def _visible(value: str) -> str:
+    """``value`` without invisible characters and combining marks, which can split a domain.
+
+    Used for checking only. Marks include the variation selectors, U+034F and the like.
+    """
+    return "".join(
+        c
+        for c in _fold(value)
+        if c.isspace() or not unicodedata.category(c).startswith(("C", "Mn", "Me"))
+    )
+
+
+def _has_control(value: str) -> bool:
+    """Control, format (zero-width, bidi) and unassigned characters have no place in a field.
+    Variation selectors are allowed, since ordinary emoji carry them."""
+    return any(unicodedata.category(c).startswith("C") for c in value)
+
+
 def looks_like_url(value: str, *, allow_tech: bool = True) -> bool:
     """True for a scheme, www., an email address, an IP address or anything like a domain."""
-    v = _fold(value).casefold()
+    v = _visible(value).casefold()
     if _SCHEME.search(v) or _EMAIL.search(v) or _DEFANGED.search(v):
         return True
     for m in _DOTTED.finditer(v):
@@ -176,7 +194,7 @@ class _Checker:
         self._remote = _REMOTE.search(body) is not None
 
     def _grounded(self, value: str, *, title: bool = False) -> bool:
-        if len(value) > MAX_FIELD_CHARS or any(unicodedata.category(c)[0] == "C" for c in value):
+        if len(value) > MAX_FIELD_CHARS or _has_control(value):
             return False
         wanted = _tokens(value, title=title)
         return bool(wanted) and wanted <= (self._title_words if title else self._words)
@@ -204,7 +222,7 @@ class _Checker:
         if salary is not None:
             if looks_like_url(salary, allow_tech=False):
                 return None
-            if len(salary) > MAX_FIELD_CHARS or salary not in self._flat:
+            if len(salary) > MAX_FIELD_CHARS or _has_control(salary) or salary not in self._flat:
                 salary = None
         # "remote" skips the geography rule, so the comment must mention it.
         mode = "unknown" if raw.work_mode == "remote" and not self._remote else raw.work_mode
@@ -241,11 +259,18 @@ def _check(raw: HNExtraction, body: str) -> tuple[HNExtraction, int]:
 # --- Extraction and cache --------------------------------------------------------------------
 
 
+def storable(html: str) -> str:
+    """Without NUL and lone surrogates, which PostgreSQL and UTF-8 refuse."""
+    return html.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
+
+
 def comment_text(html: str) -> str:
     """The plain text that is hashed, sent and checked against."""
-    # NUL and lone surrogates can be neither stored nor encoded.
-    safe = html.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
-    return clean_description(safe, is_html=True)[:MAX_CHARS]
+    return clean_description(storable(html), is_html=True)[:MAX_CHARS]
+
+
+def mentions_remote(html: str) -> bool:
+    return _REMOTE.search(comment_text(html)) is not None
 
 
 def _cache_key(comment_id: str, body: str) -> str:
