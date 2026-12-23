@@ -358,6 +358,11 @@ async def test_tool_search_puts_avoided_jobs_last_without_a_profile(engine: Asyn
     # The avoided two match the query better, so they lead until the user says no.
     company = await bengaluru_job(engine, "Python Backend Engineer", company="Globex")
     industry = await bengaluru_job(engine, "Python Backend Engineer", company="Stripe")
+    untagged = await bengaluru_job(engine, "Python Backend Engineer", company="Razorpay")
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE jobs SET industry='fintech' WHERE id=:id"), {"id": untagged}
+        )
     other = await bengaluru_job(engine, "Office Coordinator", company="Initech", skills=[])
     args = {"query": "python backend engineer", "filters": None, "limit": None}
 
@@ -370,8 +375,8 @@ async def test_tool_search_puts_avoided_jobs_last_without_a_profile(engine: Asyn
         return (await ex.execute(call("search_jobs", args, tu))).job_ids
 
     before = await order("tu_1")
-    assert before[-1] == other and set(before) == {company, industry, other}
-    assert await order("tu_2") == [other, *before[:2]]
+    assert before[-1] == other and set(before) == {company, industry, untagged, other}
+    assert await order("tu_2") == [other, *before[:3]]
 
 
 @pytest.mark.parametrize("limit", [0, 21])

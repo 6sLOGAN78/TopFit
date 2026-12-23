@@ -176,6 +176,17 @@ class _MessagesStreamMapper:
         return []  # ping, message_stop, unknown
 
 
+def _reasoning(model: str) -> dict[str, Any]:
+    """Reasoning can use up max_tokens and leave the content empty, so switch it off.
+
+    Larger Claude models refuse that. They get the lowest effort, and their callers must
+    leave room for it in max_tokens.
+    """
+    if model.startswith("anthropic/") and "haiku" not in model:
+        return {"effort": "low"}
+    return {"enabled": False}
+
+
 class OpenRouterProvider:
     def __init__(
         self,
@@ -338,9 +349,7 @@ class OpenRouterProvider:
         payload: dict[str, Any] = {
             "model": model,
             "max_tokens": max_tokens,
-            # OpenRouter may enable reasoning for some models (e.g. Haiku 5.5), which can
-            # consume the whole max_tokens budget and leave content empty.
-            "reasoning": {"enabled": False},
+            "reasoning": _reasoning(model),
             "messages": [
                 {"role": "system", "content": system},
                 *({"role": m["role"], "content": _flatten(m["content"])} for m in messages),

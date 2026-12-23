@@ -209,6 +209,15 @@ def infer_industry(
     return hinted
 
 
+def industry_key(value: str | None) -> str | None:
+    """One name per industry, so "payments" and "fintech" match. None when nothing is known."""
+    key = (value or "").strip().casefold()
+    if key in ("", "unknown", "other"):
+        return None
+    hinted = _config().hints.get(key, key)
+    return key if hinted == "other" else hinted
+
+
 def normalize_company_stage(hint: str | None) -> CompanyStage:
     if not hint:
         return "unknown"

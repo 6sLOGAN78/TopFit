@@ -211,6 +211,32 @@ async def test_no_fintech_memory_delete_restores_order(
 
 
 @pytest.mark.usefixtures("clean_db")
+async def test_exclusion_uses_the_industry_stored_on_the_job(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    """Razorpay has no reviewed tag, and "payments" is another word for fintech."""
+    job: dict[str, Any] = dict(
+        title="Backend Engineer", skills=["Python"], seniority="mid", embed_text="backend"
+    )
+    fintech = await add_job(engine, company="Razorpay", posted_days_ago=1, **job)
+    other = await add_job(engine, company="Neutral", posted_days_ago=4, **job)
+    async with engine.begin() as conn:
+        for job_id, industry in ((fintech, "fintech"), (other, "other")):
+            await conn.execute(
+                text("UPDATE jobs SET industry=:industry WHERE id=:id"),
+                {"industry": industry, "id": job_id},
+            )
+    owner, _ = approve(client)
+
+    def order() -> list[int]:
+        return [i["id"] for i in client.get("/api/recommendations").json()["items"]]
+
+    assert order() == [fintech, other]
+    await add(engine, owner, ("exclude_industries", "payments"))
+    assert order() == [other, fintech]
+
+
+@pytest.mark.usefixtures("clean_db")
 async def test_no_early_stage_memory_delete_restores_order(
     client: TestClient, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:

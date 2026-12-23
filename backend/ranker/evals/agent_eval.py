@@ -73,7 +73,7 @@ FIRST_TOKEN_TARGET_MS = 2500
 FAITHFULNESS_TARGET = 4.2  # SPEC 12.6, reported rather than gating
 RUBRIC_VERSION = "judge-v1"
 _MARKER_TABLE = "agent_eval_marker"
-_JUDGE_MAX_TOKENS = 300
+_JUDGE_MAX_TOKENS = 2000  # three scores, plus the reasoning the judge model always does
 _JUDGE_SYSTEM = (
     "You grade a job-search assistant. Inside <quoted_data> is one JSON object describing a "
     "finished chat: each turn's user message, the tool records the assistant saw, and its "
