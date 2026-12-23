@@ -43,9 +43,9 @@ completed: 2026-12-23
 
 | Task | Commits |
 |---|---|
-| 1. Promotion and current keys |  (tests), 01350dc |
-| 2. Daily sweep | f2985c2 (tests), 81437db |
-| 3. Report | 975ce0b |
+| 1. Promotion and current keys | 01350dc (tests), f2985c2 |
+| 2. Daily sweep | 81437db (tests), 975ce0b |
+| 3. Report | 674b48f |
 
 ## Tests that failed on the old code (Task 1)
 
