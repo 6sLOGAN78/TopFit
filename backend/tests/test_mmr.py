@@ -246,7 +246,7 @@ async def test_the_model_scores_the_top_twenty_before_mmr(
 ) -> None:
     await feed.start()
     for n in range(30):
-        await feed.job(like=1 + n % 3, company=f"Company {n}", posted_days_ago=n)
+        await feed.job(like=1 + n // 3 % 3, company=f"Company {n}", posted_days_ago=n)
     sent: list[list[int]] = []
     scores: dict[int, int] = {}
 

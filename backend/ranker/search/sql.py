@@ -13,6 +13,7 @@ Rules (RESEARCH Pattern 3):
 """
 
 import re
+import struct
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -297,6 +298,11 @@ PERSONAL_HYDRATE_SQL = text(
         "SELECT j.id,", "SELECT j.id, vector_send(j.embedding) AS vec, j.content_hash,", 1
     )
 )
+
+
+def hydrated_vector(sent: bytes | None) -> tuple[float, ...]:
+    """Decode the ``vec`` column of PERSONAL_HYDRATE_SQL: two int16 headers, then float4 values."""
+    return struct.unpack_from(f">{len(sent) // 4 - 1}f", sent, 4) if sent else ()
 
 
 # Jobs whose posting says the company itself is early-stage. "Experience at an early-stage

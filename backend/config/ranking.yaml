@@ -1,6 +1,6 @@
 # Search ranking configuration (SRCH-02..04). Loaded by ranker.search.config; changing any
 # value changes the pipeline_version recorded in search_logs.
-version: 4
+version: 5
 
 retrieval:
   lexical_k: 100          # candidates from the english + skills full-text leg
@@ -30,6 +30,14 @@ recency_half_life_days: 14   # tau of the freshness decay, about two weeks
 
 diversity:
   max_per_company_top10: 2   # extra jobs of one company move to just after position 10
+  # MMR over the top mmr_window jobs, before the company cap (RANK-10). 1.0 = off.
+  # Changed only by the rule in docs/decisions/0007-diversity-and-feedback.md.
+  mmr_lambda: 1.0
+  mmr_window: 50
+
+# false = ignore the vector learned from saves and skips (ADR 0007). Skips for level, location
+# and stack keep working, so never set weights.feedback to 0 instead.
+use_feedback_vector: true
 
 # Profile features. Rank normalizes these weights to sum to one.
 weights:

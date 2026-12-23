@@ -1,7 +1,6 @@
 """Resolve owner-scoped inputs and batch scoring for search and the feed."""
 
 import json
-import struct
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -21,9 +20,10 @@ from ranker.ingest.normalize.location import normalize_location
 from ranker.ingest.skills import default_matcher
 from ranker.llm.client import LLMGateway
 from ranker.llm.schemas import CandidateProfile
-from ranker.search.config import RankingConfig
+from ranker.search.config import RankingConfig, ranking_config
 from ranker.search.models import SearchFilters
-from ranker.search.rank import ProfileCandidate, Ranked, RankUser, apply_company_cap, rank
+from ranker.search.rank import ProfileCandidate, Ranked, RankUser, diversify_ranked, rank
+from ranker.search.sql import hydrated_vector
 from ranker.services.company_tags import CompanyTag, company_tags
 from ranker.services.interactions import load_feedback
 from ranker.services.memory import effective_preferences
@@ -113,7 +113,10 @@ async def load_context(engine: AsyncEngine, owner: UUID, model: str) -> Context:
     # itself is already hidden through ``state``.
     learned = (
         json.loads(row["feedback_vec"])
-        if row and row["feedback_vec"] and row["feedback_vector_model"] == model
+        if ranking_config().use_feedback_vector
+        and row
+        and row["feedback_vec"]
+        and row["feedback_vector_model"] == model
         else ()
     )
     return Context(
@@ -213,7 +216,7 @@ async def personalize(
                 company_key=key,
                 posted_or_first_seen=r["posted_at"] or r["first_seen_at"],
                 lex_rank=hits[i].lex_rank,
-                embedding=struct.unpack_from(">384f", r["vec"], 4) if r["vec"] else (),
+                embedding=hydrated_vector(r["vec"]),
                 title_embedding=vecs.get(r["title"], []),
                 skills=r["skills"] or [],
                 title_skills=title_skills(r["title"]),
@@ -254,4 +257,4 @@ async def personalize(
             degraded |= outcome.degraded
             if outcome.scores:
                 return rank(candidates, replace(user, relevance=outcome.scores), cfg), degraded
-    return apply_company_cap(shortlist, cfg.diversity.max_per_company_top10), degraded
+    return diversify_ranked(shortlist, cfg.diversity), degraded
