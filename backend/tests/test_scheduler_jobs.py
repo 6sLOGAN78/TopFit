@@ -77,6 +77,8 @@ def test_repo_config_jobs() -> None:
     assert (second["hour"], second["minute"]) == ("11", "30")
     backlog = _fields(scheduler.get_job("enrich_backlog"))
     assert (backlog["hour"], backlog["minute"]) == ("1", "30")
+    sweep = _fields(scheduler.get_job("dedupe_sweep"))  # after the 00:30 TTL sweep
+    assert (sweep["hour"], sweep["minute"], sweep["day_of_week"]) == ("0", "45", "*")
 
 
 def _enable_adzuna(data: dict[str, object]) -> None:

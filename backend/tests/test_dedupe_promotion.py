@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.config_loader import clear_config_cache, config_dir
 from ranker.embeddings.embedder import FakeEmbedder
-from ranker.ingest import boards
-from ranker.ingest.dedupe import recompute_dedupe
+from ranker.ingest import boards, dedupe
+from ranker.ingest.dedupe import recompute_dedupe, sweep_dedupe
 from ranker.ingest.enrich import apply_enrichment
 from ranker.ingest.expiry import ExpiryConfig, expire_ttl, reactivate_run
 from ranker.ingest.hashing import dedupe_key
@@ -25,6 +25,8 @@ from ranker.ingest.sources.base import FetchResult, RawJob
 from ranker.llm.schemas import JobEnrichment
 from ranker.search.service import SearchRequest, search
 from ranker.settings import get_settings
+from ranker.tasks import queue
+from ranker.tasks.handlers import build_handlers
 from tests.fixtures.search.jobs_seed import add_job
 
 pytestmark = pytest.mark.usefixtures("clean_db")
@@ -335,3 +337,131 @@ async def test_employer_listing_beats_a_newer_hn_comment(engine: AsyncEngine) ->
     assert await column(engine, board, "canonical_job_id") is None
     assert await column(engine, comment, "canonical_job_id") == board
     assert await found(engine) == {board}
+
+
+# --- daily sweep -----------------------------------------------------------------------------
+
+
+async def revision(engine: AsyncEngine) -> str:
+    async with engine.connect() as conn:
+        return str(await conn.scalar(text("SELECT revision FROM search_generation")))
+
+
+async def enrich_the_old_way(engine: AsyncEngine, job_id: int, seniority: str) -> None:
+    """What enrichment did before 06-01: a new seniority under the old key."""
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE jobs SET seniority = :s WHERE id = :i"), {"s": seniority, "i": job_id}
+        )
+
+
+async def test_sweep_repairs_a_stale_key_then_does_nothing(engine: AsyncEngine) -> None:
+    left = await place(engine, source="lever", posted_days_ago=5)
+    stale = await place(engine, source="remotive", posted_days_ago=4)
+    senior = await place(engine, source="greenhouse", posted_days_ago=1, seniority="senior")
+    await group(engine)
+    await enrich_the_old_way(engine, stale, "senior")
+    assert await found(engine) == {stale, senior}
+    stats = await sweep_dedupe(engine)
+    assert stats.changed > 0 and stats.duplicates == 1
+    assert await column(engine, stale, "dedupe_key") == await column(engine, senior, "dedupe_key")
+    assert await column(engine, stale, "canonical_job_id") == senior
+    assert await found(engine) == {left, senior}
+
+    before = await revision(engine)
+    again = await sweep_dedupe(engine)
+    assert (again.changed, again.duplicates) == (0, 0)
+    assert await revision(engine) == before
+
+
+async def test_sweep_reads_every_page(engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dedupe, "SWEEP_PAGE", 2)
+    ids = [await place(engine, source="remotive", title=f"Role {n}") for n in "abcde"]
+    await group(engine)
+    for jid in ids:
+        await enrich_the_old_way(engine, jid, "senior")
+    await sweep_dedupe(engine)
+    assert [await column(engine, jid, "dedupe_key") for jid in ids] == [
+        dedupe_key("acme", f"Role {n}", "senior", "Pune") for n in "abcde"
+    ]
+
+
+async def test_sweep_promotes_a_duplicate_of_an_expired_job(engine: AsyncEngine) -> None:
+    canon = await place(engine, source="remotive", posted_days_ago=1)
+    dup = await place(engine, source="greenhouse", posted_days_ago=2)
+    await group(engine)
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET status = 'expired' WHERE id = :i"), {"i": canon})
+    assert await found(engine) == set()
+    await sweep_dedupe(engine)
+    assert await found(engine) == {dup}
+
+
+async def test_sweep_merges_rows_left_ungrouped(engine: AsyncEngine) -> None:
+    newer = await place(engine, source="remotive", posted_days_ago=1)
+    older = await place(engine, source="greenhouse", posted_days_ago=2)
+    assert await found(engine) == {newer, older}
+    await sweep_dedupe(engine)
+    assert await found(engine) == {newer}
+
+
+@pytest.mark.parametrize(
+    ("title", "location"), [("Platform Engineer", "Pune"), (TITLE, "Hyderabad")]
+)
+async def test_sweep_promotes_rows_left_under_a_changed_key(
+    engine: AsyncEngine, title: str, location: str
+) -> None:
+    first = await ingest(engine, raw_job("moves"))
+    assert first.inserted == 1
+    async with engine.connect() as conn:
+        canon = int((await conn.execute(text("SELECT id FROM jobs"))).scalar_one())
+    dup = await place(engine, source="greenhouse", posted_days_ago=9)
+    await group(engine)
+    assert await column(engine, dup, "canonical_job_id") == canon
+    second = await ingest(engine, raw_job("moves", title=title, location=location))
+    assert second.updated == 1
+    assert dup not in await found(engine)
+    await sweep_dedupe(engine)
+    assert await found(engine) == {canon, dup}
+
+
+async def test_sweep_never_overwrites_a_concurrent_key_change(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    jid = await place(engine, source="remotive")
+    await group(engine)
+    await enrich_the_old_way(engine, jid, "senior")
+    original = dedupe._find_problems  # pyright: ignore[reportPrivateUsage]
+
+    async def then_ingest(conn: Any) -> Any:
+        problems = await original(conn)
+        async with engine.begin() as other:
+            await other.execute(text("UPDATE jobs SET dedupe_key = 'from-ingest'"))
+        return problems
+
+    monkeypatch.setattr(dedupe, "_find_problems", then_ingest)
+    await sweep_dedupe(engine)
+    assert await column(engine, jid, "dedupe_key") == "from-ingest"
+
+
+async def test_sweep_skips_rows_without_a_company(engine: AsyncEngine) -> None:
+    jid = await place(engine, source="remotive")
+    await group(engine)
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET company_id = NULL, seniority = 'senior'"))
+    before = await column(engine, jid, "dedupe_key")
+    assert (await sweep_dedupe(engine)).changed == 0
+    assert await column(engine, jid, "dedupe_key") == before
+
+
+async def test_dedupe_sweep_task_handler(engine: AsyncEngine) -> None:
+    canon = await place(engine, source="remotive", posted_days_ago=1)
+    dup = await place(engine, source="greenhouse", posted_days_ago=2)
+    await group(engine)
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET status = 'expired' WHERE id = :i"), {"i": canon})
+    handlers = build_handlers(get_settings(), engine)
+    await handlers["dedupe_sweep"](
+        queue.Task(id=1, kind="dedupe_sweep", payload={}, attempts=1, max_attempts=5)
+    )
+    assert await found(engine) == {dup}
