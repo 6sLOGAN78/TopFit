@@ -1,8 +1,9 @@
-"""Pure ranking: light signals on top of RRF, the company cap and the why-matched line.
+"""Pure ranking: light signals on top of RRF, MMR, the company cap and the why-matched line.
 
 No I/O. ``score_candidates`` adds freshness, region certainty and salary-known boosts and
-ghost / unknown-seniority penalties to the normalised RRF score (D-11). ``apply_company_cap``
-defers extra jobs of one company to just after the top ten without dropping any (D-13).
+ghost / unknown-seniority penalties to the normalised RRF score (D-11). ``mmr`` spreads out
+similar jobs (RANK-10). ``apply_company_cap`` runs after it and defers extra jobs of one company
+to just after the top ten without dropping any (D-13).
 """
 
 import math
@@ -11,7 +12,9 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 
-from ranker.search.config import RankingConfig
+import numpy as np
+
+from ranker.search.config import Diversity, RankingConfig
 
 MAX_WHY_TERMS = 3
 SECONDS_PER_DAY = 86_400
@@ -109,6 +112,56 @@ def apply_company_cap[T: (Scored, Ranked)](
     return selected + deferred + items[pos:]
 
 
+type Vector = Sequence[float]
+
+
+def mmr[T: (Scored, Ranked)](
+    items: list[T], vectors: Mapping[int, Vector], lam: float, window: int
+) -> list[T]:
+    """Reorder the first ``window`` items, which arrive sorted by score then id.
+
+    Each step takes the highest ``lam * score - (1 - lam) * max cosine to the items taken``, with
+    scores min-max scaled over the window. Ties go to the earlier item. An item without a vector
+    is like nothing else. Scores are not changed and nothing is dropped.
+    """
+    head = items[:window]
+    if lam >= 1 or len(head) < 3:
+        return items
+    scores = np.array([item.score for item in head])
+    spread = scores.max() - scores.min()
+    gain = lam * (scores - scores.min()) / (spread if spread > 0 else 1.0)
+    found = [vectors.get(item.candidate.id, ()) for item in head]
+    unit = np.zeros((len(head), max(map(len, found))))
+    for i, vector in enumerate(found):
+        if len(vector) and (norm := float(np.linalg.norm(vector))) > 0:
+            unit[i] = np.asarray(vector) / norm
+    likeness = unit @ unit.T
+    order = [0]
+    left = np.ones(len(head), dtype=bool)
+    left[0] = False
+    nearest = likeness[0]
+    while left.any():
+        # Rounding keeps ties exact, so the order does not depend on the BLAS build.
+        value = np.where(left, gain - (1 - lam) * nearest, -np.inf)
+        pick = int(np.round(value, 12).argmax())
+        order.append(pick)
+        left[pick] = False
+        nearest = np.maximum(nearest, likeness[pick])
+    return [head[i] for i in order] + items[window:]
+
+
+def diversify[T: (Scored, Ranked)](
+    items: list[T], vectors: Mapping[int, Vector], cfg: Diversity
+) -> list[T]:
+    """MMR, then the company cap. The cap runs last so that its guarantee holds."""
+    spread = mmr(items, vectors, cfg.mmr_lambda, cfg.mmr_window)
+    return apply_company_cap(spread, cfg.max_per_company_top10)
+
+
+def diversify_ranked(items: list[Ranked], cfg: Diversity) -> list[Ranked]:
+    return diversify(items, {r.candidate.id: r.candidate.embedding for r in items}, cfg)
+
+
 def _posted_text(posted: datetime, now: datetime) -> str:
     days = int((now - posted).total_seconds() // SECONDS_PER_DAY)
     return "posted today" if days < 1 else f"posted {days}d ago"
@@ -125,7 +178,6 @@ def why_matched(*, matched_terms: list[str], place: str, posted: datetime, now: 
     return " · ".join(parts)
 
 
-type Vector = Sequence[float]
 _LEVELS = ("intern", "junior", "mid", "senior", "lead")
 
 
@@ -286,7 +338,8 @@ def rank(
     *,
     diversify: bool = True,
 ) -> list[Ranked]:
-    """Candidates arrive in fused order. Pass diversify=False to select the rerank batch."""
+    """Candidates arrive in fused order. Pass diversify=False to select the rerank batch, which
+    leaves out MMR and the company cap."""
     excluded = user.skipped_ids.union(user.saved_ids) if user.feed else user.skipped_ids
     pool = [c for c in candidates if c.id not in excluded][:100]
     if len({c.id for c in pool}) != len(pool):
@@ -308,9 +361,7 @@ def rank(
     out.sort(key=lambda r: (-r.score, r.candidate.id))
     shortlist = [_explain(row, user, config, i) for i, row in enumerate(out[:50])]
     shortlist.sort(key=lambda r: (-r.score, r.candidate.id))
-    if diversify:
-        return apply_company_cap(shortlist, config.diversity.max_per_company_top10)
-    return shortlist
+    return diversify_ranked(shortlist, config.diversity) if diversify else shortlist
 
 
 def fit_label(score: float, relevance: int | None) -> Literal["Strong fit", "Good fit", "Stretch"]:

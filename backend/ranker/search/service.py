@@ -39,7 +39,7 @@ from ranker.search.models import (
     SetAsideCount,
 )
 from ranker.search.parse import lex_text_for, parse_query
-from ranker.search.rank import Candidate, Scored, apply_company_cap, score_candidates, why_matched
+from ranker.search.rank import Candidate, Scored, diversify, score_candidates, why_matched
 from ranker.search.sql import (
     HYDRATE_SQL,
     PERSONAL_HYDRATE_SQL,
@@ -49,6 +49,7 @@ from ranker.search.sql import (
     build_hybrid_sql,
     build_set_aside_sql,
     compile_filters,
+    hydrated_vector,
     resolve_tsqueries,
     skill_tokens,
 )
@@ -472,6 +473,8 @@ async def search(
     else:
         params["qvec"] = vector_literal(qvec)
         legs = options.legs
+    personal = ctx is not None and ctx.profile is not None
+    spread_guest = not personal and options.apply_signals and cfg.diversity.mmr_lambda < 1
     async with engine.begin() as conn:
         projection = (
             await retrieval.checked(conn)
@@ -546,7 +549,7 @@ async def search(
             rows = (
                 (
                     await conn.execute(
-                        PERSONAL_HYDRATE_SQL if ctx and ctx.profile else HYDRATE_SQL,
+                        PERSONAL_HYDRATE_SQL if personal or spread_guest else HYDRATE_SQL,
                         {"ids": fused_ids},
                     )
                 )
@@ -604,7 +607,11 @@ async def search(
                 salary_filter=filters.min_salary_lpa is not None,
                 seniority_filter=bool(filters.seniority),
             )
-            scored = apply_company_cap(scored, cfg.diversity.max_per_company_top10)
+            likeness: dict[int, Sequence[float]] = {}
+            if spread_guest:
+                for sc in scored[: cfg.diversity.mmr_window]:
+                    likeness[sc.candidate.id] = hydrated_vector(hydrated[sc.candidate.id]["vec"])
+            scored = diversify(scored, likeness, cfg.diversity)
         else:
             scored = [
                 Scored(

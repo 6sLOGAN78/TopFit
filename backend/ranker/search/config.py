@@ -41,6 +41,9 @@ class Diversity(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     max_per_company_top10: int = 2
+    # Weight of the score against likeness to the jobs already placed. 1.0 = off.
+    mmr_lambda: float = Field(default=1.0, gt=0, le=1, allow_inf_nan=False)
+    mmr_window: int = Field(default=50, ge=1, le=100)
 
 
 Weight = Annotated[float, Field(ge=0, allow_inf_nan=False, strict=True)]
@@ -91,6 +94,8 @@ class RankingConfig(BaseModel):
     guest_weights: GuestWeights = GuestWeights()
     recency_half_life_days: float = Field(default=14, gt=0, allow_inf_nan=False)
     diversity: Diversity = Diversity()
+    # False ignores the learned vector. Attribute skips still act through the avoid sets.
+    use_feedback_vector: bool = True
 
 
 def ranking_config() -> RankingConfig:

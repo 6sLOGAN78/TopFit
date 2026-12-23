@@ -121,6 +121,7 @@ class PersonaResult(BaseModel):
     p_at_5: float
     unjudged_at_10: float
     judged: int
+    top_ids: list[int] = []
 
 
 class Interval(BaseModel):
@@ -222,6 +223,7 @@ async def run_ranking_eval(
                     p_at_5=p_at_k(ranked, grades, 5),
                     unjudged_at_10=unjudged_rate_at_k(ranked, grades, 10),
                     judged=len(grades),
+                    top_ids=ranked[:10],
                 )
             )
     aggregate: dict[str, Interval] = {}
