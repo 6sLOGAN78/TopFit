@@ -115,10 +115,14 @@ def detect_remote_eligibility(
     description: str | None,
     country_code: str | None,
     remote_type: str,
+    hint_only: bool = False,
 ) -> RegionResult:
     """Order: region hint, then (non-remote with a known country) the location, then the
     description window, else unknown. For on-site and hybrid jobs the job's own country is
-    more reliable than description phrases, so it is checked before the description."""
+    more reliable than description phrases, so it is checked before the description.
+
+    With ``hint_only`` the description is not searched, and a hint that names no known region
+    is still a limit ("UTC-3 to UTC+3")."""
     m = _matchers()
     if region_hint:
         tokens = _tokens(region_hint, m.hint)
@@ -126,6 +130,8 @@ def detect_remote_eligibility(
             return _result(tokens, "hint")
     if remote_type != "remote" and country_code:
         return _result({"india"} if country_code == "IN" else {"other"}, "location")
+    if hint_only:
+        return _result({"other"} if region_hint else set(), "hint" if region_hint else "none")
     if description:
         tokens = _tokens(_description_window(description), m.description)
         if tokens:

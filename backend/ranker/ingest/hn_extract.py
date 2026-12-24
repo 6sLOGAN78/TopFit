@@ -269,8 +269,11 @@ def comment_text(html: str) -> str:
     return clean_description(storable(html), is_html=True)[:MAX_CHARS]
 
 
-def mentions_remote(html: str) -> bool:
-    return _REMOTE.search(comment_text(html)) is not None
+def headline_says_remote(html: str) -> bool:
+    """The first line speaks for every role; further down, "remote" may belong to one of them."""
+    # HN separates paragraphs with <p>. The cleaned text has no line breaks left.
+    paragraphs = (comment_text(part) for part in re.split(r"<p\b[^>]*>", html, flags=re.I))
+    return _REMOTE.search(next(filter(None, paragraphs), "")) is not None
 
 
 def _cache_key(comment_id: str, body: str) -> str:

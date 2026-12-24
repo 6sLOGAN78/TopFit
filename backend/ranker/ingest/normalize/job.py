@@ -145,6 +145,7 @@ def normalize_job(raw: RawJob) -> NormalizedJob | ScopeSkip:
 
     region = detect_remote_eligibility(
         region_hint=raw.region_hint,
+        hint_only=raw.region_hint_only,
         description=description,
         country_code=location.country_code,
         remote_type=location.remote_type,

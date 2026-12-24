@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker import cli
 from ranker.config_loader import clear_config_cache, load_config
+from ranker.ingest.enrich import apply_enrichment
 from ranker.ingest.expiry import ExpiryConfig, expire_ttl
 from ranker.ingest.hn_extract import EMPTY, HNExtraction, HNRole
 from ranker.ingest.pipeline import RunSummary, SourceNotConfigured, run_ingest
@@ -22,6 +23,7 @@ from ranker.ingest.sources import SourcesConfig, apiutil, hn
 from ranker.llm.client import LLMGateway
 from ranker.llm.errors import BudgetExceeded, LLMUnavailable
 from ranker.llm.providers.fake import FakeProvider
+from ranker.llm.schemas import JobEnrichment
 from ranker.settings import Settings, get_settings
 from ranker.worker.scheduler import build_scheduler, register_source_jobs
 
@@ -212,6 +214,60 @@ async def test_place_without_a_known_country(api: Hn) -> None:
     assert jobs["ML Engineer"]["city"] == "Pune"
     # "USA" was given as the location, not the region; it still limits who may apply.
     assert jobs["iOS Engineer"]["remote_eligibility"] == "us_only"
+
+
+async def test_labels_come_from_the_role_not_from_its_neighbours(
+    api: Hn, engine: AsyncEngine
+) -> None:
+    """Shapes seen in the thread of December 2026, when one role's words labelled another."""
+    cases: dict[str, tuple[str, list[HNRole]]] = {
+        # "Remote" belongs to another role of the list.
+        "Listco": (
+            "Listco builds radios.<p>Backend Engineer - Denver, CO<p>Data Engineer - Remote",
+            [role("Backend Engineer", location="Denver, CO"), role("Data Engineer", "remote")],
+        ),
+        # The first line speaks for every role.
+        "Officeco": ("Officeco | Berlin | ONSITE<p>QA Engineer", [role("QA Engineer")]),
+        "Puneco": ("Puneco | Pune | ONSITE<p>iOS Engineer", [role("iOS Engineer")]),
+        # Another role's region, and a sentence about customers.
+        "Duckco": (
+            "Duckco: all roles are remote.<p>ML Engineer<p>Finance Manager (remote within USA)"
+            "<p>We serve Europe and Asia.",
+            [role("ML Engineer", "remote")],
+        ),
+        # A stated region that the rules do not know is a limit, not "not stated".
+        "Hoursco": (
+            "Hoursco | Security Engineer | REMOTE (UTC-3 to UTC+3)",
+            [role("Security Engineer", "remote", remote_region="UTC-3 to UTC+3")],
+        ),
+    }
+    api.item["children"] = [
+        {"id": n, "created_at": "2026-12-02T00:00:00Z", "text": body, "children": []}
+        for n, (body, _) in enumerate(cases.values(), start=1)
+    ]
+
+    def reply(messages: list[Any]) -> HNExtraction:
+        name = str(messages[0]["content"]).split()[1].rstrip(":")
+        return post(name, *cases[name][1])
+
+    api.provider.responses["HNExtraction"] = reply
+    await api.run()
+    jobs = await api.jobs()
+    remote = {t: j["remote_eligibility"] for t, j in jobs.items() if j["remote_type"] == "remote"}
+    assert remote == {
+        "Data Engineer": "unknown",
+        "ML Engineer": "unknown",
+        "Security Engineer": "other_region",
+    }
+    assert set(jobs) == {"Data Engineer", "iOS Engineer", "ML Engineer", "Security Engineer"}
+
+    # The enrichment model reads the whole comment too, so it may not fill the region either.
+    ml = jobs["ML Engineer"]
+    guess = JobEnrichment(remote_eligibility="us_only", seniority="mid", employment_type="contract")
+    async with engine.begin() as conn:
+        assert await apply_enrichment(conn, ml["id"], ml["content_hash"], guess)
+    ml = (await api.jobs())["ML Engineer"]
+    assert (ml["remote_eligibility"], ml["seniority"]) == ("unknown", "mid")
 
 
 async def test_jobs_expire_45_days_after_the_thread(api: Hn, engine: AsyncEngine) -> None:

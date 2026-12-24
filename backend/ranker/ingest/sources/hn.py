@@ -29,8 +29,8 @@ from ranker.ingest.hn_extract import (
     comment_text,
     estimate_cost,
     extract_comment,
+    headline_says_remote,
     load_cached,
-    mentions_remote,
     storable,
 )
 from ranker.ingest.http import SourceHTTPError, build_client, get_json
@@ -137,15 +137,25 @@ async def fetch_comments(
     return comments
 
 
+def _workplace(role: HNRole, html: str) -> str | None:
+    """None lets the shared rules search the whole comment, where "remote" may belong to another
+    role. So a role that states nothing is on-site unless the first line mentions remote work."""
+    if role.work_mode != "unknown":
+        return role.work_mode
+    return None if headline_says_remote(html) else "onsite"
+
+
 def _country_hint(role: HNRole, html: str) -> str | None:
     """ADR 0002 keeps an on-site job whose country is unknown, which suits Indian feeds. This
     thread is worldwide and mostly names foreign cities alone ("San Francisco"), so a named
-    place the rules cannot put in India counts as abroad, unless the role may be remote.
+    place the rules cannot put in India counts as abroad, unless the role may be remote. A role
+    without a place takes it from the comment, which usually names the office in its first line.
     """
-    if role.location is None or role.work_mode == "remote":
+    if _workplace(role, html) in (None, "remote"):
         return None
-    if role.work_mode == "unknown" and mentions_remote(html):
-        return None
+    if role.location is None:
+        place = normalize_location(comment_text(html), workplace_hint="onsite")
+        return None if place.country_code == "IN" else ABROAD
     known = normalize_location(role.location, workplace_hint="onsite").country_code
     return None if known else ABROAD
 
@@ -166,9 +176,10 @@ def _to_raw(comment: Comment, company: str, role: HNRole, ttl_days: int) -> RawJ
         description_is_html=True,
         location_text=role.location,
         country_hint=_country_hint(role, comment.html),
-        workplace_hint=None if role.work_mode == "unknown" else role.work_mode,
+        workplace_hint=_workplace(role, comment.html),
         # "Remote | USA" often comes back as a location; it still limits who may apply.
         region_hint=role.remote_region or (role.location if remote else None),
+        region_hint_only=True,  # the comment also names the regions of other roles
         posted_at=comment.created_at,
         expires_at=comment.thread.created_at + timedelta(days=ttl_days),
         salary_text=role.salary_text,

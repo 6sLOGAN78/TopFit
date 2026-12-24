@@ -50,7 +50,7 @@ class EnqueueStats:
 
 def needs_enrichment_sql() -> str:
     return (
-        "((j.remote_type = 'remote' AND j.remote_eligibility = 'unknown') "
+        "((j.remote_type = 'remote' AND j.remote_eligibility = 'unknown' AND j.source <> 'hn') "
         "OR j.seniority = 'unknown' OR j.employment_type = 'unknown')"
     )
 
@@ -60,6 +60,9 @@ async def apply_enrichment(
 ) -> bool:
     """Fill only columns still ``unknown``, only for the same content_hash.
 
+    A Hacker News comment lists many jobs and their extraction already read each one's region, so
+    a second guess from the whole comment is not used.
+
     Seniority and remote eligibility are part of the dedupe key, so filling one can move the
     row to a new group.
     """
@@ -67,12 +70,14 @@ async def apply_enrichment(
         text(
             "UPDATE jobs SET "
             "remote_eligibility = CASE WHEN remote_type = 'remote' "
-            "AND remote_eligibility = 'unknown' THEN :elig ELSE remote_eligibility END, "
+            "AND remote_eligibility = 'unknown' AND source <> 'hn' THEN :elig "
+            "ELSE remote_eligibility END, "
             "seniority = CASE WHEN seniority = 'unknown' THEN :sen ELSE seniority END, "
             "employment_type = CASE WHEN employment_type = 'unknown' THEN :emp "
             "ELSE employment_type END, updated_at = now() "
             "WHERE id = :id AND content_hash = :h AND status = 'active' AND ("
-            "(remote_type = 'remote' AND remote_eligibility = 'unknown' AND :elig <> 'unknown') "
+            "(remote_type = 'remote' AND remote_eligibility = 'unknown' AND :elig <> 'unknown' "
+            "AND source <> 'hn') "
             "OR (seniority = 'unknown' AND :sen <> 'unknown') "
             "OR (employment_type = 'unknown' AND :emp <> 'unknown')) "
             "RETURNING seniority, title, city, remote_type, remote_eligibility, dedupe_key, "

@@ -33,6 +33,8 @@ class RawJob(BaseModel):
     country_hint: str | None = None
     workplace_hint: str | None = None
     region_hint: str | None = None
+    # True: the description says nothing reliable about this job's region, so it is not searched.
+    region_hint_only: bool = False
     category_hint: str | None = None
     posted_at: datetime | None = None
     expires_at: datetime | None = None  # only when the source knows it; else the TTL sweep decides
