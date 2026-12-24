@@ -213,8 +213,8 @@ export default function About() {
             Chat can make mistakes. It can only show jobs that are in our index.
           </li>
           <li>
-            Search can be slow when many people use it at once. Our load test
-            lists the targets we missed.
+            Search can be slow while we import new jobs. Our load test lists the
+            targets we missed.
           </li>
         </List>
       </Section>

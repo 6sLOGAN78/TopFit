@@ -484,7 +484,7 @@ Plans:
 
 **Wave 8** *(after Wave 7)*
 
-- [ ] [06-11](phases/06-better-results-launch-readiness/06-11-PLAN.md) — /about and /privacy, checked against code
+- [x] [06-11](phases/06-better-results-launch-readiness/06-11-PLAN.md) — /about and /privacy, checked against code
 
 **Wave 9** *(after Wave 8)*
 
@@ -536,6 +536,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
-| 6. Better Results & Launch Readiness | 11/13 | In progress | - |
+| 6. Better Results & Launch Readiness | 12/13 | In progress | - |
 | 7. Accounts, Chat Extras & Memory | 0/TBD | Not started | - |
 | 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |

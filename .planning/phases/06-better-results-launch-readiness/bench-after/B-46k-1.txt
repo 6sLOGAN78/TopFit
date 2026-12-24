@@ -1,0 +1,60 @@
+time="2026-12-24T06:49:31Z" level=warning msg="Insufficient VUs, reached 100 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=search
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration
+    ✗ 'p(95)<300' p(95)=5.07s
+
+      {window:after}
+      ✓ 'max>=0' max=392.12ms
+
+      {window:recovery}
+      ✓ 'max>=0' max=8.38s
+
+      {window:writes}
+      ✓ 'max>=0' max=13.17s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+    ✓ 'rate<=0.2' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 11810   39.366603/s
+    checks_succeeded...: 100.00% 11810 out of 11810
+    checks_failed......: 0.00%   0 out of 11810
+
+    ✓ status is 200
+    ✓ has items array
+
+    CUSTOM
+    search_degraded_responses......: 28     0.093333/s
+
+    HTTP
+    http_req_duration..............: avg=1.1s     min=26.44ms med=51.16ms p(90)=3.84s    p(95)=5.07s    p(99)=8.21s   max=13.17s  
+      { expected_response:true }...: avg=1.1s     min=26.44ms med=51.16ms p(90)=3.84s    p(95)=5.07s    p(99)=8.21s   max=13.17s  
+      { window:after }.............: avg=46.7ms   min=26.44ms med=33.74ms p(90)=103.61ms p(95)=126.74ms p(99)=189.6ms max=392.12ms
+      { window:recovery }..........: avg=903.37ms min=27.05ms med=36.53ms p(90)=3.53s    p(95)=5.09s    p(99)=7.05s   max=8.38s   
+      { window:writes }............: avg=2.51s    min=42.6ms  med=2.08s   p(90)=5.24s    p(95)=6.96s    p(99)=9.39s   max=13.17s  
+    http_req_failed................: 0.00%  0 out of 5905
+    http_reqs......................: 5905   19.683301/s
+
+    EXECUTION
+    dropped_iterations.............: 95     0.316666/s
+    iteration_duration.............: avg=1.1s     min=26.83ms med=51.76ms p(90)=3.84s    p(95)=5.07s    p(99)=8.21s   max=13.17s  
+    iterations.....................: 5905   19.683301/s
+    vus............................: 0      min=0         max=100
+    vus_max........................: 100    min=40        max=100
+
+    NETWORK
+    data_received..................: 102 MB 341 kB/s
+    data_sent......................: 895 kB 3.0 kB/s
+
+
+
+time="2026-12-24T06:52:38Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

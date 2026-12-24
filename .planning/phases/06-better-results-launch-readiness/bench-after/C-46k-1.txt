@@ -1,0 +1,46 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration
+    ✓ 'p(95)<300' p(95)=147ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+    ✓ 'rate<=0.2' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 18003   59.99144/s
+    checks_succeeded...: 100.00% 18003 out of 18003
+    checks_failed......: 0.00%   0 out of 18003
+
+    ✓ status is 200
+    ✓ has items array
+    ✓ is personal
+
+    CUSTOM
+    search_degraded_responses......: 28     0.093304/s
+
+    HTTP
+    http_req_duration..............: avg=67.7ms  min=39.12ms med=55.16ms p(90)=97.11ms p(95)=147ms    p(99)=239.22ms max=467.78ms
+      { expected_response:true }...: avg=67.7ms  min=39.12ms med=55.16ms p(90)=97.11ms p(95)=147ms    p(99)=239.22ms max=467.78ms
+    http_req_failed................: 0.00%  0 out of 6001
+    http_reqs......................: 6001   19.997147/s
+
+    EXECUTION
+    iteration_duration.............: avg=68.34ms min=39.69ms med=55.83ms p(90)=97.87ms p(95)=147.66ms p(99)=239.85ms max=468.37ms
+    iterations.....................: 6001   19.997147/s
+    vus............................: 1      min=0         max=6 
+    vus_max........................: 40     min=40        max=40
+
+    NETWORK
+    data_received..................: 149 MB 496 kB/s
+    data_sent......................: 1.6 MB 5.2 kB/s
+
+
+

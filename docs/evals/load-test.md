@@ -2,7 +2,57 @@
 
 **Target:** search p95 under 300 ms and under 1% failures at 20 requests a second for 5 minutes.
 
-**Verdict: open.** OPS-09 is judged by scenario A at both sizes on production hardware (Azure B2ls_v2), and that run is pending 06-12. In the rehearsal on a laptop, scenario A **passed with 3,000 jobs and missed with 46,000**. Search with a profile and search during ingest missed at both sizes, by a wide margin.
+**Verdict: open.** OPS-09 is judged by scenario A at both sizes on production hardware (Azure B2ls_v2), and that run is pending 06-12. In the rehearsal on a laptop, guest search and search with a profile now **pass at both sizes**. Search while jobs are written still **misses at both sizes**, but by much less than before.
+
+## After the speed fix (2026-12-24)
+
+Same laptop, data, script and limits as the first runs below. One run each.
+
+| Scenario | Jobs | p95 before | p95 after | p50 / p99 after | Failed | Not sent | Result |
+|---|---:|---:|---:|---:|---:|---:|---|
+| A: guest search | 3,000 | 152 ms | **35 ms** | 29 / 41 | 0 of 6,000 | 0 | Pass |
+| A: guest search | 46,000 | 398 ms | **40 ms** | 33 / 46 | 0 of 6,000 | 0 | Pass |
+| C: with a profile | 3,000 | 6,892 ms | **57 ms** | 37 / 91 | 0 of 6,001 | 0 | Pass |
+| C: with a profile | 46,000 | 11,830 ms | **147 ms** | 55 / 239 | 0 of 6,001 | 0 | Pass |
+| B: while jobs are written | 3,000 | 11,802 ms | **669 ms** | 32 / 1,370 | 0 of 5,999 | 2 | **Miss** |
+| B: while jobs are written | 46,000 | 32,592 ms | **5,079 ms** | 51 / 8,212 | 0 of 5,905 | 95 | **Miss** |
+
+Scenario B split by time:
+
+| Jobs | Window | p50 ms | p95 before | p95 after |
+|---:|---|---:|---:|---:|
+| 3,000 | While writing (first 2 minutes) | 94 | 15,429 | **896** |
+| 3,000 | The next 30 seconds | 30 | 7,575 | 37 |
+| 3,000 | The rest | 29 | 118 | 35 |
+| 46,000 | While writing (first 2 minutes) | 2,081 | 38,241 | **6,963** |
+| 46,000 | The next 30 seconds | 37 | 34,106 | 5,093 |
+| 46,000 | The rest | 34 | 24,908 | 127 |
+
+### What changed
+
+1. **One thread for FastEmbed and for OpenBLAS (NumPy).** Their idle helper threads kept spinning on the two shared CPUs. One search at a time used 110 ms of CPU for a guest and 141 ms with a profile. With one thread each it used 21 and 33 ms. Ranking code did not change, and the frozen ranking score is the same.
+2. **The old index stays in use until the new one is ready**, for at most 5 minutes (`SEARCH_INDEX_MAX_STALE_S`). PostgreSQL still checks every result, so closed jobs cannot appear. New and edited jobs can be missing until the rebuild.
+
+### Why B still misses
+
+The index is still rebuilt during the writes, on the same two CPUs as the searches and the embedding. With 3,000 jobs that was 6 rebuilds of 5 to 6 seconds. With 46,000 it was one of 123 seconds. Rebuilding only after the writes stop, or in another process, is the next option. It was not started: production has about 3,000 jobs and far less traffic than 20 requests a second.
+
+### Runs
+
+| Run (UTC, 2026-12-24) | k6 exit | API CPU, memory | Database CPU, memory | Other work |
+|---|---|---|---|---|
+| A-3k-7, 06:12 | 0, pass | 53%, 347 MiB | 13%, 199 MiB | 0.41, valid |
+| C-3k-1, 06:18 | 0, pass | 70%, 341 MiB | 18%, 205 MiB | 0.66, valid |
+| B-3k-1, 06:25 | 99, miss | 61%, 396 MiB | 18%, 271 MiB | 0.25, valid |
+| A-46k-1, 06:32 | 0, pass | 59%, 478 MiB | 15%, 212 MiB | 0.20, valid |
+| C-46k-1, 06:38 | 0, pass | 97%, 456 MiB | 23%, 217 MiB | 0.44, valid |
+| B-46k-1, 06:45 | 99, miss | 76%, 682 MiB | 22%, 321 MiB | 0.19, valid |
+
+Code `93c4d66`. A-3k-1 to 6 were not measured, because other work was using the laptop. The writer wrote 15 and 14 batches, against 14 and 7 before, so B had more writes than the first time. Raw output: `.planning/phases/06-better-results-launch-readiness/bench-after/`.
+
+# First runs (2026-12-23), before the fix
+
+Everything from here to "Method" describes the code before the fix.
 
 ## Scenario A: guest search, nothing else running
 
@@ -17,7 +67,7 @@ This table decides OPS-09.
 
 "Not sent" counts requests that k6 had to drop because 100 earlier ones were still waiting. They are not in the percentiles, so the real picture is worse than the percentiles where this number is above 0.
 
-**There is almost no headroom.** The API used 185% of its 200% CPU at both sizes. In Phase 3 the same laptop measured a p95 of 56 ms at 144% CPU with 46,000 jobs. Diversity (MMR), the vectors it needs for every guest search, and other changes came after that. This bench also logs at INFO, like production, while the old one logged only warnings. Which of these costs how much was not measured.
+**There is almost no headroom.** The API used 185% of its 200% CPU at both sizes. In Phase 3 the same laptop measured a p95 of 56 ms at 144% CPU with 46,000 jobs. Diversity (MMR), the vectors it needs for every guest search, and other changes came after that. This bench also logs at INFO, like production, while the old one logged only warnings. Which of these costs how much was not measured. **Later finding:** most of it was idle threads, see [What changed](#what-changed).
 
 ## Scenario C: search with a profile
 
@@ -76,7 +126,9 @@ Every write to `jobs` makes the in-memory index of the API out of date. Until it
 - After a run, the queue fills in missing job details one job at a time. Each one that changes a job also makes the index out of date. This is not in the numbers.
 - Real traffic is far below 20 requests a second, so real waits should be shorter. That case was not measured.
 
-### Options, none started
+### Options at that time
+
+The first one is now done.
 
 | Option | Effect | Cost |
 |---|---|---|
@@ -90,7 +142,7 @@ For A at 46,000 and for C, first profile one search to see where the CPU time go
 
 ## Method
 
-- **Code:** `0b1f5a5`. No application code changed after it in this plan. One API process, FastEmbed with 2 threads, `config/ranking.yaml` as shipped (MMR and the feedback vector on).
+- **Code of the first runs:** `0b1f5a5`. No application code changed after it in this plan. One API process, FastEmbed with 2 threads, `config/ranking.yaml` as shipped (MMR and the feedback vector on).
 - **Machine:** Intel Core i5-13500H laptop. The API, database and writer share CPUs 0 and 1, which are one physical core. k6 runs on CPUs 4 to 7. Limits: API 1 GiB, database 1.5 GiB. On the target k6 shares the 2 CPUs, which makes that result a little pessimistic.
 - **Data:** synthetic jobs with real embeddings. 3,000 separate jobs, or 2,000 copied 23 times with noise. 260 queries, each with a random word, so that no query embedding comes from the cache.
 - **Each run:** new API container, 1 minute at 1 request a second, then 5 minutes at 20.
@@ -100,7 +152,7 @@ For A at 46,000 and for C, first profile one search to see where the CPU time go
 
 Commands, for a laptop and for the target VM: [bench/README.md](../../bench/README.md).
 
-## Every run
+## Every first run
 
 Load and memory are for the 5 measured minutes. "Other work" is what the rest of the machine used, in CPUs. A run over 1.6 would be invalid. That limit was set before the first run and not changed.
 

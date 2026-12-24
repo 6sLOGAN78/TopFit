@@ -1,10 +1,10 @@
 # Accessibility and layout audit (web)
 
 - **Date:** 2026-12-24
-- **Tested commit:** `4d86b08`
+- **Tested commit:** `93c4d66`
 - **Command:** `make web-a11y` (or `npm run test:a11y` in `web/`). First time: `npx playwright install chromium`.
-- **Result:** 459 of 460 tests passed in the full run. No exceptions and no `test.fixme`.
-- **The failed test:** "views and opens, search, refused" waits 5 s for the job page to open. The local web server took 4.97 s to answer that one request, so the page opened too late. The cause of the delay is not known. Repeated 15 times on the same build, the test passed every time.
+- **Result:** 460 of 460 tests passed. No exceptions and no `test.fixme`. One sentence on `/about` changed after this run.
+- **Earlier run:** at `4d86b08`, 459 of 460 passed. "views and opens, search, refused" waits 5 s for the job page, and the local web server took 4.97 s to answer that one request. The cause of the delay is not known.
 
 This is an automated check of the cases below. It is not a conformance claim; see [Limits](#limits).
 

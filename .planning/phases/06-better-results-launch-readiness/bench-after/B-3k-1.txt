@@ -1,0 +1,59 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration
+    ✗ 'p(95)<300' p(95)=668.83ms
+
+      {window:after}
+      ✓ 'max>=0' max=85.23ms
+
+      {window:recovery}
+      ✓ 'max>=0' max=182.17ms
+
+      {window:writes}
+      ✓ 'max>=0' max=2.7s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+    ✓ 'rate<=0.2' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 11998   39.990584/s
+    checks_succeeded...: 100.00% 11998 out of 11998
+    checks_failed......: 0.00%   0 out of 11998
+
+    ✓ status is 200
+    ✓ has items array
+
+    CUSTOM
+    search_degraded_responses......: 26     0.086661/s
+
+    HTTP
+    http_req_duration..............: avg=132.11ms min=18.26ms med=32.09ms p(90)=432.45ms p(95)=668.83ms p(99)=1.36s   max=2.7s    
+      { expected_response:true }...: avg=132.11ms min=18.26ms med=32.09ms p(90)=432.45ms p(95)=668.83ms p(99)=1.36s   max=2.7s    
+      { window:after }.............: avg=29.58ms  min=18.26ms med=29.39ms p(90)=33.2ms   p(95)=34.91ms  p(99)=39.49ms max=85.23ms 
+      { window:recovery }..........: avg=31.6ms   min=19.85ms med=29.59ms p(90)=34.21ms  p(95)=37.03ms  p(99)=96.79ms max=182.17ms
+      { window:writes }............: avg=285.56ms min=32.31ms med=94.22ms p(90)=729.8ms  p(95)=896.41ms p(99)=1.83s   max=2.7s    
+    http_req_failed................: 0.00%  0 out of 5999
+    http_reqs......................: 5999   19.995292/s
+
+    EXECUTION
+    dropped_iterations.............: 2      0.006666/s
+    iteration_duration.............: avg=132.66ms min=18.78ms med=32.74ms p(90)=432.91ms p(95)=669.22ms p(99)=1.37s   max=2.7s    
+    iterations.....................: 5999   19.995292/s
+    vus............................: 0      min=0         max=38
+    vus_max........................: 42     min=40        max=42
+
+    NETWORK
+    data_received..................: 97 MB  324 kB/s
+    data_sent......................: 908 kB 3.0 kB/s
+
+
+
+time="2026-12-24T06:32:15Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

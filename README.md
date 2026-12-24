@@ -84,7 +84,7 @@ This was the fifth run that day, one per deployed version. The earlier ones pass
 
 ### Accessibility
 
-Playwright and axe check nine pages at three widths in light and dark themes, with keyboard walks and 200% zoom: 459 of 460 tests passed. The other one hit a time limit once and passed when repeated. This is an automated check with a mocked API, not a claim of WCAG conformance. Method and limits: [accessibility audit](docs/evals/accessibility.md).
+Playwright and axe check nine pages at three widths in light and dark themes, with keyboard walks and 200% zoom: 460 of 460 tests passed. This is an automated check with a mocked API, not a claim of WCAG conformance. Method and limits: [accessibility audit](docs/evals/accessibility.md).
 
 ## Limitations and missed targets
 
