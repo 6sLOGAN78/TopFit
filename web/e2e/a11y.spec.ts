@@ -37,6 +37,7 @@ const test = base.extend<{ problems: string[] }>({
           (/^\/api\/jobs\/\d+$/.test(pathname) ||
             searchParams.has("cursor") ||
             pathname === "/api/auth/login" ||
+            pathname === "/api/admin/stats" ||
             pathname.startsWith("/api/interactions"));
         if (message.type() === "error" && !expected)
           problems.push(`console: ${message.text()}`);
@@ -483,6 +484,36 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
     },
   },
   // Written pages. They must not need a session, so they name no API answer.
+  admin: {
+    numbers: {
+      path: "/admin",
+      loaded: heading("How TopFit is doing"),
+      holds: async (page) => {
+        await visible(page, "12% (6 of 50 seen)");
+        await visible(page, "Not enough data yet (3 seen)");
+        await expect(page.getByRole("table")).toHaveCount(3);
+      },
+    },
+    "nothing-yet": {
+      path: "/admin",
+      loaded: heading("How TopFit is doing"),
+      holds: (page) => visible(page, "The index is empty."),
+    },
+    error: {
+      path: "/admin",
+      loaded: heading("How TopFit is doing"),
+      holds: (page) =>
+        expect(page.getByRole("button", { name: "Retry" })).toBeVisible(),
+    },
+    stranger: {
+      path: "/admin",
+      loaded: heading("Page not found"),
+      holds: async (page) => {
+        await expect(page.getByRole("main")).not.toContainText(/admin/i);
+        await expect(page.getByRole("table")).toHaveCount(0);
+      },
+    },
+  },
   about: {
     page: {
       path: "/about",
@@ -1126,6 +1157,21 @@ test.describe("44px targets", () => {
         page.getByRole("button", { name: "Save", exact: true }).first(),
         page.getByRole("button", { name: "Skip", exact: true }).first(),
       ],
+    ],
+    [
+      "period buttons on /admin",
+      "admin",
+      "numbers",
+      (page) => [
+        page.getByRole("button", { name: "7 days", exact: true }),
+        page.getByRole("button", { name: "28 days" }),
+      ],
+    ],
+    [
+      "Retry on /admin",
+      "admin",
+      "error",
+      (page) => [page.getByRole("button", { name: "Retry" })],
     ],
     [
       "footer links",

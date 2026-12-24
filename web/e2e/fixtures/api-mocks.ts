@@ -3,6 +3,7 @@
 // and recorded as a problem.
 import type { Page, Route } from "@playwright/test";
 import type {
+  AdminStats,
   CandidateProfile,
   ConversationSummary,
   DonePayload,
@@ -54,6 +55,7 @@ export const MATRIX = {
     "loading",
     "error",
   ],
+  admin: ["numbers", "nothing-yet", "error", "stranger"],
   about: ["page"],
   privacy: ["page"],
 } as const;
@@ -352,6 +354,62 @@ function detail(state: RouteState): JobDetail {
   };
 }
 
+const rate = (count: number, seen: number) => ({
+  count,
+  seen,
+  rate: seen < 20 ? null : count / seen,
+});
+const STATS: AdminStats = {
+  days: 7,
+  launch: {
+    first_day: "2026-12-26",
+    last_day: "2027-01-08",
+    real_users: 4,
+    target_users: 20,
+    interactions: 31,
+    target_interactions: 100,
+  },
+  online: {
+    ctr_at_10: rate(6, 50),
+    save_rate: rate(1, 3),
+    skip_rate: rate(2, 60),
+    searches: 9,
+    sessions: 4,
+    searches_per_session: 2.25,
+  },
+  llm: {
+    month_usd: 0.53,
+    month_limit_usd: 2,
+    days: ["agent_chat", "memory_extract", "query_parse", "rerank"].map(
+      (purpose) => ({ day: "2026-12-27", purpose, calls: 3, cost_usd: 0.006 }),
+    ),
+  },
+  index: ["active", "expired", "removed"].map((status) => ({
+    source: "board_discovery",
+    status,
+    jobs: 1200,
+  })),
+  runs: ["succeeded", "partial", "failed", "running"].map((status, i) => ({
+    source: "board_discovery",
+    status,
+    started_at: `2026-12-0${i + 1}T22:15:00Z`,
+    finished_at: status === "running" ? null : `2026-12-0${i + 1}T22:18:00Z`,
+    fetched: 12000,
+    inserted: 40,
+    updated: 100,
+    expired: 9,
+    failed: 1,
+  })),
+};
+const NO_STATS: AdminStats = {
+  ...STATS,
+  launch: { ...STATS.launch, first_day: null, last_day: null },
+  online: { ...STATS.online, searches: 0, searches_per_session: null },
+  llm: { ...STATS.llm, days: [] },
+  index: [],
+  runs: [],
+};
+
 /** What the browser may record: opens and views of listed jobs, and never their position. */
 function checkTracking(
   route: Route_,
@@ -419,6 +477,13 @@ export async function installMocks<R extends Route_>(
             },
           },
         });
+      case "GET /api/admin/stats":
+        if (state === "stranger" || state === "error")
+          return request.fulfill({
+            status: state === "error" ? 503 : 404,
+            json: { error: { code: "x", message: "" } },
+          });
+        return json(state === "numbers" ? STATS : NO_STATS);
       case "GET /api/meta":
         return json(META);
       case "GET /api/jobs/search":
