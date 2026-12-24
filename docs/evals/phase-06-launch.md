@@ -1,6 +1,6 @@
 # Phase 6 launch evidence
 
-**Status:** all local checks pass. Everything that touches production is pending the owner's approval (plan 06-12).
+**Status:** live since 2026-12-24 with the owner's approval. **Open:** nightly backups (the server has no token yet) and the load test on production hardware (skipped).
 
 ## Local checks (2026-12-24, load test and browser matrix at `93c4d66`; the backend was tested again after the review fixes)
 
@@ -25,12 +25,20 @@
 | First backup, before the deploy | 2026-12-24 07:59 | `bec980d` | `backup-20261224T075903Z`, revision 0014, checksums match on GitHub. Made on the server with the same script, uploaded from the owner's computer. **Nightly backups are not running yet**: the server has no token | Pass |
 | Retention workflow | 2026-12-24 08:02 | - | One manual run succeeded | Pass |
 | Restore drill, with dump size | 2026-12-24 08:05 | `bec980d` | `DRILL PASSED` in 263 s, dump 40 MiB | Pass |
-| Deployed SHA | | | pending | |
-| Smoke test, /about, /privacy, a job page, an impression | | | pending | |
-| HN backfill: comments, calls, jobs, cost | | | pending | |
-| Dedupe report | | | pending | |
-| Logs report | | | pending | |
-| Load test A, 3,000 and 46,000 jobs | | | pending | |
-| Load test B, 3,000 and 46,000 jobs | | | pending | |
-| Load test C, 3,000 and 46,000 jobs | | | pending | |
-| Ranking gates and SPEC 10.4 deviations | | | pending | |
+| Deployed SHA | 2026-12-24 08:20 | `bc099a5` | All CI jobs passed, database at 0016. Previous version `bec980d` | Pass |
+| Smoke test, /about, /privacy, a job page, an impression | 2026-12-24 08:28 | `bc099a5` | All answered 200, not degraded. 5 impressions stored from one browser visit. Search took 26 to 38 ms inside the server for 6 of 7 searches, and 232 ms for the first one after the start | Pass |
+| HN backfill: comments, calls, jobs, cost | 2026-12-24 08:23 | `bc099a5` | 226 comments, 226 calls, 445 roles read, 146 jobs stored, 299 outside our scope. $0.0560 for reading and $0.0089 so far for missing details, against a limit of $0.50. No failures | Pass |
+| Ten random HN jobs against their comments | 2026-12-24 08:28 | `bc099a5` | Link, company and title right in 10. Work place or region right in 5, not stated in the comment or only partly right in 4, wrong in 1 (see below) | See below |
+| Dedupe report | 2026-12-24 08:35 | `bc099a5` | 175 merged pairs, 5 flagged for review, 88 near misses. Sweep queued by hand after the deploy | Recorded |
+| Logs report | 2026-12-24 08:35 | `bc099a5` | 70 guest rows. 1,000 searches a day for 90 days would need 512 MiB, under the 1 GiB guard | Pass |
+| Load test A, 3,000 and 46,000 jobs | - | - | Skipped with the owner's approval: it needs a paid temporary VM. [Laptop results](load-test.md) | Open |
+| Load test B, 3,000 and 46,000 jobs | - | - | Skipped with the owner's approval: it needs a paid temporary VM. [Laptop results](load-test.md) | Open |
+| Load test C, 3,000 and 46,000 jobs | - | - | Skipped with the owner's approval: it needs a paid temporary VM. [Laptop results](load-test.md) | Open |
+| Ranking gates and SPEC 10.4 deviations | 2026-12-24 | - | MMR and the feedback vector passed the gate and stay on. The owner approved the plan that keeps the deviations | Pass |
+
+## Hacker News: what the ten jobs showed
+
+- **Wrong:** Sphinx Defense "Corporate Security Manager" is in Colorado Springs, but we show it as remote with the region not stated. It is also not a tech job.
+- **Region not in the comment, or only part of it:** Distru (Americas and Europe, stored as Europe), Serendy and AI Sound Lab (stored as Europe, the comment only says remote), Coder (United States, but the comment line does not say remote).
+- **Why it matters:** an on-site job abroad is left out, but one that is wrongly read as remote gets in. Of the 146 jobs, nearly all are stored as remote.
+- **Next step:** tell the model that a role listed with its own city is on-site unless it says remote, then read the comments again (about $0.06).

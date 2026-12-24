@@ -54,7 +54,7 @@ Adzuna dashboard text, verbatim: "Plan: Pending activation: 25 test calls". The 
 - **Extraction:** one LLM call per comment, not the batches of 10 in SPEC 7.3. A hostile comment then cannot change another comment's result, and each result is cached by comment id and text. The extra cost is a few cents a month.
 - **Geography:** ADR 0002 applies, with one addition. In this worldwide thread an on-site role in a named place that the rules cannot put in India counts as abroad. The shared rule keeps unknown places, which suits Indian feeds.
 - **Switch:** `HN_ENABLED`, off by default. `ranker hn-estimate` prints the cost first and spends nothing.
-- **Status:** backfill pending 06-12.
+- **Status:** on since 2026-12-24. 226 comments gave 146 jobs for $0.056. [Evidence](../evals/phase-06-launch.md).
 
 ## D-15 scraper rules
 

@@ -488,7 +488,7 @@ Plans:
 
 **Wave 9** *(after Wave 8)*
 
-- [ ] [06-12](phases/06-better-results-launch-readiness/06-12-PLAN.md) — Owner checkpoint, then live HN, restore drill and target load test
+- [ ] [06-12](phases/06-better-results-launch-readiness/06-12-PLAN.md) — Owner checkpoint, then live HN, restore drill and target load test (live 2026-12-24; open: nightly backups, target load test)
 
 **UI hint**: yes
 

@@ -47,8 +47,10 @@ database.
 about merges or false merges. Its export also removed jobs with nearly identical embeddings, which
 are the likeliest missed duplicates, so its near-miss count is not the full residual gap either.
 
-**Production: not run yet.** Merges per source pair, flagged merges and the production near misses
-are measured in plan 06-12.
+**Production, 2026-12-24, after the first sweep.** 2,663 active rows, 2,488 shown, 175 merged pairs.
+5 merges are flagged for review: 3 inside Arbeitnow and 2 inside Greenhouse. There are 88 near misses
+(same company, other source): 37 differ only in location, 28 in title and location, 10 only in title.
+Nobody has reviewed the flagged pairs yet, so this is not an accuracy figure.
 
 ## Remaining cross-source gap
 

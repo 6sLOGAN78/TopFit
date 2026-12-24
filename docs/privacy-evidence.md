@@ -79,7 +79,7 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 |---|---|---|
 | Sources, checks a day and closing rules | `backend/config/sources.yaml`, `backend/ranker/ingest/expiry.py` | Test |
 | Internshala refuses our server, so there are no jobs from it | `docs/decisions/0001-sources.md`, recheck of 2026-12-11 | Owner: recheck in 06-12 with `ranker runs report`. If it works again, empty `blockedSources` |
-| Hacker News: public posts, read by a model, kept as jobs. No user data is involved | `backend/ranker/ingest/hn_extract.py:313` | Test that the call has no user. Owner: `HN_ENABLED` is off by default |
+| Hacker News: public posts, read by a model, kept as jobs. No user data is involved | `backend/ranker/ingest/hn_extract.py:313` | Test that the call has no user. Owner: `HN_ENABLED` is on in production since 2026-12-24 |
 | Weights, RRF constant, pool, company limit, diversity, feedback vector | `backend/config/ranking.yaml` | Test |
 | Diversity barely changed the results, and AI gave the grades | `docs/decisions/0007-diversity-and-feedback.md` | Code read |
 

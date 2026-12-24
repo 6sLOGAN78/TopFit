@@ -2,7 +2,7 @@
 
 **Target:** search p95 under 300 ms and under 1% failures at 20 requests a second for 5 minutes.
 
-**Verdict: open.** OPS-09 is judged by scenario A at both sizes on production hardware (Azure B2ls_v2), and that run is pending 06-12. In the rehearsal on a laptop, guest search and search with a profile now **pass at both sizes**. Search while jobs are written still **misses at both sizes**, but by much less than before.
+**Verdict: open.** OPS-09 is judged by scenario A at both sizes on production hardware (Azure B2ls_v2), and that run was skipped on 2026-12-24, because it needs a paid temporary VM. In the rehearsal on a laptop, guest search and search with a profile now **pass at both sizes**. Search while jobs are written still **misses at both sizes**, but by much less than before.
 
 ## After the speed fix (2026-12-24)
 
@@ -62,8 +62,8 @@ This table decides OPS-09.
 |---|---:|---:|---:|---:|---:|---:|---|
 | Laptop (rehearsal) | 3,000 | 69 | **152** | 288 | 0 of 6,000 | 0 | Pass |
 | Laptop (rehearsal) | 46,000 | 112 | **398** | 660 | 0 of 6,001 | 0 | **Miss** |
-| B2ls_v2 | 3,000 | pending 06-12 | | | | | |
-| B2ls_v2 | 46,000 | pending 06-12 | | | | | |
+| B2ls_v2 | 3,000 | not run | | | | | |
+| B2ls_v2 | 46,000 | not run | | | | | |
 
 "Not sent" counts requests that k6 had to drop because 100 earlier ones were still waiting. They are not in the percentiles, so the real picture is worse than the percentiles where this number is above 0.
 
@@ -77,7 +77,7 @@ Personal ranking with a feedback vector, all requests from one synthetic user.
 |---|---:|---:|---:|---:|---:|---:|---|
 | Laptop (rehearsal) | 3,000 | 2,807 | **6,892** | 9,124 | 0 of 5,919 | 82 | **Miss** |
 | Laptop (rehearsal) | 46,000 | 6,224 | **11,830** | 15,099 | 0 of 4,426 | 1,575 | **Miss** |
-| B2ls_v2 | both | pending 06-12 | | | | | |
+| B2ls_v2 | both | not run | | | | | |
 
 These are waiting times, not the cost of one search. At 1 request a second the p50 was 60 ms (3,000 jobs) and 74 ms (46,000). The API cannot serve 20 a second, so requests pile up: it finished 19.5 a second with 3,000 jobs and 14.5 with 46,000.
 
@@ -89,7 +89,7 @@ These are waiting times, not the cost of one search. At 1 request a second the p
 |---|---:|---:|---:|---:|---:|---:|---|
 | Laptop (rehearsal) | 3,000 | 85 | **11,802** | 16,230 | 0 of 5,004 | 996 | **Miss** |
 | Laptop (rehearsal) | 46,000 | 20,442 | **32,592** | 39,272 | 2 of 1,686 | 4,315 | **Miss** |
-| B2ls_v2 | both | pending 06-12 | | | | | |
+| B2ls_v2 | both | not run | | | | | |
 
 The same runs, split by time:
 

@@ -1,6 +1,6 @@
 # ADR 0007: MMR diversity and the feedback vector
 
-- Status: accepted by the written rule (2026-12-24, plan 06-04). The owner reviews the deviations below in 06-12.
+- Status: accepted by the written rule (2026-12-24, plan 06-04). The owner approved the launch plan that keeps the deviations below.
 - Evidence: `docs/evals/diversity.md`, `docs/evals/feedback.md`, `docs/evals/diversity.json`
 
 ## Decision
@@ -56,7 +56,7 @@ The guest gate passed at 0.5692 against 0.5781, both in the run and again with t
 
 ## Deviations from SPEC 10.4
 
-For the owner to accept in 06-12.
+Kept with the owner's approval of the launch plan on 2026-12-24.
 
 1. **No profile vector in the formula.** On the feed, `sem` already scores the profile vector, so it would count twice. On a typed search `sem` scores the query, so the reason is different: the feature would measure likeness to the profile and stop being neutral before any save or skip.
 2. **Only `not_interested` skips enter the vector.** Skips for level, location and stack act through avoid sets, and `job_closed` says nothing about taste.
