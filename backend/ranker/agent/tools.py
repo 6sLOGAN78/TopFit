@@ -85,7 +85,7 @@ class _Refused(Exception):
 @dataclass(frozen=True)
 class ToolOutcome:
     tool_result_block: dict[str, Any]
-    # The compact form kept for later turns: identifies jobs without their descriptions.
+    # The form kept for later turns: the same facts about jobs, without the posting texts.
     history_block: dict[str, Any]
     label: str
     job_ids: list[int] = field(default_factory=lambda: list[int]())
@@ -161,6 +161,17 @@ def _detail(job: JobResult, description: str) -> dict[str, Any]:
         "skills": job.skills,
         "description": description,
     }
+
+
+# Without this, the model finds no source for what it said earlier and takes it back.
+_TRIMMED = (
+    "To save space, this copy leaves out the posting texts and match reasons that you saw when "
+    "you answered."
+)
+
+
+def _kept(facts: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in facts.items() if k not in ("description", "why")}
 
 
 def _about(job: JobResult) -> str:
@@ -330,19 +341,19 @@ class ToolExecutor:
         full: list[str] = []
         short: list[str] = []
         for job in response.items:
-            summary = _summary(job)
-            short.append(_job_tag(job.id, summary))
-            extra = {"skills": job.skills, "description": descriptions.get(job.id, "")}
+            facts = {**_summary(job), "skills": job.skills}
+            facts["description"] = descriptions.get(job.id, "")
             if job.reasons:
-                extra["why"] = job.reasons
-            full.append(_job_tag(job.id, {**summary, **extra}))
+                facts["why"] = job.reasons
+            full.append(_job_tag(job.id, facts))
+            short.append(_job_tag(job.id, _kept(facts)))
         self.allowed.update(ids)
         self._found = ids
         head = f"{len(ids)} open jobs, best first. {_NOTICE}"
         return _result(
             call,
             "\n".join([head, *full]),
-            history="\n".join([head, *short]),
+            history="\n".join([f"{head} {_TRIMMED}", *short]),
             job_ids=ids,
             degraded=response.degraded,
         )
@@ -367,7 +378,7 @@ class ToolExecutor:
         return _result(
             call,
             f"{_NOTICE}\n{_job_tag(job.id, detail)}",
-            history=f"{_NOTICE}\n{_job_tag(job.id, _summary(job))}",
+            history=f"{_NOTICE} {_TRIMMED}\n{_job_tag(job.id, _kept(detail))}",
             job_ids=[job.id],
         )
 
@@ -381,12 +392,13 @@ class ToolExecutor:
             descriptions = await self._descriptions(conn, args.job_ids, COMPARE_DESCRIPTION_CHARS)
         self.allowed.update(args.job_ids)
         head = f"The user now sees these {len(cards)} jobs in a table, in this order. {_NOTICE}"
-        full = [_job_tag(j.id, _detail(j, descriptions.get(j.id, ""))) for j in cards]
-        short = [_job_tag(j.id, _summary(j)) for j in cards]
+        facts = [(j.id, _detail(j, descriptions.get(j.id, ""))) for j in cards]
+        full = [_job_tag(i, detail) for i, detail in facts]
+        short = [_job_tag(i, _kept(detail)) for i, detail in facts]
         return _result(
             call,
             "\n".join([head, *full]),
-            history="\n".join([head, *short]),
+            history="\n".join([f"{head} {_TRIMMED}", *short]),
             job_ids=args.job_ids,
         )
 

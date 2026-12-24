@@ -284,7 +284,12 @@ async def test_compare_needs_two_or_three_known_open_jobs(engine: AsyncEngine) -
         assert failed(outcome) and not outcome.job_ids
     good = await ex.execute(call("compare_jobs", {"job_ids": ids[:3]}))
     assert list(job_payloads(body(good))) == ids[:3]
-    assert "description" not in str(good.history_block)
+    # Later turns keep every fact but the posting text, so the model can still see its sources.
+    now, later = job_payloads(body(good)), job_payloads(str(good.history_block["content"]))
+    assert later == {
+        i: {k: v for k, v in facts.items() if k != "description"} for i, facts in now.items()
+    }
+    assert "leaves out the posting texts" in str(good.history_block)
     typed = await executor(engine, owner, f"compare {ids[0]} and {ids[1]}")
     assert not failed(await typed.execute(call("compare_jobs", {"job_ids": ids[:2]})))
 

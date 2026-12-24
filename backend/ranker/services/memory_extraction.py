@@ -52,8 +52,14 @@ _SYSTEM = (
     "names nothing in its place: write what no longer applies in content, such as 'No longer "
     "needs remote work', and put the values to drop in structured. "
     "Something that merely adds to a memory is an 'add'. "
+    "Check every memory: when the message contradicts several, return one op for each. "
     "Write content as one short sentence. Put searchable values in structured, using empty "
-    "lists and null for everything the user did not state. Salaries are yearly, in rupees."
+    "lists and null for everything the user did not state. Salaries are yearly, in rupees. "
+    "The avoid, exclude and dislike fields are only for what the user says they do not want: "
+    "liking small startups does not mean avoiding large companies. "
+    "In avoid_company_stages, early means startups, and late and public mean big, established "
+    "companies. Wanting a kind of company contradicts a memory of avoiding it: use 'delete' for "
+    "that memory, with the stages to drop."
 )
 
 
