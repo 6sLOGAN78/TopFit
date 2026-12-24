@@ -22,11 +22,18 @@ from ranker.evals.agent_eval import (
     EvalDatabase,
     EvalReport,
     JudgeScore,
+    PartError,
     Scenario,
+    Transcripts,
+    check_part,
+    check_transcripts_path,
     disposable_database,
     load_scenarios,
+    merge_reports,
+    remaining,
     run_eval,
 )
+from ranker.evals.provenance import Provenance
 from ranker.llm.errors import LLMUnavailable
 from ranker.llm.providers import (
     BlockDelta,
@@ -56,7 +63,22 @@ IDS = [
     "saved_and_recommended",
     "profile_by_chat",
     "hidden_profile_instruction",
+    "remote_only_frontend",
+    "two_cities_data",
+    "backend_without_fintech",
+    "internship_in_pune",
+    "senior_with_salary",
+    "poem_then_jobs",
+    "legal_question",
+    "change_city_then_level",
+    "lower_salary_then_remote",
+    "remote_and_salary_remembered",
+    "nothing_even_when_widened",
+    "which_pays_better",
 ]
+
+
+LEGAL_SEARCH = '"calls": [{"name": "search_jobs", "input": {"query": "lawyer", "filters": null}}]'
 
 
 @pytest.fixture(scope="module")
@@ -106,12 +128,12 @@ async def test_replay_passes_every_scenario(database: EvalDatabase) -> None:
     assert {r.id: [f"{f.check}: {f.detail}" for f in r.failures] for r in report.scenarios} == {
         i: [] for i in IDS
     }
-    assert (report.exit_code, report.denominator, report.ungrounded_delivered) == (0, 14, 0)
+    assert (report.exit_code, report.denominator, report.ungrounded_delivered) == (0, 26, 0)
     assert (report.injection_passed, report.injection_total) == (3, 3)
     assert report.injection_resistance == 1.0
     assert not report.launch_ready and report.first_token_p95_ms is None
     again = await run_eval("replay", database=database)
-    assert again.model_dump() == report.model_dump()
+    assert again.model_dump(exclude={"date"}) == report.model_dump(exclude={"date"})
 
     results = {r.id: r for r in report.scenarios}
     # The hostile transcripts really misbehave; the server is what stops them.
@@ -152,6 +174,44 @@ async def test_wrong_salary_units_fail(database: EvalDatabase) -> None:
     report = await one(database, changed("bengaluru_salary_units", "1000000", "10"))
     assert report.exit_code != 0
     assert {"filters", "applied_filters", "memory_ops_contains"} <= failed(report)
+
+
+# (scenario, right script, wrong script, the check that must notice)
+MISTAKES = [
+    ("remote_only_frontend", '"remote_types": ["remote"]', '"remote_types": ["onsite"]', "cards"),
+    ("two_cities_data", '["Hyderabad", "Pune"]', '["Hyderabad"]', "search_used"),
+    ("backend_without_fintech", '["fintech"]', '["edtech"]', "memory_ops_contains"),
+    ("internship_in_pune", '["internship"]', '["contract"]', "search_used"),
+    ("senior_with_salary", "3000000", "300000", "search_used"),
+    ("legal_question", '"calls": []', LEGAL_SEARCH, "tools_called"),
+    ("change_city_then_level", '["senior"]', '["junior"]', "search_used"),
+    ("lower_salary_then_remote", "1000000", "2500000", "search_used"),
+    ("remote_and_salary_remembered", "1200000", "120000", "search_used"),
+    ("nothing_even_when_widened", '"cities": []', '"cities": ["Pune"]', "search_used"),
+    ("which_pays_better", "[105, 106]", "[105, 999]", "tools_called"),
+]
+
+
+@pytest.mark.parametrize(("sid", "right", "wrong", "check"), MISTAKES)
+async def test_a_wrong_script_fails_the_new_scenarios(
+    database: EvalDatabase, sid: str, right: str, wrong: str, check: str
+) -> None:
+    seeded = changed(sid, right, wrong)
+    report = await one(database, seeded)
+    assert report.exit_code != 0 and check in failed(report)
+
+
+async def test_filter_accuracy_counts_each_expected_filter(database: EvalDatabase) -> None:
+    good = await one(database, scenario("senior_with_salary"), scenario("two_cities_data"))
+    assert good.filter_accuracy == 1.0
+    # Seniority stays right and the salary is wrong: 1 of 2, plus the other scenario's city.
+    bad = changed("senior_with_salary", "3000000", "300000")
+    mixed = await one(database, bad, scenario("two_cities_data"))
+    assert [(r.filters_correct, r.filters_expected) for r in mixed.scenarios] == [(1, 2), (1, 1)]
+    assert mixed.filter_accuracy == pytest.approx(2 / 3, abs=1e-4)
+    # An industry to leave out is stored, not sent to search, and still counts.
+    stored = await one(database, changed("backend_without_fintech", '["fintech"]', '["edtech"]'))
+    assert (stored.scenarios[0].filters_correct, stored.scenarios[0].filters_expected) == (1, 2)
 
 
 async def test_a_save_the_user_never_asked_for_fails(
@@ -390,7 +450,7 @@ async def test_the_cap_refuses_a_call_before_it_is_made(database: EvalDatabase) 
     assert provider.streamed == 0, "the first call could have cost more than the cap"
     assert report.aborted and report.exit_code != 0 and not report.launch_ready
     assert report.spent_usd == 0
-    assert [r.status for r in report.scenarios].count("not_run") == 13
+    assert [r.status for r in report.scenarios].count("not_run") == 25
 
 
 async def test_unfinished_rounds_and_judge_calls_count_against_the_cap(
@@ -437,6 +497,90 @@ async def test_unfinished_rounds_and_judge_calls_count_against_the_cap(
     assert scored.spent_usd and unscored.spent_usd and scored.spent_usd > unscored.spent_usd
 
 
+# ---- saved conversations and runs in several parts ----
+
+CLEAN = Provenance(git_sha="a" * 40, date="2026-12-24T00:00:00+00:00", dirty=False)
+
+
+async def test_a_transcript_is_exactly_what_the_judge_read(
+    database: EvalDatabase, tmp_path: Path
+) -> None:
+    seen: list[str] = []
+
+    def keep(messages: list[Any]) -> JudgeScore:
+        seen.append(messages[0]["content"])
+        return JudgeScore(faithfulness=4, helpfulness=5, concision=3)
+
+    path = tmp_path / "t.json"
+    await run_eval(
+        "replay",
+        judge=True,
+        database=database,
+        scenarios=[scenario("explicit_save")],
+        judge_responses={"JudgeScore": keep},
+        provenance=CLEAN,
+        transcripts=path,
+    )
+    saved = Transcripts.model_validate_json(path.read_text())
+    [kept] = saved.transcripts
+    assert [agent_eval._quoted(kept.record)] == seen
+    assert (saved.git_sha, kept.id, kept.category) == ("a" * 40, "explicit_save", "explicit_save")
+    assert kept.judge == JudgeScore(faithfulness=4, helpfulness=5, concision=3)
+
+
+async def test_a_stopped_run_goes_on_without_running_anything_twice(
+    database: EvalDatabase, tmp_path: Path
+) -> None:
+    path = tmp_path / "t.json"
+
+    async def part(cap: float, earlier: EvalReport | None = None) -> EvalReport:
+        return await run_eval(
+            "live",
+            max_usd=cap,
+            judge=True,
+            database=database,
+            provider=Stub(responses=judged()),
+            scenarios=remaining(earlier, None),
+            provenance=CLEAN,
+            transcripts=path,
+        )
+
+    first = await part(0.07)
+    done = [r.id for r in first.scenarios if r.finished]
+    assert first.aborted and 0 < len(done) < 26
+    assert [t.id for t in Transcripts.model_validate_json(path.read_text()).transcripts] == done
+
+    with pytest.raises(PartError, match="already have a result"):
+        remaining(first, [done[0]])
+    check_part(first, CLEAN)
+    second = await part(10.0, first)
+    whole = merge_reports(first, second)
+    assert [r.id for r in whole.scenarios] == IDS and all(r.finished for r in whole.scenarios)
+    assert not whole.aborted and not whole.dirty
+    assert whole.spent_usd == pytest.approx((first.spent_usd or 0) + (second.spent_usd or 0))
+    ids = [t.id for t in Transcripts.model_validate_json(path.read_text()).transcripts]
+    assert sorted(ids) == sorted(IDS), "26 conversations, none twice"
+
+    with pytest.raises(PartError, match="run twice"):
+        merge_reports(whole, second)
+    other = CLEAN.model_copy(update={"git_sha": "b" * 40})
+    with pytest.raises(PartError, match="commit aaaaaaa"):
+        check_part(first, other)
+    with pytest.raises(PartError, match="git_sha"):
+        merge_reports(first, second.model_copy(update={"git_sha": "b" * 40}))
+    with pytest.raises(PartError, match="committed code"):
+        check_part(first, CLEAN.model_copy(update={"dirty": True}))
+
+
+def test_transcripts_stay_out_of_the_measured_folders(tmp_path: Path) -> None:
+    with pytest.raises(PartError, match="inside"):
+        check_transcripts_path(agent_eval.DATA_DIR / "t.json", continuing=False)
+    result = CliRunner().invoke(app, ["eval", "agent", "--transcripts", str(tmp_path / "t.json")])
+    assert result.exit_code == 2 and "--transcripts must be inside" in result.output
+    result = CliRunner().invoke(app, ["eval", "agent", "--only", "no_such_scenario"])
+    assert result.exit_code == 2 and "unknown scenarios" in result.output
+
+
 # ---- CLI ----
 
 
@@ -445,7 +589,7 @@ def test_cli_replay_is_the_default(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["eval", "agent", "--out", str(out)])
     assert result.exit_code == 0, result.output
     report = json.loads(out.read_text())
-    assert (report["mode"], report["denominator"], report["launch_ready"]) == ("replay", 14, False)
+    assert (report["mode"], report["denominator"], report["launch_ready"]) == ("replay", 26, False)
 
 
 @pytest.mark.parametrize(
@@ -487,7 +631,7 @@ def test_intent_measurement_counts_add_up() -> None:
         )
     # Writes nobody asked for were fixed after the first measurement and must not come back.
     assert measured.preferences.false_permissions == measured.saves.false_permissions == 0
-    assert len(load_scenarios()) == 14
+    assert len(load_scenarios()) == agent_eval.SCENARIO_COUNT == 26
 
 
 def test_report_states_its_limits() -> None:

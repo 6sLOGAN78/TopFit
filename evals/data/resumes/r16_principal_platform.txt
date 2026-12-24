@@ -1,0 +1,23 @@
+Arlo Specimenski
+Principal Engineer
+Remote, India | arlo.specimenski@example.com
+
+EXPERIENCE
+Principal Engineer, Imaginary Maps
+January 2018 - Present
+- Designed the platform that 300 engineers deploy to: Golang services, gRPC, Kubernetes, Terraform
+- Runs on Google Cloud (GCP) with PostgreSQL
+
+Senior Software Engineer, Example Search
+January 2014 - December 2017
+- Built distributed systems for indexing in Golang and Python
+
+Software Engineer, Demo Networks
+January 2011 - December 2013
+- Wrote network tools in C++ and Python
+
+EDUCATION
+B.Tech, Computer Science, Example Institute of Technology, 2010
+
+SKILLS
+Golang, Python, C++, gRPC, Kubernetes, Terraform, GCP, PostgreSQL, Distributed systems

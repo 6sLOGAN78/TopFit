@@ -24,8 +24,14 @@ from ranker.embeddings.embedder import build_embedder
 from ranker.embeddings.service import embed_missing, invalidate_other_models
 from ranker.evals.agent_eval import (
     DEFAULT_MAX_USD,
+    EvalReport,
     LiveConfigError,
+    PartError,
+    check_part,
+    check_transcripts_path,
     measure_intent,
+    merge_reports,
+    remaining,
     run_eval,
     summary_text,
 )
@@ -58,6 +64,7 @@ from ranker.evals.parse_eval import (
     run_parse_eval,
 )
 from ranker.evals.parse_eval import report_markdown as parse_markdown
+from ranker.evals.provenance import read_provenance
 from ranker.evals.ranking_eval import (
     VARIANTS,
     RankingEvalError,
@@ -68,6 +75,7 @@ from ranker.evals.ranking_eval import (
     run_ranking_eval,
 )
 from ranker.evals.ranking_eval import report_markdown as ranking_markdown
+from ranker.evals.resume_eval import resume_summary, run_resume_eval
 from ranker.evals.snapshot import (
     SHA_NAME,
     SnapshotError,
@@ -309,6 +317,7 @@ async def _eval_ranking(
     ranking_config_path: Path | None,
     out_dir: Path,
 ) -> int:
+    stamp = read_provenance()
     personas = load_personas(personas_path)
     judgments = load_judgments(judgments_path)
     settings = get_settings()
@@ -328,9 +337,14 @@ async def _eval_ranking(
     finally:
         await engine.dispose()
     gate = check_gate(report, baseline, max_drop)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    payload = {"timestamp": stamp, "report": report.model_dump(mode="json"), **gate.as_json()}
-    await anyio.to_thread.run_sync(_write_result, out_dir, stamp, payload)
+    taken = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    payload = {
+        "timestamp": taken,
+        **stamp.model_dump(),
+        "report": report.model_dump(mode="json"),
+        **gate.as_json(),
+    }
+    await anyio.to_thread.run_sync(_write_result, out_dir, taken, payload)
     typer.echo(ranking_markdown(report))
     if gate.status == "no_baseline":
         typer.echo("notice: no baseline found, gate skipped")
@@ -568,8 +582,22 @@ def boards_discover_cmd() -> None:
 
 
 async def _eval_agent(
-    live: bool, max_usd: float, judge: bool, judge_model: str | None, out: Path
+    live: bool,
+    max_usd: float,
+    judge: bool,
+    judge_model: str | None,
+    out: Path,
+    transcripts: Path | None,
+    only: list[str] | None,
+    merge: Path | None,
 ) -> int:
+    stamp = read_provenance()
+    earlier = None
+    if merge is not None:
+        earlier = EvalReport.model_validate_json(await anyio.Path(merge).read_text())
+        check_part(earlier, stamp)
+    if transcripts is not None:
+        check_transcripts_path(transcripts, continuing=earlier is not None)
     # The turn logs are not part of this command's output.
     with capture_logs():
         report = await run_eval(
@@ -577,7 +605,12 @@ async def _eval_agent(
             max_usd=max_usd,
             judge=judge,
             judge_model=judge_model,
+            scenarios=remaining(earlier, only),
+            provenance=stamp,
+            transcripts=transcripts,
         )
+    if earlier is not None:
+        report = merge_reports(earlier, report)
     payload = report.model_dump_json(indent=2) + "\n"
     await anyio.to_thread.run_sync(out.write_text, payload)
     typer.echo(summary_text(report))
@@ -602,15 +635,58 @@ def eval_agent_cmd(
     out: Annotated[Path, typer.Option(help="JSON report")] = (
         REPO_ROOT / "docs" / "evals" / "agent-latest.json"
     ),
+    transcripts: Annotated[
+        Path | None, typer.Option(help="Keep the conversations here, inside evals/results/")
+    ] = None,
+    only: Annotated[str | None, typer.Option(help="Scenario IDs to run, comma-separated")] = None,
+    merge: Annotated[
+        Path | None, typer.Option(help="Report of an earlier, stopped part of this run")
+    ] = None,
 ) -> None:
-    """Ten agent scenarios in a throwaway database (needs Docker). Never uses DATABASE_URL."""
+    """26 agent scenarios in a throwaway database (needs Docker). Never uses DATABASE_URL."""
     if judge and not live:
         typer.echo("the judge needs --live: a replay makes no paid call", err=True)
         raise typer.Exit(EXIT_USAGE)
     try:
         code = asyncio.run(
-            _eval_agent(live, max_usd, live if judge is None else judge, judge_model, out)
+            _eval_agent(
+                live,
+                max_usd,
+                live if judge is None else judge,
+                judge_model,
+                out,
+                transcripts,
+                [i.strip() for i in only.split(",") if i.strip()] if only else None,
+                merge,
+            )
         )
+    except (LiveConfigError, PartError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(EXIT_USAGE) from None
+    raise typer.Exit(code)
+
+
+async def _eval_resume(max_usd: float, out: Path) -> int:
+    with capture_logs():
+        report = await run_resume_eval("live", max_usd=max_usd)
+    await anyio.Path(out).write_text(report.model_dump_json(indent=2) + "\n")
+    typer.echo(resume_summary(report))
+    typer.echo(f"report: {out}")
+    return int(report.aborted)
+
+
+@eval_app.command("resume")
+def eval_resume_cmd(
+    live: Annotated[bool, typer.Option("--live", help="Call the configured LLM provider")] = False,
+    max_usd: Annotated[float, typer.Option(help="Spend cap, checked before each call")] = 0.05,
+    out: Annotated[Path, typer.Option(help="JSON report")] = EVAL_RESULTS_DIR / "resume.json",
+) -> None:
+    """Read 16 made-up resumes with the production parser (needs Docker, spends LLM budget)."""
+    if not live:
+        typer.echo("this eval needs --live; its free checks are in the test suite", err=True)
+        raise typer.Exit(EXIT_USAGE)
+    try:
+        code = asyncio.run(_eval_resume(max_usd, out))
     except LiveConfigError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_USAGE) from None

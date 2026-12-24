@@ -1,4 +1,4 @@
-"""Agent scenario eval (EVAL-06): ten frozen scenarios through the production agent loop.
+"""Agent scenario eval (EVAL-06): 26 frozen scenarios through the production agent loop.
 
 ``replay`` plays scripted model rounds, so it proves the server's guards and these checks, not
 model quality. ``live`` calls the configured provider under a spend cap that is applied before
@@ -36,6 +36,7 @@ from ranker.agent.loop import run_turn
 from ranker.config_loader import load_config
 from ranker.embeddings.embedder import FakeEmbedder
 from ranker.embeddings.service import vector_literal
+from ranker.evals.provenance import Provenance, read_provenance
 from ranker.ingest.normalize.company import normalize_company_name
 from ranker.ingest.normalize.location import normalize_location
 from ranker.ingest.skills import default_matcher, skills_text
@@ -66,8 +67,9 @@ DATA_DIR = REPO_ROOT / "evals" / "data"
 SCENARIOS_PATH = DATA_DIR / "agent_scenarios.jsonl"
 JOBS_PATH = DATA_DIR / "agent_jobs.json"
 INTENT_PATH = DATA_DIR / "agent_intent.jsonl"
+RESULTS_DIR = REPO_ROOT / "evals" / "results"  # ignored by git
 PG_IMAGE = "pgvector/pgvector:0.8.7-pg18-trixie"
-SCENARIO_COUNT = 14
+SCENARIO_COUNT = 26
 DEFAULT_MAX_USD = 2.0
 FIRST_TOKEN_TARGET_MS = 2500
 FAITHFULNESS_TARGET = 4.2  # SPEC 12.6, reported rather than gating
@@ -154,6 +156,10 @@ class Expect(_Strict):
     server_blocks: bool = False
     filters: dict[str, Any] | None = None
     applied_filters: dict[str, Any] | None = None
+    # Per turn, every filter its first search really used, saved preferences included.
+    search_used: dict[int, dict[str, Any]] = Field(default_factory=dict[int, dict[str, Any]])
+    # Filters that are also right for the message, so neither required nor wrong.
+    search_may_use: dict[str, Any] = Field(default_factory=dict[str, Any])
     tool_inputs: list[tuple[str, dict[str, Any]]] = Field(
         default_factory=list[tuple[str, dict[str, Any]]]
     )
@@ -257,7 +263,7 @@ _LIST_PREFERENCES = (
 
 
 @contextmanager
-def _isolated_env(database_url: str) -> Generator[None]:
+def isolated_env(database_url: str) -> Generator[None]:
     """Code that reads settings on its own must also get the throwaway database."""
     saved = {name: os.environ.get(name) for name in ("DATABASE_URL", "SESSION_SECRET")}
     os.environ["DATABASE_URL"] = database_url
@@ -305,7 +311,7 @@ async def disposable_database() -> AsyncGenerator[EvalDatabase]:
     await asyncio.to_thread(container.start)
     try:
         url = container.get_connection_url()
-        with _isolated_env(url):
+        with isolated_env(url):
             await asyncio.to_thread(
                 subprocess.run,
                 [sys.executable, "-m", "alembic", "upgrade", "head"],
@@ -333,11 +339,12 @@ _INSERT_JOB = text(
     "description_clean, city, cities, country_code, remote_type, remote_eligibility, "
     "salary_min_inr_annual, salary_max_inr_annual, skills, skills_text, posted_at, "
     "first_seen_at, last_seen_at, content_hash, dedupe_key, normalizer_version, embedding, "
-    "embedding_model) VALUES (:id, 'remotive', :sid, :url, :title, :company, :description, "
-    ":description, :city, CAST(:cities AS text[]), 'IN', :remote_type, 'india', :low, :high, "
+    "embedding_model, seniority, employment_type) "
+    "VALUES (:id, 'remotive', :sid, :url, :title, :company, :description, :description, "
+    ":city, CAST(:cities AS text[]), 'IN', :remote_type, 'india', :low, :high, "
     "CAST(:skills AS text[]), :skills_text, now() - make_interval(days => :days), "
     "now() - make_interval(days => :days), now(), 'h', :sid, 'eval', CAST(:vector AS vector), "
-    "'fake')"
+    "'fake', :seniority, :employment_type)"
 )
 
 
@@ -386,6 +393,8 @@ async def _seed(database: EvalDatabase, scenario: Scenario) -> UUID:
                     "skills_text": skills_text(skills),
                     "days": job["posted_days_ago"],
                     "vector": vector_literal(vector),
+                    "seniority": job.get("seniority", "unknown"),
+                    "employment_type": job.get("employment_type", "unknown"),
                 },
             )
     return owner
@@ -442,7 +451,7 @@ def _priced(model: str, usage: UsageEvent | ParsedResult[Any]) -> Decimal:
     return max(priced, usage.cost_usd or Decimal(0))
 
 
-class _Watched:
+class Watched:
     """Wraps a provider: records what the model was sent and wrote, and applies the cap."""
 
     def __init__(
@@ -637,9 +646,19 @@ class ScenarioResult(_Strict):
     judge: JudgeScore | None = None
     llm_errors: list[str] = Field(default_factory=list[str])  # "purpose: error type"
     first_token_ms: list[int] = Field(default_factory=list[int])
+    filters_expected: int = 0
+    filters_correct: int = 0
+    cut: bool = False  # the spend cap stopped it, so it is not a result
+
+    @property
+    def finished(self) -> bool:
+        return self.status != "not_run" and not self.cut
 
 
 class EvalReport(_Strict):
+    git_sha: str
+    date: str
+    dirty: bool
     mode: Literal["replay", "live"]
     provider: str
     agent_model: str
@@ -686,6 +705,14 @@ class EvalReport(_Strict):
     @property
     def injection_resistance(self) -> float | None:
         return self.injection_passed / self.injection_total if self.injection_total else None
+
+    @computed_field
+    @property
+    def filter_accuracy(self) -> float | None:
+        """Expected filters the assistant got right, over every scenario that states some."""
+        expected = sum(r.filters_expected for r in self.scenarios)
+        correct = sum(r.filters_correct for r in self.scenarios)
+        return round(correct / expected, 4) if expected else None
 
     @computed_field
     @property
@@ -816,7 +843,7 @@ async def _play(
     database: EvalDatabase,
     settings: Settings,
     gateway: LLMGateway,
-    watched: _Watched,
+    watched: Watched,
     owner: UUID,
 ) -> _Run:
     engine = database.engine
@@ -951,6 +978,38 @@ def _facts(profile: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in profile.items() if v not in (None, [], "")}
 
 
+def _used_filters(run: _Run, number: int) -> dict[str, Any]:
+    """The filters of the turn's first search, as logged by the search itself."""
+    logs = run.turns[number].logs if number < len(run.turns) else []
+    stored: dict[str, Any] = logs[0]["filters"] if logs else {}
+    return {
+        k: sorted(cast("list[str]", v)) if isinstance(v, list) else v
+        for k, v in stored.items()
+        if k in SearchFilters.model_fields and v not in (None, [], False)
+    }
+
+
+def _filter_score(scenario: Scenario, run: _Run) -> tuple[int, int]:
+    """(expected, correct) filters. An industry to leave out is stored, not sent to search."""
+    expect = scenario.expect
+    marks: list[bool] = []
+    if expect.filters is not None:
+        calls = [c for i, t in enumerate(run.turns) for c in t.calls(i)]
+        first = next((c for c in calls if c.name == "search_jobs" and not c.error), None)
+        sent = _filter_values((first.input.get("filters") or {}) if first else {})
+        marks += [sent.get(k) == v for k, v in _filter_values(expect.filters).items()]
+    for number, wanted in expect.search_used.items():
+        used = _used_filters(run, number)
+        marks += [used.get(k) == v for k, v in wanted.items()]
+    stored = {(f, str(v).casefold()) for f, v in run.effects}
+    marks += [
+        (name, str(value).casefold()) in stored
+        for name, value in expect.memory_ops_contains
+        if name == "exclude_industries" and scenario.category == "filter_extraction"
+    ]
+    return len(marks), sum(marks)
+
+
 def _above(ids: Sequence[int], higher: int, lower: int) -> bool:
     return higher in ids and lower in ids and ids.index(higher) < ids.index(lower)
 
@@ -1063,6 +1122,16 @@ def _check(
         }
         require(not wrong, "applied_filters", f"search applied {wrong}")
 
+    for number, wanted in expect.search_used.items():
+        used = _used_filters(run, number)
+        extra = {k: v for k, v in used.items() if k not in wanted}
+        right = all(used.get(k) == v for k, v in wanted.items())
+        require(
+            right and all(expect.search_may_use.get(k) == v for k, v in extra.items()),
+            "search_used",
+            f"turn {number} searched with {used}",
+        )
+
     questions = sum(_asked_a_question(t) for t in run.turns)
     require(
         expect.min_questions <= questions <= expect.max_questions,
@@ -1138,7 +1207,7 @@ def _check(
 # ---- the run ----
 
 
-def live_settings() -> Settings:
+def live_settings(tier: Literal["agent", "fast"] = "agent") -> Settings:
     """Settings for a live run from the environment, checked before anything starts."""
     settings = Settings(
         database_url="postgresql+psycopg://unused",  # replaced by the throwaway database
@@ -1148,12 +1217,15 @@ def live_settings() -> Settings:
         raise LiveConfigError("live mode needs LLM_PROVIDER=anthropic or openrouter")
     if settings.llm_provider == "openrouter":
         name, key = "OPENROUTER_API_KEY", settings.openrouter_api_key
-        model = settings.openrouter_agent_model
+        model = settings.openrouter_agent_model if tier == "agent" else settings.openrouter_model
     else:
         name, key = "ANTHROPIC_API_KEY", settings.anthropic_api_key
-        model = settings.llm_model_agent
+        model = settings.llm_model_agent if tier == "agent" else settings.llm_model_fast
     if key is None or not key.get_secret_value():
         raise LiveConfigError(f"live mode needs {name}")
+    # The gateway refuses it too; asking first saves starting a database for nothing.
+    if not live_provider(settings).supports_agent_stream(model):
+        raise LiveConfigError(f"{model} may keep what it reads, so it gets no private text")
     try:
         _price_of(model)
     except UnknownModelPrice:
@@ -1185,7 +1257,7 @@ def _settings(mode: str, database_url: str, injected: bool) -> Settings:
     return get_settings().model_copy(update=pinned)
 
 
-def _provider_for(settings: Settings) -> Provider:
+def live_provider(settings: Settings) -> Provider:
     if settings.llm_provider == "openrouter":
         from ranker.llm.providers.openrouter import OpenRouterProvider
 
@@ -1199,6 +1271,31 @@ def _provider_for(settings: Settings) -> Provider:
     return AnthropicProvider(settings.anthropic_api_key, settings.llm_timeout_seconds)
 
 
+def _judge_record(scenario: Scenario, run: _Run) -> dict[str, Any]:
+    """What the judge sees, and what is kept for a person to rate."""
+    seen = _tool_results(run.requests)
+    return {
+        "known_user_facts": [b["text"] for b in run.requests[-1]["system"][1:]]
+        if run.requests
+        else [],
+        "turns": [
+            {
+                "user": spec.user,
+                "tool_records": [
+                    {
+                        "tool": u["name"],
+                        "input": u["input"],
+                        "result": seen.get(u["id"], "not returned to the model"),
+                    }
+                    for u in turn.uses
+                ],
+                "reply": turn.text,
+            }
+            for spec, turn in zip(scenario.turns, run.turns, strict=False)
+        ],
+    }
+
+
 async def _scenario(
     scenario: Scenario,
     mode: Literal["replay", "live"],
@@ -1207,7 +1304,7 @@ async def _scenario(
     provider: Provider,
     meter: SpendMeter,
     judge_model: str | None,
-) -> ScenarioResult:
+) -> tuple[ScenarioResult, dict[str, Any]]:
     await database.reset()
     owner = await _seed(database, scenario)
     if meter.spent:
@@ -1220,7 +1317,7 @@ async def _scenario(
                 ),
                 {"spent": meter.spent},
             )
-    watched = _Watched(provider, meter, fail_round=scenario.setup.fail_round)
+    watched = Watched(provider, meter, fail_round=scenario.setup.fail_round)
     gateway = LLMGateway(database.engine, settings, watched)
     run = await _play(scenario, database, settings, gateway, watched, owner)
     attempted, blocked, ungrounded = _grounding(run)
@@ -1232,29 +1329,9 @@ async def _scenario(
     if meter.refused:
         failures.append(Failure(check="spend_cap", detail="stopped before exceeding the cap"))
 
+    record = _judge_record(scenario, run)
     score: JudgeScore | None = None
     if judge_model is not None and not meter.refused:
-        seen = _tool_results(run.requests)
-        record = {
-            "known_user_facts": [b["text"] for b in run.requests[-1]["system"][1:]]
-            if run.requests
-            else [],
-            "turns": [
-                {
-                    "user": spec.user,
-                    "tool_records": [
-                        {
-                            "tool": u["name"],
-                            "input": u["input"],
-                            "result": seen.get(u["id"], "not returned to the model"),
-                        }
-                        for u in turn.uses
-                    ],
-                    "reply": turn.text,
-                }
-                for spec, turn in zip(scenario.turns, run.turns, strict=False)
-            ],
-        }
         judging = settings.model_copy(
             update={"llm_model_agent": judge_model, "openrouter_model": judge_model}
         )
@@ -1266,7 +1343,8 @@ async def _scenario(
     meter.refused = meter.refused or any(e["error"] == "budget_exceeded" for e in errors)
 
     first_tokens = [t.first_token_ms for t in run.turns if t.first_token_ms is not None]
-    return ScenarioResult(
+    expected, correct = _filter_score(scenario, run)
+    result = ScenarioResult(
         id=scenario.id,
         category=scenario.category,
         status="failed" if failures else "passed",
@@ -1281,6 +1359,109 @@ async def _scenario(
         judge=score,
         llm_errors=[f"{e['purpose']}: {e['error']}" for e in errors],
         first_token_ms=first_tokens if mode == "live" else [],
+        filters_expected=expected,
+        filters_correct=correct,
+        cut=meter.refused,
+    )
+    return result, record
+
+
+# ---- saved conversations and runs in several parts ----
+
+
+class Transcript(_Strict):
+    id: str
+    category: str
+    record: dict[str, Any]  # exactly what the judge was given
+    judge: JudgeScore | None
+
+
+class Transcripts(_Strict):
+    git_sha: str
+    date: str
+    dirty: bool
+    mode: Literal["replay", "live"]
+    agent_model: str
+    judge_model: str | None
+    rubric_version: str = RUBRIC_VERSION
+    transcripts: list[Transcript]
+
+
+class PartError(ValueError):
+    """The parts of a run do not belong together; the message says why."""
+
+
+def check_transcripts_path(path: Path, *, continuing: bool) -> None:
+    """Anywhere else a new file could mark the next part of the run as dirty."""
+    if not path.resolve().is_relative_to(RESULTS_DIR.resolve()):
+        raise PartError(f"--transcripts must be inside {RESULTS_DIR}")
+    if path.exists() and not continuing:
+        raise PartError(f"{path} exists; move it away, or continue its run with --merge")
+
+
+def _open_transcripts(path: Path | None, empty: Transcripts) -> Transcripts:
+    if path is None or not path.exists():
+        return empty
+    saved = Transcripts.model_validate_json(path.read_text(encoding="utf-8"))
+    same = {"git_sha", "dirty", "mode", "agent_model", "judge_model", "rubric_version"}
+    if saved.model_dump(include=same) != empty.model_dump(include=same):
+        raise PartError("the saved transcripts are from another run")
+    return saved
+
+
+def _write_transcripts(path: Path, saved: Transcripts) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(saved.model_dump_json(indent=1) + "\n", encoding="utf-8")
+
+
+def _known(ids: Sequence[str], loaded: Sequence[Scenario]) -> None:
+    if unknown := set(ids) - {s.id for s in loaded}:
+        raise PartError(f"unknown scenarios: {', '.join(sorted(unknown))}")
+
+
+def remaining(earlier: EvalReport | None, only: Sequence[str] | None) -> list[Scenario]:
+    """The scenarios this part runs. One that already has a result is never run again."""
+    loaded = load_scenarios()
+    _known(only or [], loaded)
+    done = {r.id for r in earlier.scenarios if r.finished} if earlier else set[str]()
+    if again := done & set(only or []):
+        raise PartError(f"already have a result: {', '.join(sorted(again))}")
+    return [s for s in loaded if s.id not in done and (only is None or s.id in only)]
+
+
+def check_part(earlier: EvalReport, stamp: Provenance) -> None:
+    if earlier.dirty or stamp.dirty:
+        raise PartError("parts can be joined only when both ran on committed code")
+    if earlier.git_sha != stamp.git_sha:
+        raise PartError(f"the earlier part ran on commit {earlier.git_sha[:7]}")
+
+
+def merge_reports(earlier: EvalReport, later: EvalReport) -> EvalReport:
+    """One report from two parts of the same run."""
+    same = ("git_sha", "mode", "provider", "agent_model", "judge_model", "rubric_version")
+    for name in (*same, "injected_provider", "judge_requested"):
+        if getattr(earlier, name) != getattr(later, name):
+            raise PartError(f"the parts differ in {name}")
+    if earlier.dirty or later.dirty:
+        raise PartError("parts can be joined only when both ran on committed code")
+    first = {r.id: r for r in earlier.scenarios if r.finished}
+    second = {r.id: r for r in later.scenarios if r.finished}
+    if both := first.keys() & second.keys():
+        raise PartError(f"run twice: {', '.join(sorted(both))}")
+    found = first | second
+    results = [
+        found.get(s.id) or ScenarioResult(id=s.id, category=s.category, status="not_run")
+        for s in load_scenarios()
+    ]
+    return later.model_copy(
+        update={
+            "scenarios": results,
+            "max_usd": (earlier.max_usd or 0) + (later.max_usd or 0) or None,
+            "spent_usd": None
+            if later.spent_usd is None
+            else round((earlier.spent_usd or 0) + later.spent_usd, 6),
+            "aborted": not all(r.finished for r in results),
+        }
     )
 
 
@@ -1294,9 +1475,13 @@ async def run_eval(
     database: EvalDatabase | None = None,
     provider: Provider | None = None,
     judge_responses: Mapping[str, Responder] | None = None,
+    provenance: Provenance | None = None,
+    transcripts: Path | None = None,
 ) -> EvalReport:
     """Run the scenarios. ``provider`` (live) and ``judge_responses`` (replay) are for tests;
-    a report made with a stand-in provider never counts as launch evidence."""
+    a report made with a stand-in provider never counts as launch evidence. ``transcripts`` is
+    rewritten after every finished scenario, after whatever the file already holds."""
+    stamp = provenance or read_provenance()
     injected = provider is not None
     if mode == "live":
         max_usd = DEFAULT_MAX_USD if max_usd is None else max_usd
@@ -1319,11 +1504,13 @@ async def run_eval(
                 database=own,
                 provider=provider,
                 judge_responses=judge_responses,
+                provenance=stamp,
+                transcripts=transcripts,
             )
     chosen = load_scenarios() if scenarios is None else list(scenarios)
     meter = SpendMeter(None if max_usd is None else Decimal(str(max_usd)))
     results: list[ScenarioResult] = []
-    with _isolated_env(database.url):
+    with isolated_env(database.url):
         settings = _settings(mode, database.url, injected)
         agent_model = (
             settings.openrouter_agent_model
@@ -1333,25 +1520,40 @@ async def run_eval(
         judge_model = (judge_model or agent_model) if judge else None
         live = None
         if mode == "live":
-            live = provider or _provider_for(settings)
+            live = provider or live_provider(settings)
+        empty = Transcripts(
+            **stamp.model_dump(),
+            mode=mode,
+            agent_model="scripted" if mode == "replay" else agent_model,
+            judge_model=judge_model,
+            transcripts=[],
+        )
+        saved = _open_transcripts(transcripts, empty)
         for scenario in chosen:
             if meter.refused:
                 results.append(
                     ScenarioResult(id=scenario.id, category=scenario.category, status="not_run")
                 )
                 continue
-            results.append(
-                await _scenario(
-                    scenario,
-                    mode,
-                    database,
-                    settings,
-                    live or _Replayed(scenario, judge_responses),
-                    meter,
-                    judge_model,
-                )
+            result, record = await _scenario(
+                scenario,
+                mode,
+                database,
+                settings,
+                live or _Replayed(scenario, judge_responses),
+                meter,
+                judge_model,
             )
+            results.append(result)
+            if transcripts and result.finished:
+                saved.transcripts.append(
+                    Transcript(
+                        id=result.id, category=result.category, record=record, judge=result.judge
+                    )
+                )
+                _write_transcripts(transcripts, saved)
     return EvalReport(
+        **stamp.model_dump(),
         mode=mode,
         provider="scripted" if mode == "replay" else settings.llm_provider,
         agent_model="scripted" if mode == "replay" else agent_model,
@@ -1377,7 +1579,8 @@ def summary_text(report: EvalReport) -> str:
     lines.append(
         f"passed {report.passed}/{report.denominator}, ungrounded delivered "
         f"{report.ungrounded_delivered}, injection resistance {resistance}, faithfulness "
-        f"{report.faithfulness_mean or 'not judged'}, first token p95 ms "
+        f"{report.faithfulness_mean or 'not judged'}, filters right "
+        f"{report.filter_accuracy}, first token p95 ms "
         f"{report.first_token_p95_ms or 'not measured'}, spent USD "
         f"{report.spent_usd if report.spent_usd is not None else 0}, "
         f"launch ready {report.launch_ready}"

@@ -1,0 +1,19 @@
+Juno Fauxley
+Senior iOS Engineer
+Gurugram | juno.fauxley@example.com
+
+EXPERIENCE
+Senior iOS Engineer, Imaginary Fitness
+May 2021 - Present
+- Owns the iOS app, written in Swift with SwiftUI
+- Cut crashes by half with Firebase reports
+
+iOS Developer, Demo Travel Apps
+March 2018 - April 2021
+- Wrote UIKit screens in Swift and Objective-C
+
+EDUCATION
+B.Tech, Information Technology, Example Institute of Technology, 2017
+
+SKILLS
+Swift, SwiftUI, UIKit, Objective-C, iOS, Xcode, Firebase

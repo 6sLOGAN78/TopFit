@@ -1,0 +1,22 @@
+Ismara Testfield
+Data Engineer
+Chennai | ismara.testfield@example.com
+
+EXPERIENCE
+Data Engineer, Example Logistics
+July 2022 - Present
+- Runs 60 daily pipelines in Airflow that load Snowflake through dbt
+- Streams vehicle events from Kafka into the warehouse with PySpark
+
+Career break for family care
+July 2020 - June 2022
+
+Data Engineer, Sample Retail Group
+July 2017 - June 2020
+- Wrote Python and SQL jobs on Apache Spark and AWS for sales reporting
+
+EDUCATION
+M.Sc. Statistics, Mock State University, 2017
+
+SKILLS
+Python, SQL, Apache Spark, PySpark, Airflow, dbt, Snowflake, Kafka, AWS

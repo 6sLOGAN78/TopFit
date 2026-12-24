@@ -1,0 +1,15 @@
+Edda Samplecourt
+Data Analyst
+Ahmedabad | edda.samplecourt@example.com
+
+EXPERIENCE
+Data Analyst, Notreal Foods
+March 2025 - Present
+- Writes SQL for weekly sales reports and shows them in Power BI
+- Cleans supplier files in Microsoft Excel and with pandas in Python
+
+EDUCATION
+B.Com with Statistics, Sample City College, 2024
+
+SKILLS
+SQL, Power BI, Tableau, Microsoft Excel, Python, pandas, Statistics

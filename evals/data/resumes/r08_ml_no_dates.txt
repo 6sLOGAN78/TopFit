@@ -1,0 +1,17 @@
+Quill Dummyman
+Machine Learning Engineer
+Bengaluru | quill.dummyman@example.com
+
+Machine learning engineer with 6 years of experience in recommendation and text models.
+
+WORK
+Machine Learning Engineer at Specimen Streaming. Trains recommender systems in PyTorch and
+serves them with FastAPI on Kubernetes. Tracks experiments with MLflow.
+
+Data Scientist at Example Insurance. Built claim models in Python with scikit-learn and XGBoost.
+
+EDUCATION
+M.Tech in Computer Science, Example Institute of Technology
+
+SKILLS
+Python, PyTorch, scikit-learn, XGBoost, NLP, MLflow, FastAPI, Kubernetes

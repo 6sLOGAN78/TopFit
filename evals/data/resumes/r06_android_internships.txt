@@ -1,0 +1,24 @@
+Pell Examplekar
+Android Developer
+Mumbai | pell.examplekar@example.com
+
+EXPERIENCE
+Android Developer, Pretend Mobility
+July 2024 - Present
+- Develops the rider app in Kotlin with Jetpack Compose
+- Uses Firebase for crash reports and push messages
+
+INTERNSHIPS
+Android Intern, Mockup Media
+January 2023 - December 2023
+- Fixed bugs and wrote screens in Java
+
+App Development Intern, Demo Labs
+June 2022 - December 2022
+- Built a feedback screen in Java and Kotlin
+
+EDUCATION
+B.Tech, Electronics, Example Institute of Technology, 2024
+
+SKILLS
+Android, Kotlin, Java, Jetpack Compose, Firebase, Git

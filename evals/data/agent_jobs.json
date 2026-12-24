@@ -151,5 +151,176 @@
    "posted_days_ago": 4,
    "description": "Build payment-agnostic backend services in Python with PostgreSQL."
   }
+ ],
+ "mixed_india": [
+  {
+   "id": 101,
+   "title": "Python Backend Engineer",
+   "company": "Bluefin Systems",
+   "city": "Bengaluru",
+   "remote_type": "hybrid",
+   "salary_min_lpa": 14,
+   "salary_max_lpa": 22,
+   "skills": [
+    "Python",
+    "Django"
+   ],
+   "posted_days_ago": 1,
+   "description": "Python Backend Engineer at Bluefin Systems. Build order services in Django. Two days a week in the office.",
+   "seniority": "mid",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 102,
+   "title": "Senior Backend Engineer",
+   "company": "Copperleaf Labs",
+   "city": "Pune",
+   "remote_type": "onsite",
+   "salary_min_lpa": 28,
+   "salary_max_lpa": 40,
+   "skills": [
+    "Java",
+    "Spring Boot"
+   ],
+   "posted_days_ago": 1,
+   "description": "Senior Backend Engineer at Copperleaf Labs. Own the billing services in Java and Spring Boot.",
+   "seniority": "senior",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 103,
+   "title": "Frontend Developer",
+   "company": "Driftwood Apps",
+   "city": null,
+   "remote_type": "remote",
+   "salary_min_lpa": 13,
+   "salary_max_lpa": 20,
+   "skills": [
+    "React",
+    "TypeScript"
+   ],
+   "posted_days_ago": 1,
+   "description": "Frontend Developer at Driftwood Apps. Build the customer site in React and TypeScript. Fully remote in India.",
+   "seniority": "mid",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 104,
+   "title": "Data Engineering Intern",
+   "company": "Emberline Data",
+   "city": "Pune",
+   "remote_type": "onsite",
+   "salary_min_lpa": 3,
+   "salary_max_lpa": 4,
+   "skills": [
+    "Python",
+    "SQL"
+   ],
+   "posted_days_ago": 1,
+   "description": "Data Engineering Intern at Emberline Data. Six months, help build Python and SQL pipelines.",
+   "seniority": "intern",
+   "employment_type": "internship"
+  },
+  {
+   "id": 105,
+   "title": "Data Engineer",
+   "company": "Fernhill Analytics",
+   "city": "Hyderabad",
+   "remote_type": "hybrid",
+   "salary_min_lpa": 18,
+   "salary_max_lpa": 26,
+   "skills": [
+    "Spark",
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Data Engineer at Fernhill Analytics. Run Spark and Python pipelines for retail reports.",
+   "seniority": "mid",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 106,
+   "title": "Python Backend Engineer",
+   "company": "Granite Works",
+   "city": "Hyderabad",
+   "remote_type": "hybrid",
+   "salary_min_lpa": 16,
+   "salary_max_lpa": 24,
+   "skills": [
+    "Python",
+    "PostgreSQL"
+   ],
+   "posted_days_ago": 1,
+   "description": "Python Backend Engineer at Granite Works. Build APIs in Python on PostgreSQL.",
+   "seniority": "mid",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 107,
+   "title": "DevOps Engineer",
+   "company": "Harbour Cloud",
+   "city": null,
+   "remote_type": "remote",
+   "salary_min_lpa": 20,
+   "salary_max_lpa": 30,
+   "skills": [
+    "Kubernetes",
+    "Terraform"
+   ],
+   "posted_days_ago": 1,
+   "description": "DevOps Engineer at Harbour Cloud. Run Kubernetes clusters with Terraform. Fully remote in India.",
+   "seniority": "mid",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 108,
+   "title": "Frontend Developer",
+   "company": "Inkwell Studio",
+   "city": "Chennai",
+   "remote_type": "onsite",
+   "salary_min_lpa": 8,
+   "salary_max_lpa": 14,
+   "skills": [
+    "React",
+    "JavaScript"
+   ],
+   "posted_days_ago": 1,
+   "description": "Frontend Developer at Inkwell Studio. Build marketing sites in React. Five days a week in the office.",
+   "seniority": "junior",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 109,
+   "title": "Senior Backend Engineer",
+   "company": "Juniper Trail",
+   "city": "Bengaluru",
+   "remote_type": "onsite",
+   "salary_min_lpa": 32,
+   "salary_max_lpa": 45,
+   "skills": [
+    "Go",
+    "Kubernetes"
+   ],
+   "posted_days_ago": 1,
+   "description": "Senior Backend Engineer at Juniper Trail. Design Go services that run on Kubernetes.",
+   "seniority": "senior",
+   "employment_type": "full_time"
+  },
+  {
+   "id": 110,
+   "title": "Python Backend Engineer",
+   "company": "Stripe",
+   "city": "Bengaluru",
+   "remote_type": "hybrid",
+   "salary_min_lpa": 24,
+   "salary_max_lpa": 34,
+   "skills": [
+    "Python"
+   ],
+   "posted_days_ago": 1,
+   "description": "Python Backend Engineer at Stripe. Build payment services in Python.",
+   "seniority": "mid",
+   "employment_type": "full_time"
+  }
  ]
 }

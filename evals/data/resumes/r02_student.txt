@@ -1,0 +1,17 @@
+Tavi Mockridge
+Final-year B.E. student, Information Technology
+Pune | tavi.mockridge@example.com
+
+EDUCATION
+B.E. Information Technology, Sample College of Engineering, expected May 2027
+
+INTERNSHIP
+Software Development Intern, Dummy Softworks, Pune
+May 2026 - July 2026
+- Added search and paging to an internal tool in Java and Spring Boot with MySQL
+
+PROJECTS
+Hostel room finder: a small website in HTML, CSS and JavaScript with a Java backend
+
+SKILLS
+Java, Spring Boot, MySQL, HTML, CSS, JavaScript, Git

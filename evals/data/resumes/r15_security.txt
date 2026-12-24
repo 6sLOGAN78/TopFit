@@ -1,0 +1,16 @@
+Vesper Pretendova
+Security Engineer
+Hyderabad | vesper.pretendova@example.com
+
+EXPERIENCE
+Security Engineer, Fictional Payments
+January 2023 - Present
+- Runs penetration testing of web and mobile apps with Burp Suite and Nmap
+- Reviews code against the OWASP list and writes Python checks
+- Watches alerts in Splunk
+
+EDUCATION
+B.Tech, Computer Science, Placeholder University, 2022
+
+SKILLS
+Penetration testing, Burp Suite, Nmap, OWASP, Splunk, Python, Linux

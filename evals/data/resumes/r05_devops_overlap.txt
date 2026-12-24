@@ -1,0 +1,22 @@
+Corvin Placeholder
+DevOps Engineer
+Remote, India | corvin.placeholder@example.com
+
+EXPERIENCE
+DevOps Engineer (contract), Imaginary Cloud Co
+January 2022 - December 2024
+- Set up Kubernetes clusters and Terraform modules on AWS for three clients
+- Monitoring with Prometheus and Grafana
+
+DevOps Engineer, Notional Bank Systems
+January 2019 - December 2023
+- Built Jenkins pipelines and Docker images for 25 services
+- Managed 200 Linux servers with Ansible
+
+(The two roles above ran side by side during 2022 and 2023.)
+
+EDUCATION
+B.Sc. Computer Science, Sample City College, 2018
+
+SKILLS
+Kubernetes, Terraform, AWS, Docker, Jenkins, Ansible, Prometheus, Grafana, Linux

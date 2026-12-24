@@ -1,0 +1,15 @@
+Bram Notarealname
+Full Stack Developer
+Noida | bram.notarealname@example.com
+
+EXPERIENCE
+Full Stack Developer, Invented Travel
+February 2020 - Present
+- Built the booking site with React on the front and Node.js with Express behind it
+- Rewrote the pricing module from JavaScript to TypeScript
+- Stores bookings in MongoDB and keeps sessions in Redis
+- Packages everything with Docker and ships through GitHub Actions
+- Added a WebSocket feed so that agents see new bookings at once
+
+EDUCATION
+B.Tech, Computer Science, Sample College of Engineering, 2019

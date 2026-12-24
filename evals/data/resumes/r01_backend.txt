@@ -1,0 +1,18 @@
+Nira Samplewala
+Backend Engineer | Bengaluru | nira.samplewala@example.com
+
+SUMMARY
+Backend engineer who builds and runs payment and order services.
+
+EXPERIENCE
+Backend Engineer, Placeholder Payments, Bengaluru
+June 2022 - Present
+- Built order and refund services in Python with Django and FastAPI on PostgreSQL
+- Moved slow jobs to Celery with Redis, cutting checkout time by 40 percent
+- Wrote the Docker images and deployed the services to AWS
+
+EDUCATION
+B.Tech, Computer Science, Example Institute of Technology, 2022
+
+SKILLS
+Python, Django, FastAPI, PostgreSQL, Redis, Celery, Docker, AWS, Git
