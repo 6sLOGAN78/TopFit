@@ -505,7 +505,7 @@ Plans:
   3. A user can compare 2–3 jobs in chat, and ask for saved jobs and recommendations.
   4. Contradicting memories supersede older ones, which are kept for audit.
 
-**Plans**: TBD (plan after Phase 5 lands)
+**Plans**: 5 plans in 4 waves (07-01 accounts API, 07-02 account pages, 07-03 memories, 07-04 chat tools, 07-05 launch)
 **UI hint**: yes
 
 ### Phase 8: Public Evals, Observability & Launch Proof
