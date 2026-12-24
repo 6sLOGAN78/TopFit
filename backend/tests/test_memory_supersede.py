@@ -145,3 +145,24 @@ async def test_what_the_user_typed_or_removed_is_respected(
     assert await extract(engine, owner, mid, found(new)) == 1
     assert prefs(client).cities == ["Goa", "Delhi"]
     assert prefs(client).seniority == ["mid", "senior"]
+
+
+async def test_memory_deleted_while_the_model_was_thinking_stays_deleted(
+    client: TestClient, engine: AsyncEngine
+) -> None:
+    owner, headers = approve(client)
+    old = await add(engine, owner, ("remote_types", "remote"))
+    _, mid = await say(engine, owner, "Hybrid is fine too")
+    calls: list[str] = []
+
+    def respond(messages: list[Any]) -> Any:
+        calls.append(messages[0]["content"])
+        if len(calls) > 1:
+            return found(op("Hybrid is fine", pref(remote_types=["hybrid"])))
+        assert client.delete(f"/api/memory/{old}", headers=headers).status_code == 204
+        both = pref(remote_types=["remote", "hybrid"])
+        return found(op("Remote or hybrid", both, "preference", "update", old))
+
+    assert await extract(engine, owner, mid, respond) == 1
+    assert "remote" in calls[0] and '"memories": []' in calls[1]
+    assert prefs(client).remote_types == ["hybrid"]

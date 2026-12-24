@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ranker.llm.client import LLMGateway
+from ranker.llm.errors import LLMOutputInvalid
 from ranker.llm.schemas import StructuredPref
 from ranker.services import memory
 from ranker.services.memory import MemoryKind, MemoryView, PreferenceEffect, Replacement
@@ -31,6 +32,7 @@ log = structlog.get_logger("ranker.services.memory_extraction")
 
 _MAX_OPS = 10
 _MAX_CONTENT = 500
+_MAX_ATTEMPTS = 3
 _MAX_REPLACED = 3  # per message
 _MAX_SHOWN = 30
 _MAX_TOKENS = 2048  # every op repeats all preference fields, so 512 cut off five facts
@@ -159,6 +161,18 @@ async def _message_text(conn: AsyncConnection, owner: UUID, message_id: int) -> 
     return cast(str, content)
 
 
+async def _all_exist(conn: AsyncConnection, owner: UUID, ids: Sequence[int]) -> bool:
+    """False once any of these was deleted. A superseded memory still has its row."""
+    count = await conn.scalar(
+        text("""
+        SELECT count(*) FROM user_memories
+        WHERE user_id=:owner AND id=ANY(CAST(:ids AS bigint[]))
+    """),
+        {"owner": owner, "ids": list(ids)},
+    )
+    return count == len(set(ids))
+
+
 async def extract_and_apply(
     engine: AsyncEngine,
     gateway: LLMGateway,
@@ -167,6 +181,24 @@ async def extract_and_apply(
     message_id: int,
 ) -> int:
     """Extract memories from one user message; returns how many were stored."""
+    for _ in range(_MAX_ATTEMPTS):
+        added = await _attempt(engine, gateway, settings, owner, message_id)
+        if added is not None:
+            return added
+    raise LLMOutputInvalid("memories kept being deleted during extraction")
+
+
+async def _attempt(
+    engine: AsyncEngine,
+    gateway: LLMGateway,
+    settings: Settings,
+    owner: UUID,
+    message_id: int,
+) -> int | None:
+    """One model call and its writes. None: a memory the model was shown has been deleted.
+
+    Its answer may repeat what the user has just removed, so nothing of it is stored.
+    """
     async with engine.connect() as conn:
         content = await _message_text(conn, owner, message_id)
         if content is None:
@@ -196,9 +228,11 @@ async def extract_and_apply(
         if planned:
             await memory.lock_profile(conn, owner)
         # Both the message and its claim may have changed while the model was running.
-        if await _message_text(conn, owner, message_id) is None or not await memory.claim_source(
-            conn, owner, memory.message_source(message_id)
-        ):
+        if await _message_text(conn, owner, message_id) is None:
+            return 0
+        if not await _all_exist(conn, owner, [m.id for m in known]):
+            return None
+        if not await memory.claim_source(conn, owner, memory.message_source(message_id)):
             return 0
         active = {m.id for m in await memory.list_memories(conn, owner)} if planned else set[int]()
         for plan in planned:
@@ -210,7 +244,7 @@ async def extract_and_apply(
                     for i in await memory.repeated_in_message(conn, owner, message_id, effects)
                 )
             elif plan.replaces and not effects:
-                continue  # it was replaced or deleted meanwhile, so nothing is left to retract
+                continue  # it was replaced meanwhile, so nothing is left to retract
             elif effects:
                 # The agent's update_preferences tool may already have stored these.
                 effects = await memory.unstored_effects(conn, owner, message_id, effects)
