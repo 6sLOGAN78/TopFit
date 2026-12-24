@@ -1173,7 +1173,7 @@ test.describe("44px targets", () => {
       const links = page
         .getByRole("navigation", { name: "Jobs" })
         .getByRole("link");
-      await expect(links).toHaveCount(5);
+      await expect(links).toHaveCount(6);
       for (const link of await links.all()) await expectTarget(link);
     });
   }

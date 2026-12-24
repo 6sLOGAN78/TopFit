@@ -217,7 +217,9 @@ async def test_extract_stores_typed_attributed_memory(
         )
     assert added == 1
     assert provider.calls[0]["private"] is True
-    assert provider.calls[0]["messages"] == [{"role": "user", "content": "No fintech please"}]
+    assert provider.calls[0]["messages"] == [
+        {"role": "user", "content": '{"memories": [], "message": "No fintech please"}'}
+    ]
     assert "fintech" not in str(logs).lower()
     async with engine.connect() as conn:
         row = (await conn.execute(text("SELECT * FROM user_memories"))).mappings().one()
@@ -365,15 +367,18 @@ async def test_extract_uncovered_patch_becomes_a_readable_memory(
 
 
 @pytest.mark.usefixtures("clean_db")
-async def test_extract_update_and_delete_ops_are_ignored(
+async def test_extract_ignores_ids_the_model_was_not_given(
     client: TestClient, engine: AsyncEngine
 ) -> None:
     owner, _ = approve(client)
-    existing = await add(engine, owner, ("cities", "Pune"))
+    other, _ = approve(client)
+    theirs = await add(engine, other, ("cities", "Pune"))
+    await add(engine, owner, ("cities", "Pune"))
     _, mid = await say(engine, owner, "Forget Pune")
     result = found(
-        op("changed", action="update", memory_id=existing),
-        op("gone", action="delete", memory_id=existing),
+        op("gone", action="delete", memory_id=theirs),
+        op("gone", action="delete", memory_id=9999),
+        op("gone", action="delete"),
         op("   "),
         op("nul\x00byte"),
     )

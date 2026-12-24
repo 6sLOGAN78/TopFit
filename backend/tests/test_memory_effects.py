@@ -332,14 +332,15 @@ async def test_replayed_source_key_writes_nothing(client: TestClient, engine: As
 
 
 @pytest.mark.usefixtures("clean_db")
-async def test_newest_salary_wins_and_reverts(client: TestClient, engine: AsyncEngine) -> None:
+async def test_newest_salary_replaces_the_older_one(
+    client: TestClient, engine: AsyncEngine
+) -> None:
     owner, _ = approve(client, {"min_salary_inr_annual": 100})
     first = await add(engine, owner, ("min_salary_inr_annual", 200))
     second = await add(engine, owner, ("min_salary_inr_annual", 300))
     assert prefs(client).min_salary_inr_annual == 300
+    assert not await forget(engine, owner, first)  # superseded, so no longer listed
     await forget(engine, owner, second)
-    assert prefs(client).min_salary_inr_annual == 200
-    await forget(engine, owner, first)
     assert prefs(client).min_salary_inr_annual == 100
 
 

@@ -5,12 +5,15 @@ on at read time, so deleting a memory restores the baseline without having to un
 Every writer locks the owner's profile row and refreshes ``profile_hash`` in the same
 transaction, because feed cursors and the rerank cache are keyed on it.
 
+A memory that a newer one contradicts keeps its row, with ``superseded_by`` pointing at the
+newer one, and stops applying.
+
 Every query filters by ``user_id`` so a foreign memory looks exactly like a missing one.
 """
 
 import hashlib
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, cast, get_args
@@ -70,6 +73,22 @@ _LABELS = {
 class PreferenceEffect:
     field: PrefField
     value: str | int
+
+
+@dataclass(frozen=True)
+class Replacement:
+    """An older memory that a new one contradicts, and which of its effects no longer hold.
+
+    What is not listed still holds, unless ``whole`` says that nothing does.
+    """
+
+    memory_id: int
+    whole: bool = False
+    fields: frozenset[str] = frozenset()
+    values: frozenset[tuple[str, str]] = frozenset()  # effect keys
+
+    def drops(self, key: tuple[str, str]) -> bool:
+        return self.whole or key[0] in self.fields or key in self.values
 
 
 class MemoryEffectView(BaseModel):
@@ -136,6 +155,11 @@ def effect_key(effect: PreferenceEffect) -> tuple[str, str]:
     # Salary holds one value, so any effect that sets it covers any other salary.
     value = "" if effect.field == _SALARY else str(effect.value).casefold()
     return effect.field, value
+
+
+def checked_keys(effects: Collection[PreferenceEffect]) -> frozenset[tuple[str, str]]:
+    """Keys of the values these effects would be stored with."""
+    return frozenset(effect_key(PreferenceEffect(e.field, v)) for e in effects for v in _checked(e))
 
 
 def _guard_key(source_key: str) -> str:
@@ -226,6 +250,20 @@ async def refresh_hash(
     )
 
 
+_OPPOSITES = {
+    "include_industries": "exclude_industries",
+    "exclude_industries": "include_industries",
+}
+
+
+def _contradicted(effects: Collection[PreferenceEffect]) -> set[tuple[str, str]]:
+    """Keys of older effects that cannot hold beside these. No model is needed to tell."""
+    keys = {effect_key(e) for e in effects}
+    return {k for k in keys if k[0] == _SALARY} | {
+        (_OPPOSITES[field], value) for field, value in keys if field in _OPPOSITES
+    }
+
+
 async def add_memory(
     conn: AsyncConnection,
     owner: UUID,
@@ -235,11 +273,51 @@ async def add_memory(
     source_message_id: int | None,
     source_key: str,
     effects: Sequence[PreferenceEffect],
+    replaces: Sequence[Replacement] = (),
 ) -> int | None:
-    """Store a memory once per ``source_key``, even after it was deleted."""
+    """Store a memory once per ``source_key``, even after it was deleted.
+
+    Older memories it contradicts are superseded: those in ``replaces``, if they are still
+    active and the owner's, and those with an effect that cannot hold beside the new ones.
+    Their other effects still hold, so they move to the new memory, which names them.
+    """
     if not await claim_source(conn, owner, source_key):
         return None
     await lock_profile(conn, owner)
+    checked = [PreferenceEffect(e.field, value) for e in effects for value in _checked(e)]
+    contradicted = _contradicted(checked)
+    wanted = {r.memory_id: r for r in replaces}
+    superseded: set[int] = set()
+    live: list[tuple[int, PreferenceEffect, datetime]] = []
+    for row in await conn.execute(
+        text("""
+        SELECT m.id,e.field,e.value_text,e.value_int,e.created_at FROM user_memories m
+        LEFT JOIN memory_effects e
+          ON e.memory_id=m.id AND e.user_id=m.user_id AND e.overridden_at IS NULL
+        WHERE m.user_id=:owner AND m.superseded_by IS NULL ORDER BY e.created_at,e.id
+    """),
+        {"owner": owner},
+    ):
+        if row.id in wanted:
+            superseded.add(row.id)
+        if row.field is not None:
+            value = row.value_int if row.field == _SALARY else row.value_text
+            effect = PreferenceEffect(row.field, value)
+            live.append((row.id, effect, row.created_at))
+            if effect_key(effect) in contradicted:
+                superseded.add(row.id)
+    held = {effect_key(e) for e in checked}
+    kept: list[tuple[PreferenceEffect, datetime]] = []
+    for old_id, effect, since in live:
+        key = effect_key(effect)
+        if old_id not in superseded or key in held or key in contradicted:
+            continue
+        if old_id in wanted and wanted[old_id].drops(key):
+            continue
+        held.add(key)
+        kept.append((effect, since))
+    if kept:
+        content = f"{content}; {describe_effects([e for e, _ in kept])}"
     memory_id = cast(
         int,
         await conn.scalar(
@@ -252,29 +330,60 @@ async def add_memory(
             {"owner": owner, "kind": kind, "content": content, "message": source_message_id},
         ),
     )
+    # A kept effect keeps its age, because the newest salary wins.
     rows: list[dict[str, Any]] = [
         {
             "memory": memory_id,
             "owner": owner,
             "field": effect.field,
-            "text": None if isinstance(value, int) else value,
-            "int": value if isinstance(value, int) else None,
-            "key": str(value).casefold(),
+            "text": None if isinstance(effect.value, int) else effect.value,
+            "int": effect.value if isinstance(effect.value, int) else None,
+            "key": str(effect.value).casefold(),
+            "since": since,
         }
-        for effect in effects
-        for value in _checked(effect)
+        for effect, since in [*kept, *((e, None) for e in checked)]
     ]
     if rows:
         await conn.execute(
             text("""
-            INSERT INTO memory_effects(memory_id,user_id,field,value_text,value_int,value_key)
-            VALUES (:memory,:owner,:field,:text,:int,:key)
+            INSERT INTO memory_effects(
+                memory_id,user_id,field,value_text,value_int,value_key,created_at)
+            VALUES (:memory,:owner,:field,:text,:int,:key,
+                    COALESCE(CAST(:since AS timestamptz),now()))
             ON CONFLICT (memory_id,field,value_key) DO NOTHING
         """),
             rows,
         )
+    if superseded:
+        await conn.execute(
+            text("""
+            UPDATE user_memories SET superseded_by=:new
+            WHERE id=ANY(CAST(:old AS bigint[])) AND user_id=:owner AND superseded_by IS NULL
+        """),
+            {"new": memory_id, "old": sorted(superseded), "owner": owner},
+        )
     await refresh_hash(conn, owner)
     return memory_id
+
+
+async def repeated_in_message(
+    conn: AsyncConnection, owner: UUID, message_id: int, effects: Sequence[PreferenceEffect]
+) -> list[int]:
+    """Active memories from the same message that say nothing beyond ``effects``."""
+    held = checked_keys(effects)
+    rows = await conn.execute(
+        text("""
+        SELECT m.id,e.field,e.value_key FROM user_memories m
+        JOIN memory_effects e ON e.memory_id=m.id AND e.user_id=m.user_id
+        WHERE m.user_id=:owner AND m.source_message_id=:message AND m.superseded_by IS NULL
+    """),
+        {"owner": owner, "message": message_id},
+    )
+    found: dict[int, set[tuple[str, str]]] = {}
+    for row in rows:
+        key = (row.field, "" if row.field == _SALARY else row.value_key)
+        found.setdefault(row.id, set()).add(key)
+    return [memory_id for memory_id, keys in found.items() if keys <= held]
 
 
 async def unstored_effects(
@@ -305,7 +414,11 @@ async def unstored_effects(
 
 
 async def list_memories(
-    conn: AsyncConnection, owner: UUID, limit: int | None = None
+    conn: AsyncConnection,
+    owner: UUID,
+    limit: int | None = None,
+    *,
+    not_from_message: int | None = None,
 ) -> list[MemoryView]:
     """Active memories, newest first, with the effects that still apply."""
     rows = await conn.execute(
@@ -318,10 +431,12 @@ async def list_memories(
         LEFT JOIN memory_effects e
           ON e.memory_id=m.id AND e.user_id=m.user_id AND e.overridden_at IS NULL
         WHERE m.user_id=:owner AND m.superseded_by IS NULL
+          AND (CAST(:message AS bigint) IS NULL
+               OR m.source_message_id IS DISTINCT FROM CAST(:message AS bigint))
         GROUP BY m.id ORDER BY m.created_at DESC,m.id DESC
         LIMIT CAST(:limit AS bigint)
     """),
-        {"owner": owner, "limit": limit},
+        {"owner": owner, "limit": limit, "message": not_from_message},
     )
     return [MemoryView.model_validate(dict(row)) for row in rows.mappings()]
 
