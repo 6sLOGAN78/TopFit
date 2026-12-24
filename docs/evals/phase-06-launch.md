@@ -41,4 +41,17 @@
 - **Wrong:** Sphinx Defense "Corporate Security Manager" is in Colorado Springs, but we show it as remote with the region not stated. It is also not a tech job.
 - **Region not in the comment, or only part of it:** Distru (Americas and Europe, stored as Europe), Serendy and AI Sound Lab (stored as Europe, the comment only says remote), Coder (United States, but the comment line does not say remote).
 - **Why it matters:** an on-site job abroad is left out, but one that is wrongly read as remote gets in. Of the 146 jobs, nearly all are stored as remote.
-- **Next step:** tell the model that a role listed with its own city is on-site unless it says remote, then read the comments again (about $0.06).
+
+### Fix, the same day (`4798581`)
+
+The model had read the Sphinx Defense job correctly. Our own rules then searched the whole comment
+and used "Remote" from another role. Regions had the same fault: four DuckDuckGo jobs were shown as
+US only because other roles in that comment are. Now only the role itself and the first line of the
+comment count, and enrichment no longer guesses a region for Hacker News jobs.
+
+- **Live jobs:** 146 before, 133 after. The 13 hidden ones are office or hybrid jobs abroad. 16 others got a
+  different region label. The stored answers were reused, so there were no new model calls.
+- **New random sample of 15:** all 15 are remote in their comment. The region is right in 11. Two say
+  "Americas and Europe" and are stored as Europe, one asks for 2 hours of CET overlap and is stored as
+  Europe only, and one comment still has the placeholder "[eligible countries]".
+- **Not fixed:** those region cases. The shared region rules do not know "Americas" and read a time zone as a place.
