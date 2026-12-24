@@ -21,10 +21,10 @@
 
 | Check | UTC time | SHA | Result | Pass or miss |
 |---|---|---|---|---|
-| Provider confirmed | | | pending | |
-| First backup, before the deploy | | | pending | |
-| Retention workflow | | | pending | |
-| Restore drill, with dump size | | | pending | |
+| Provider confirmed | 2026-12-24 07:05 | - | OpenRouter, small model Claude Haiku 5.5, read from the server settings | Pass |
+| First backup, before the deploy | 2026-12-24 07:59 | `bec980d` | `backup-20261224T075903Z`, revision 0014, checksums match on GitHub. Made on the server with the same script, uploaded from the owner's computer. **Nightly backups are not running yet**: the server has no token | Pass |
+| Retention workflow | 2026-12-24 08:02 | - | One manual run succeeded | Pass |
+| Restore drill, with dump size | 2026-12-24 08:05 | `bec980d` | `DRILL PASSED` in 263 s, dump 40 MiB | Pass |
 | Deployed SHA | | | pending | |
 | Smoke test, /about, /privacy, a job page, an impression | | | pending | |
 | HN backfill: comments, calls, jobs, cost | | | pending | |

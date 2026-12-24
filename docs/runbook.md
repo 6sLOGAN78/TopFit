@@ -249,4 +249,4 @@ Look for failed runs with the query above, then run one source by hand: `docker 
 | Date (UTC) | Data | Backup | Dump size | Result | Time |
 |---|---|---|---|---|---|
 | 2026-12-23 | **Synthetic** rehearsal: 20,050 jobs, 500 users, 40,000 searches, 607 MB database. Throwaway key, stub instead of GitHub | made in 18 s | 104 MiB | Passed, all counts exact | 40 s, 27 s of it the restore |
-| pending 06-12 | Real production backup, restored on the owner's computer | | | | |
+| 2026-12-24 | **Real production backup**, restored on the owner's computer: 7,073 jobs, 8 users, 62 searches, 199 MB database, revision 0014 | `backup-20261224T075903Z`, made in 5 s. Uploaded by hand, because the server had no token yet | 40 MiB | Passed | 263 s, 196 s of it the app start on a busy laptop |

@@ -114,6 +114,7 @@ const BACKUPS =
   "Backups are deleted within 31 days. If backups stop, the most recent one is kept until the service is restored or shut down.";
 
 it("does not claim backups before they are on", () => {
+  facts.features.backups = false;
   let page = text(<Privacy />);
   expect(page).toContain("We do not make backups yet.");
   expect(page).toContain(BACKUPS);
@@ -126,6 +127,7 @@ it("does not claim backups before they are on", () => {
 });
 
 it("does not claim Hacker News before it is on", () => {
+  facts.features.hackerNews = false;
   expect(text(<Privacy />)).not.toContain("Hacker News");
   expect(text(<About />)).toContain("built but not switched on yet");
   cleanup();

@@ -2,8 +2,8 @@
   "lastUpdated": "2026-12-24",
   "repositoryUrl": "https://github.com/6sLOGAN78/TopFit",
   "features": {
-    "backups": false,
-    "hackerNews": false
+    "backups": true,
+    "hackerNews": true
   },
   "sources": [
     { "key": "greenhouse", "name": "Greenhouse" },

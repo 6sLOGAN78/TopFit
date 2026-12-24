@@ -58,7 +58,7 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | Model reranking is off, so profiles are not sent for scoring | `backend/config/ranking.yaml` `rerank.enabled` | Test |
 | Sentry gets the error type, code position, page path, method, time and version. The browser's address is not forwarded | `observability.py:162`, `web/src/lib/monitoring.ts:65`, `web/src/app/monitoring/route.ts` | Code read, and `test_monitoring.py`, `monitoring.test.ts` |
 | Azure, Central India, runs the server | `docs/decisions/0000-hosting-and-memory.md` | Owner: recheck in 06-12 |
-| GitHub stores encrypted backups | `deploy/backup.sh`, `docs/runbook.md` | Owner: not switched on on 2026-12-24 |
+| GitHub stores encrypted backups | `deploy/backup.sh`, `docs/runbook.md` | First backup made and restored on 2026-12-24. The nightly job waits for the owner's token |
 | UptimeRobot asks only for the health page. DuckDNS only resolves the name. Neither gets user data | `docs/operations/monitoring.md` | Code read |
 | The meaning search runs on our server | `embeddings/embedder.py` (fastembed) | Code read |
 
