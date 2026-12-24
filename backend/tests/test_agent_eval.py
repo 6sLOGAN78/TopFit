@@ -28,6 +28,7 @@ from ranker.evals.agent_eval import (
     check_part,
     check_transcripts_path,
     disposable_database,
+    load_report,
     load_scenarios,
     merge_reports,
     remaining,
@@ -552,6 +553,10 @@ async def test_a_stopped_run_goes_on_without_running_anything_twice(
 
     with pytest.raises(PartError, match="already have a result"):
         remaining(first, [done[0]])
+    # The CLI reads the first part from its report, which also holds calculated totals.
+    saved = tmp_path / "part-1.json"
+    saved.write_text(first.model_dump_json())
+    first = load_report(saved)
     check_part(first, CLEAN)
     second = await part(10.0, first)
     whole = merge_reports(first, second)

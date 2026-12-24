@@ -1,0 +1,273 @@
+{
+  "git_sha": "40663e405cbbd71b29dbd4da392f9cdc84f1d7c7",
+  "date": "2026-12-24T20:45:30+00:00",
+  "dirty": false,
+  "mode": "live",
+  "provider": "openrouter",
+  "model": "anthropic/claude-haiku-5.5",
+  "labels_as_of": "2026-12",
+  "max_usd": 0.05,
+  "spent_usd": 0.006022,
+  "aborted": false,
+  "failures": 0,
+  "overall": {
+    "resumes": 16,
+    "skills_precision": 0.9921,
+    "skills_recall": 0.9766,
+    "skills_f1": 0.9843,
+    "years_within_1": 0.5625,
+    "seniority_exact": 0.4375
+  },
+  "by_source": {
+    "text": {
+      "resumes": 12,
+      "skills_precision": 0.9892,
+      "skills_recall": 0.9684,
+      "skills_f1": 0.9787,
+      "years_within_1": 0.5833,
+      "seniority_exact": 0.4167
+    },
+    "pdf": {
+      "resumes": 4,
+      "skills_precision": 1.0,
+      "skills_recall": 1.0,
+      "skills_f1": 1.0,
+      "years_within_1": 0.5,
+      "seniority_exact": 0.5
+    }
+  },
+  "results": [
+    {
+      "id": "r01",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 4.5,
+      "years": 2.0,
+      "seniority_expected": "mid",
+      "seniority": "junior",
+      "years_ok": false,
+      "seniority_ok": false
+    },
+    {
+      "id": "r02",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 7,
+      "years_expected": 0.0,
+      "years": 0.2,
+      "seniority_expected": "intern",
+      "seniority": "intern",
+      "years_ok": true,
+      "seniority_ok": true
+    },
+    {
+      "id": "r03",
+      "layout": "pdf",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 7.9,
+      "years": 7.0,
+      "seniority_expected": "senior",
+      "seniority": "senior",
+      "years_ok": true,
+      "seniority_ok": true
+    },
+    {
+      "id": "r04",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 7.4,
+      "years": 8.0,
+      "seniority_expected": "senior",
+      "seniority": "mid",
+      "years_ok": true,
+      "seniority_ok": false
+    },
+    {
+      "id": "r05",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 6.0,
+      "years": 6.0,
+      "seniority_expected": "senior",
+      "seniority": "mid",
+      "years_ok": true,
+      "seniority_ok": false
+    },
+    {
+      "id": "r06",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 6,
+      "years_expected": 2.4,
+      "years": 2.0,
+      "seniority_expected": "mid",
+      "seniority": "junior",
+      "years_ok": true,
+      "seniority_ok": false
+    },
+    {
+      "id": "r07",
+      "layout": "pdf",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 6,
+      "years_expected": 4.2,
+      "years": 3.0,
+      "seniority_expected": "mid",
+      "seniority": "junior",
+      "years_ok": false,
+      "seniority_ok": false
+    },
+    {
+      "id": "r08",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [
+        "recommender-systems"
+      ],
+      "skills_extra": [],
+      "skills_correct": 8,
+      "years_expected": 6.0,
+      "years": 6.0,
+      "seniority_expected": "senior",
+      "seniority": "mid",
+      "years_ok": true,
+      "seniority_ok": false
+    },
+    {
+      "id": "r09",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [
+        "express"
+      ],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 6.8,
+      "years": 5.0,
+      "seniority_expected": "senior",
+      "seniority": "mid",
+      "years_ok": false,
+      "seniority_ok": false
+    },
+    {
+      "id": "r10",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 6,
+      "years_expected": 1.5,
+      "years": 0.0,
+      "seniority_expected": "junior",
+      "seniority": "junior",
+      "years_ok": false,
+      "seniority_ok": true
+    },
+    {
+      "id": "r11",
+      "layout": "pdf_two_columns",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 14.3,
+      "years": 13.0,
+      "seniority_expected": "lead",
+      "seniority": "lead",
+      "years_ok": false,
+      "seniority_ok": true
+    },
+    {
+      "id": "r12",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [
+        "swift"
+      ],
+      "skills_extra": [
+        "c"
+      ],
+      "skills_correct": 6,
+      "years_expected": 8.7,
+      "years": 8.0,
+      "seniority_expected": "senior",
+      "seniority": "senior",
+      "years_ok": true,
+      "seniority_ok": true
+    },
+    {
+      "id": "r13",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 7,
+      "years_expected": 1.7,
+      "years": 0.5,
+      "seniority_expected": "junior",
+      "seniority": "junior",
+      "years_ok": false,
+      "seniority_ok": true
+    },
+    {
+      "id": "r14",
+      "layout": "pdf_two_columns",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 0.0,
+      "years": 0.0,
+      "seniority_expected": "junior",
+      "seniority": "intern",
+      "years_ok": true,
+      "seniority_ok": false
+    },
+    {
+      "id": "r15",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 7,
+      "years_expected": 3.9,
+      "years": 1.0,
+      "seniority_expected": "mid",
+      "seniority": "junior",
+      "years_ok": false,
+      "seniority_ok": false
+    },
+    {
+      "id": "r16",
+      "layout": "text",
+      "error": null,
+      "skills_missed": [],
+      "skills_extra": [],
+      "skills_correct": 9,
+      "years_expected": 15.9,
+      "years": 15.0,
+      "seniority_expected": "lead",
+      "seniority": "lead",
+      "years_ok": true,
+      "seniority_ok": true
+    }
+  ]
+}

@@ -1436,6 +1436,14 @@ def check_part(earlier: EvalReport, stamp: Provenance) -> None:
         raise PartError(f"the earlier part ran on commit {earlier.git_sha[:7]}")
 
 
+def load_report(path: Path) -> EvalReport:
+    """A saved report. Its totals are calculated again, so they are not read."""
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return EvalReport.model_validate(
+        {k: v for k, v in data.items() if k not in EvalReport.model_computed_fields}
+    )
+
+
 def merge_reports(earlier: EvalReport, later: EvalReport) -> EvalReport:
     """One report from two parts of the same run."""
     same = ("git_sha", "mode", "provider", "agent_model", "judge_model", "rubric_version")
