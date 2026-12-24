@@ -521,7 +521,41 @@ Plans:
   3. `/metrics` is scraped by Prometheus, and Grafana at `/grafana` (login required) shows provisioned-as-code dashboards for API, search, LLM, ingest and memory, with at least one alert rule.
   4. ≥ 20 real users and ≥ 100 logged interactions within 2 weeks of launch, a 2-minute demo video, and 3–5 ADRs.
 
-**Plans**: TBD (plan after Phase 7 lands)
+**Plans**: 10 plans in 7 waves
+
+Plans:
+
+**Wave 1**
+
+- [ ] [08-01](phases/08-public-evals-observability-launch-proof/08-01-PLAN.md) — Count requests, searches, LLM calls and ingestion; serve `/metrics` inside the server
+- [ ] [08-04](phases/08-public-evals-observability-launch-proof/08-04-PLAN.md) — Grow the ranking eval to 30+ graded personas and set a new baseline
+
+**Wave 2** *(after Wave 1)*
+
+- [ ] [08-02](phases/08-public-evals-observability-launch-proof/08-02-PLAN.md) — Roles set on the server; online metrics and `GET /api/admin/stats`
+- [ ] [08-03](phases/08-public-evals-observability-launch-proof/08-03-PLAN.md) — Prometheus, Grafana, alerts and container memory within 480 MB
+
+**Wave 3** *(after Wave 2)*
+
+- [ ] [08-05](phases/08-public-evals-observability-launch-proof/08-05-PLAN.md) — Resume eval, 26 chat scenarios, one paid run of each (USD 0.60 cap for the phase)
+- [ ] [08-08](phases/08-public-evals-observability-launch-proof/08-08-PLAN.md) — The `/admin` page
+
+**Wave 4** *(after Wave 3)*
+
+- [ ] [08-06](phases/08-public-evals-observability-launch-proof/08-06-PLAN.md) — Page for the owner to rate conversations; judge agreement report
+
+**Wave 5** *(after Wave 4)*
+
+- [ ] [08-07](phases/08-public-evals-observability-launch-proof/08-07-PLAN.md) — Publish results per git SHA on `/evals`
+
+**Wave 6** *(after Wave 5)*
+
+- [ ] [08-09](phases/08-public-evals-observability-launch-proof/08-09-PLAN.md) — Privacy page and README match the new results
+
+**Wave 7** *(after Wave 6)*
+
+- [ ] [08-10](phases/08-public-evals-observability-launch-proof/08-10-PLAN.md) — Owner checkpoint, deploy, live checks, demo video, sharing and the two-week count
+
 **UI hint**: yes
 
 ## Progress
@@ -538,4 +572,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
 | 6. Better Results & Launch Readiness | 13/13 | Complete, OPS-09 open | 2026-12-24 |
 | 7. Accounts, Chat Extras & Memory | 5/5 | Complete | 2026-12-24 |
-| 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |
+| 8. Public Evals, Observability & Launch Proof | 0/10 | Planned | - |
