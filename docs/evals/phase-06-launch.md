@@ -1,6 +1,6 @@
 # Phase 6 launch evidence
 
-**Status:** live since 2026-12-24 with the owner's approval. **Open:** nightly backups (the server has no token yet) and the load test on production hardware (skipped).
+**Status:** live since 2026-12-24 with the owner's approval. **Open:** the load test on production hardware (skipped).
 
 ## Local checks (2026-12-24, load test and browser matrix at `93c4d66`; the backend was tested again after the review fixes)
 
@@ -23,6 +23,7 @@
 |---|---|---|---|---|
 | Provider confirmed | 2026-12-24 07:05 | - | OpenRouter, small model Claude Haiku 5.5, read from the server settings | Pass |
 | First backup, before the deploy | 2026-12-24 07:59 | `bec980d` | `backup-20261224T075903Z`, revision 0014, checksums match on GitHub. Made on the server with the same script, uploaded from the owner's computer. **Nightly backups are not running yet**: the server has no token | Pass |
+| Nightly backups | 2026-12-24 10:57 | `4798581` | The server made and uploaded two backups itself, the second with the bare environment that cron uses (31 s). Checksum matches, the private key opens it, and the `retention` workflow passed. Cron entry added for 20:30 UTC; its first scheduled run is tonight | Pass |
 | Retention workflow | 2026-12-24 08:02 | - | One manual run succeeded | Pass |
 | Restore drill, with dump size | 2026-12-24 08:05 | `bec980d` | `DRILL PASSED` in 263 s, dump 40 MiB | Pass |
 | Deployed SHA | 2026-12-24 08:20 | `bc099a5` | All CI jobs passed, database at 0016. Previous version `bec980d` | Pass |

@@ -45,7 +45,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Hybrid Search & Eval Baseline** - Correct lexical + vector + RRF retrieval with hard filters, guest search UI with chips, and a frozen-snapshot eval with a CI gate (completed 2026-12-21)
 - [x] **Phase 4: Profiles, Ranking & Personalised Feed** - Resume → editable profile, services/ + pure rank(), cached LLM rerank with degraded mode, fit labels, save/skip, ablation, guest-session security (completed 2026-12-22)
 - [x] **Phase 5: Grounded Agent, Memory & MVP Launch** - Streaming tool-calling chat with grounding and cross-session memory, profile page, accessibility polish, Sentry, README: MVP is live
-- [ ] **Phase 6: Better Results & Launch Readiness** - HN jobs, dedupe gaps, Rocchio/MMR, pagination, job detail, about/privacy, impressions, backups, retention, load test, dependency audits
+- [x] **Phase 6: Better Results & Launch Readiness** - HN jobs, dedupe gaps, Rocchio/MMR, pagination, job detail, about/privacy, impressions, backups, retention, load test, dependency audits
 - [ ] **Phase 7: Accounts, Chat Extras & Memory** - Email + password accounts that keep guest data, profile through chat, compare jobs, superseding memories
 - [ ] **Phase 8: Public Evals, Observability & Launch Proof** - Calibrated judge, resume eval, /evals page, admin dashboard, Prometheus/Grafana, demo video, real users
 
@@ -488,7 +488,7 @@ Plans:
 
 **Wave 9** *(after Wave 8)*
 
-- [ ] [06-12](phases/06-better-results-launch-readiness/06-12-PLAN.md) — Owner checkpoint, then live HN, restore drill and target load test (live 2026-12-24; open: nightly backups, target load test)
+- [x] [06-12](phases/06-better-results-launch-readiness/06-12-PLAN.md) — Owner checkpoint, then live HN, restore drill and target load test (live 2026-12-24; OPS-09 load test on production hardware skipped)
 
 **UI hint**: yes
 
@@ -536,6 +536,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 3. Hybrid Search & Eval Baseline | 23/23 | Complete | 2026-12-21 |
 | 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
-| 6. Better Results & Launch Readiness | 12/13 | In progress | - |
+| 6. Better Results & Launch Readiness | 13/13 | Complete, OPS-09 open | 2026-12-24 |
 | 7. Accounts, Chat Extras & Memory | 0/TBD | Not started | - |
 | 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |
