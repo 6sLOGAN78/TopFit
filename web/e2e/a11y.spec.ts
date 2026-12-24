@@ -31,11 +31,12 @@ const test = base.extend<{ problems: string[] }>({
           message.location().url || "about:blank",
         );
         const expected =
-          /^Failed to load resource: .*\b(403|404|422|503)\b/.test(
+          /^Failed to load resource: .*\b(401|403|404|422|503)\b/.test(
             message.text(),
           ) &&
           (/^\/api\/jobs\/\d+$/.test(pathname) ||
             searchParams.has("cursor") ||
+            pathname === "/api/auth/login" ||
             pathname.startsWith("/api/interactions"));
         if (message.type() === "error" && !expected)
           problems.push(`console: ${message.text()}`);
@@ -101,6 +102,18 @@ async function ask(page: Page) {
 const chatLoaded = (page: Page) =>
   page.getByRole("textbox", { name: QUESTION });
 const profileLoaded = heading("What I remember");
+const field = (page: Page, name: string) =>
+  page.getByRole("textbox", { name, exact: true });
+/** Fill in the account form with the keyboard and send it. */
+async function enterDetails(page: Page) {
+  await field(page, "Email").fill("asha@example.com");
+  await field(page, "Password").fill("correct horse battery");
+  await field(page, "Password").press("Enter");
+}
+async function toLogin(page: Page) {
+  await page.getByRole("button", { name: "Log in instead" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeFocused();
+}
 const deleteButton = (page: Page) =>
   page.getByRole("button", { name: "Delete memory: Prefers Pune" });
 
@@ -324,6 +337,45 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
         await visible(page, "Connection interrupted");
         await expect(
           page.getByRole("button", { name: "Try again" }),
+        ).toBeVisible();
+      },
+    },
+  },
+  account: {
+    register: {
+      path: "/account",
+      loaded: heading("Create an account"),
+      holds: (page) => visible(page, "A forgotten password can’t be recovered"),
+    },
+    login: {
+      path: "/account",
+      loaded: heading("Create an account"),
+      act: toLogin,
+      holds: async (page) => {
+        await visible(page, /is added to your account/);
+        await visible(page, "A forgotten password can’t be recovered");
+      },
+    },
+    refused: {
+      path: "/account",
+      loaded: heading("Create an account"),
+      act: async (page) => {
+        await toLogin(page);
+        await enterDetails(page);
+      },
+      holds: async (page) => {
+        await visible(page, "Wrong email or password.");
+        await expect(field(page, "Email")).toHaveValue("asha@example.com");
+      },
+    },
+    "signed-in": {
+      path: "/account",
+      loaded: heading("Create an account"),
+      act: enterDetails,
+      holds: async (page) => {
+        await visible(page, "asha@example.com");
+        await expect(
+          page.getByRole("button", { name: "Log out" }),
         ).toBeVisible();
       },
     },

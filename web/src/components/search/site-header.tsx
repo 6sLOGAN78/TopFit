@@ -17,7 +17,7 @@ export function SiteHeader() {
   useEffect(() => {
     if (path === "/") lastSearch = current ? "/?" + current : "/";
   }, [path, current]);
-  // Below `sm` the five links would wrap, so they move behind a menu button.
+  // Below `sm` the six links would wrap, so they move behind a menu button.
   const [menu, setMenu] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   return (
@@ -62,6 +62,7 @@ export function SiteHeader() {
             ["/saved", "Saved"],
             ["/chat", "Chat"],
             ["/profile", "Profile"],
+            ["/account", "Account"],
           ].map(([href, label]) => (
             <Link
               key={href}

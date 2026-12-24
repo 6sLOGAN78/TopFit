@@ -36,6 +36,7 @@ export const MATRIX = {
   feed: ["populated", "empty", "degraded", "skipped", "expired"],
   saved: ["populated", "empty", "removed"],
   chat: ["new", "streamed", "degraded", "unavailable", "interrupted"],
+  account: ["register", "login", "refused", "signed-in"],
   profile: ["memories", "no-memories", "delete-dialog"],
   "/jobs": [
     "search-match",
@@ -388,6 +389,21 @@ export async function installMocks<R extends Route_>(
     switch (`${method} ${url.pathname.replace(/\/\d+$/, "/{id}")}`) {
       case "POST /api/auth/guest":
         return json(SESSION);
+      case "POST /api/auth/register":
+        return json({
+          ...SESSION,
+          user: { ...SESSION.user, is_guest: false, email: "asha@example.com" },
+        } satisfies GuestSession);
+      case "POST /api/auth/login":
+        return request.fulfill({
+          status: 401,
+          json: {
+            error: {
+              code: "wrong_credentials",
+              message: "Wrong email or password.",
+            },
+          },
+        });
       case "GET /api/meta":
         return json(META);
       case "GET /api/jobs/search":

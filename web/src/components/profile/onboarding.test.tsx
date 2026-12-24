@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
 }));
 const session = vi.hoisted(() => ({
   guestSession: vi.fn(),
-  clearGuestSession: vi.fn(),
+  changeSession: vi.fn(),
 }));
 const replace = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => api);
@@ -114,6 +114,7 @@ it("requires valid annual INR for manual entry", async () => {
 it("separates removal and erasure and restores focus on cancel", async () => {
   const { user, client } = setup(true);
   client.setQueryData(["private"], "profile");
+  session.changeSession.mockImplementation((c: QueryClient) => c.clear());
   const trigger = button("Delete resume text");
   await user.click(trigger);
   await waitFor(() => expect(document.activeElement).toBe(button("Cancel")));
@@ -128,7 +129,7 @@ it("separates removal and erasure and restores focus on cancel", async () => {
   await user.type(screen.getByLabelText(/Type DELETE/), "DELETE");
   await user.click(button("Confirm deletion"));
   expect(api.deleteAccountApiAuthAccountDelete).toHaveBeenCalledOnce();
-  expect(session.clearGuestSession).toHaveBeenCalledOnce();
+  expect(session.changeSession).toHaveBeenCalledOnce();
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(replace).toHaveBeenCalledWith("/");
 });

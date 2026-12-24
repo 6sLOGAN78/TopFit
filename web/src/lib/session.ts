@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { bootstrapGuestApiAuthGuestPost } from "./api";
 import { createClient } from "./api/client";
 import { client } from "./api/client.gen";
@@ -32,6 +33,24 @@ export function clearGuestSession() {
 }
 
 /**
+ * Take over the session that logging in, signing up or logging out left in the cookie.
+ * Everything cached belongs to the previous user, unless it is the same one.
+ */
+export function changeSession(
+  client: QueryClient,
+  next: GuestSession | null,
+  sameUser = false,
+) {
+  current = next ? Promise.resolve(next) : undefined;
+  if (!sameUser) {
+    // Stops chat streams and empties the chat before the caches go.
+    window.dispatchEvent(new Event("rk:private-data-cleared"));
+    client.clear();
+  }
+  if (next) client.setQueryData(["private", "session"], next);
+}
+
+/**
  * For requests the user did not ask for. A refused one must not clear the session, because
  * that would empty the page the user is reading.
  */
@@ -58,9 +77,14 @@ if (typeof window !== "undefined") {
     c.interceptors.request.use(authorize);
   }
   client.interceptors.response.use((response, request) => {
+    const { pathname } = new URL(request.url);
+    // A missing session is a 403 at login. A 401 there means wrong details.
+    const wrongDetails =
+      pathname === "/api/auth/login" && response.status === 401;
     if (
       [401, 403].includes(response.status) &&
-      new URL(request.url).pathname !== "/api/auth/guest"
+      pathname !== "/api/auth/guest" &&
+      !wrongDetails
     ) {
       clearGuestSession();
       for (const notify of expiryListeners) notify();

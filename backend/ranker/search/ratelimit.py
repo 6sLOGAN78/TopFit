@@ -196,20 +196,22 @@ async def check_chat_limit(request: Request, owner: UUID) -> None:
 async def _check(
     request: Request, checks: list[tuple[str, int]], window: str, length: timedelta
 ) -> None:
+    """Count in order and stop at the first full bucket, so later ones do not see it."""
     engine: AsyncEngine = request.app.state.engine
     now = datetime.now(UTC)
-    worst: int | None = None
     for bucket, limit in checks:
         count, start = await _hit(engine, bucket, now, window)
         if count > limit:
             wait = max(1, math.ceil((start + length - now).total_seconds()))
-            worst = max(worst or 0, wait)
-    if worst is not None:
-        raise RateLimited(retry_after=worst)
+            raise RateLimited(retry_after=wait)
 
 
 async def check_login_limit(request: Request, email: str) -> None:
-    """Counted before the password is checked, so guessing cannot use up the server either."""
+    """Counted before the password is checked, so guessing cannot use up the server either.
+
+    The email bucket is shared by every address, so it comes last: attempts refused for their
+    own address must not lock the owner out from another one.
+    """
     settings: Settings = request.app.state.settings
     if not settings.rate_limit_enabled:
         return

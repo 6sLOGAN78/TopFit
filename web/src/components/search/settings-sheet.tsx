@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sheet";
 
 import { useRouter } from "next/navigation";
-import { clearGuestSession } from "@/lib/session";
+import { changeSession } from "@/lib/session";
 import {
   deleteAccountApiAuthAccountDelete,
   deleteResumeApiProfileResumeDelete,
@@ -216,10 +216,7 @@ function Deletion({ account, done }: { account: boolean; done: () => void }) {
           body: { confirm: "DELETE" },
           throwOnError: true,
         });
-        clearGuestSession();
-        // Stops chat streams and empties the chat before the caches go.
-        window.dispatchEvent(new Event("rk:private-data-cleared"));
-        client.clear();
+        changeSession(client, null);
         router.replace("/");
       } else await deleteResumeApiProfileResumeDelete({ throwOnError: true });
       setOpen(false);
@@ -254,7 +251,7 @@ function Deletion({ account, done }: { account: boolean; done: () => void }) {
         <SheetTitle>{title}?</SheetTitle>
         <SheetDescription>
           {account
-            ? "This removes your resume text, profile, preferences, searches, chats, memories and saved jobs. You cannot undo this. The privacy page says what stays."
+            ? "This removes your account if you have one, and your resume text, profile, preferences, searches, chats, memories and saved jobs. You cannot undo this. The privacy page says what stays."
             : "This removes the extracted text. Your profile, preferences and saved jobs will remain."}
         </SheetDescription>
         {account && (

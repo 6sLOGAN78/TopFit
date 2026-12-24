@@ -253,6 +253,27 @@ async def test_login_and_sign_up_limits(make_client: Make, engine: AsyncEngine):
     assert not [b for b in buckets if "@" in b or "testclient" in b]
 
 
+async def test_one_address_cannot_lock_the_owner_out(make_client: Make):
+    client = make_client(
+        {
+            "RATE_LIMIT_TRUST_XFF": "true",
+            "RATE_LIMIT_LOGIN_PER_WINDOW": "2",
+            "RATE_LIMIT_LOGIN_EMAIL_PER_WINDOW": "4",
+        }
+    )
+    _, h = guest(client)
+    enter(client, "register", h)
+    _, h = guest(client)
+    attacker = {**h, "X-Forwarded-For": "203.0.113.9"}
+    statuses = [
+        send(client, "login", attacker, email=EMAIL, password="a wrong password").status_code
+        for _ in range(8)
+    ]
+    assert statuses == [401] * 2 + [429] * 6
+    owner = {**h, "X-Forwarded-For": "198.51.100.7"}
+    assert send(client, "login", owner, **CREDENTIALS).status_code == 200
+
+
 async def test_accounts_have_their_own_search_allowance(make_client: Make):
     client = make_client({"RATE_LIMIT_GUEST_PER_HOUR": "1", "RATE_LIMIT_USER_PER_HOUR": "3"})
     _, h = guest(client)
