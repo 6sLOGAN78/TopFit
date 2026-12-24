@@ -1,9 +1,10 @@
 # Accessibility and layout audit (web)
 
 - **Date:** 2026-12-24
-- **Tested commit:** `aa356f3`
+- **Tested commit:** `4d86b08`
 - **Command:** `make web-a11y` (or `npm run test:a11y` in `web/`). First time: `npx playwright install chromium`.
-- **Result:** 434 of 434 tests passed. No exceptions and no `test.fixme`.
+- **Result:** 459 of 460 tests passed in the full run. No exceptions and no `test.fixme`.
+- **The failed test:** "views and opens, search, refused" waits 5 s for the job page to open. The local web server took 4.97 s to answer that one request, so the page opened too late. The cause of the delay is not known. Repeated 15 times on the same build, the test passed every time.
 
 This is an automated check of the cases below. It is not a conformance claim; see [Limits](#limits).
 
@@ -37,11 +38,13 @@ This is an automated check of the cases below. It is not a conformance claim; se
 | `/chat` | new, streamed reply with jobs, degraded ranking, model unavailable, interrupted | 30 | 10 | 20 |
 | `/profile` | memories, no memories, delete-memory dialog | 18 | 6 | 8 |
 | `/jobs/[id]` | match from a search, match from the profile, guest, closed, not found, loading, error | 42 | 14 | 28 |
-| **Total** | 32 states | **192** | **64** | **124** |
+| `/about` | page | 6 | 2 | 4 |
+| `/privacy` | page | 6 | 2 | 4 |
+| **Total** | 34 states | **204** | **68** | **132** |
 
 The delete-memory dialog is walked in the dialog tests instead.
 
-The other 54 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets (20), chat layout (2), and skip then undo with a fast and a slow reply (2): focus goes to Undo after the dialog closes, and back to the card after Undo; and views and opens on search and the feed, recorded or refused (4): a refused tracking request leaves the list, the links and the session alone.
+The other 56 tests: menu at 360 px (2), City and Add filter popovers with axe (4), five dialogs at two widths and two themes with axe and overflow (20), 44 px targets, the footer links included (22), chat layout (2), and skip then undo with a fast and a slow reply (2): focus goes to Undo after the dialog closes, and back to the card after Undo; and views and opens on search and the feed, recorded or refused (4): a refused tracking request leaves the list, the links and the session alone.
 
 ## Results
 
@@ -61,6 +64,10 @@ The other 54 tests: menu at 360 px (2), City and Add filter popovers with axe (4
 | `/profile` | dark | 0 | none | pass | pass |
 | `/jobs/[id]` | light | 0 | none | pass | pass |
 | `/jobs/[id]` | dark | 0 | none | pass | pass |
+| `/about` | light | 0 | none | pass | pass |
+| `/about` | dark | 0 | none | pass | pass |
+| `/privacy` | light | 0 | none | pass | pass |
+| `/privacy` | dark | 0 | none | pass | pass |
 
 Chat layout: the jobs pane is beside the transcript at 1280 px and below the composer at 360 px, where the focused composer and Send are in view and uncovered.
 
