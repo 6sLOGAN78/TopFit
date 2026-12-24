@@ -91,14 +91,14 @@
       {
         "purpose": "agent_turn",
         "when": "You send a chat message",
-        "sends": "Your message, recent messages and a summary of older ones, what chat remembered, your preferences, and from your profile your headline, level, years of experience, roles, skills and location. Not your resume text",
+        "sends": "Your message, recent messages and a summary of older ones, what chat remembered, your preferences, and from your profile your headline, level, years of experience, roles, skills and location. If you ask about your saved jobs, those too. Not your resume text",
         "noCollection": true,
         "active": true
       },
       {
         "purpose": "memory_extract",
         "when": "After a chat message, to remember what you told us",
-        "sends": "That one message",
+        "sends": "That one message, and what chat remembered before, so that a newer wish can replace an older one",
         "noCollection": true,
         "active": true
       },

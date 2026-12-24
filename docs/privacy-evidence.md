@@ -1,6 +1,6 @@
 # Evidence for /about and /privacy
 
-Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378d17`. Paths under `services/`, `search/`, `llm/`, `agent/`, `worker/` and `api/` are in `backend/ranker/`.
+Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378d17`; the account, memory and chat rows on the same day at the end of Phase 7. Paths under `services/`, `search/`, `llm/`, `agent/`, `worker/` and `api/` are in `backend/ranker/`.
 
 - **Test** means `backend/tests/test_site_facts.py` fails when the code and `web/src/content/site-facts.json` disagree.
 - **Code read** means nothing watches it. Check it again when that file changes.
@@ -13,10 +13,16 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | Every table with user data is listed | `services/erasure.py:12` `OWNED_TABLES` | Test, plus the schema inventory in `test_erase_guest.py` |
 | No other table holds user data, except the three named as unowned | `backend/migrations/versions/` | Test: a new table fails until it is listed |
 | Opening any page creates a guest | `web/src/app/providers.tsx:45`, `services/sessions.py:49` | Code read |
+| An account adds the email address and an argon2id hash of the password | `0017_accounts.py`, `services/accounts.py` | Code read, and `test_accounts.py` |
+| The email address is not verified and no email is sent. A forgotten password cannot be reset | No mail library or mail setting in the repository | Code read |
+| Signing in moves the guest's data to the account; signing in or out replaces the session cookie | `services/accounts.py` `_merge`, `api/auth.py` | `test_accounts.py` |
+| Sign-in attempts are counted per address and per email, both as keyed hashes | `search/ratelimit.py` `check_login_limit` | Code read |
 | The resume file is read in memory and not stored. Its text is kept | `services/resume_files.py:35`, `services/profiles.py:93` | Code read, and `test_resume_files.py` |
 | Profile, preferences, and the vectors made from the profile and from saves and skips | `0010_profiles.py`, `0015_feedback_vector.py` | Code read of the columns |
 | Chat messages, titles and summaries | `0014_chat_memory.py`, `agent/context.py:251` | Code read of the columns |
-| Memories. A deleted one leaves a key without its text. The message it came from stays | `services/memory.py:329` | Code read |
+| Memories. A deleted one leaves a key without its text. The message it came from stays | `services/memory.py` `delete_memory` | Code read |
+| A replaced memory is kept, unused and not listed, until the newer one is deleted | `services/memory.py` `add_memory` | `test_memory_supersede.py` |
+| A profile built in chat holds only what the user said there; a level can be estimated from the years | `agent/intent.py` `stated_profile`, `agent/tools.py` `_profile` | `test_chat_tools.py` |
 | Saves, skips and their undo; opened jobs | `0012_feedback.py`, `services/interactions.py` `record` | Code read of the columns |
 | Seen jobs: search, job, position, time | `0016_job_impressions.py` | Code read of the columns |
 | Search words, filters and results, including searches that chat makes | `search/service.py:87`, `agent/tools.py` `_search` | Code read |
@@ -50,6 +56,7 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | Claim | Where | Checked by |
 |---|---|---|
 | The AI provider is OpenRouter, with Claude Sonnet 5.5 for chat and Claude Haiku 5.5 for small calls | `settings.py:26` defaults to Anthropic and also supports OpenRouter | **Owner: confirmed on production in Phase 5, recheck in 06-12** |
+| The account's email address and password are never sent to a model | No `email` or `password_hash` in any query under `agent/`, `llm/`, `services/memory_extraction.py` or `services/profiles.py` | Code read |
 | Every kind of model call about a user is listed with what it sends | `services/profiles.py:60`, `services/memory_extraction.py:124`, `agent/context.py:278`, `agent/loop.py:437`, `search/parse.py:758`, `services/rerank.py:94` | Test for the list, code read for what is sent |
 | Search words can go to a model: what the rules could not place, plus numbers | `search/parse.py:629` `_fallback_input` | Code read |
 | Resume, chat and search word calls ask OpenRouter for providers that do not collect prompts. Jev is called without that request | `llm/providers/openrouter.py:243`, `:369`, `search/parse.py` `private=` | Test |

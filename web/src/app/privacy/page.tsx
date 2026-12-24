@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 // The groups are in site-facts.json, where a test compares them with the database tables.
 const STORED: Record<string, [name: string, what: string]> = {
   guest: [
-    "Your guest ID",
-    "A random ID with the date it was made. Opening any page creates one. There are no accounts.",
+    "Your ID, and your account if you make one",
+    "A random ID with the date it was made. Opening any page creates one. If you create an account, we add your email address and a scrambled form of your password (a hash), never the password itself.",
   ],
   profile: [
     "Resume text, profile and preferences",
@@ -34,7 +34,7 @@ const STORED: Record<string, [name: string, what: string]> = {
   chat: ["Chats", "Your messages, the replies, and summaries of long chats."],
   memories: [
     "Memories",
-    "Facts and preferences that chat picked up from your messages. You can see them on your profile page.",
+    "Facts and preferences that chat picked up from your messages. You can see the current ones on your profile page. When you change your mind, the old memory is replaced: we no longer use or show it, but we keep it until you delete the newer one.",
   ],
   system: [
     "Technical records",
@@ -52,9 +52,10 @@ export default function Privacy() {
       summary={
         <>
           <p>
-            You use TopFit as a guest. We store your resume text, profile,
-            searches, chats and saved jobs under a random ID, and a cookie links
-            your browser to it.
+            You can use TopFit as a guest or with an account. We store your
+            resume text, profile, searches, chats and saved jobs under a random
+            ID, and a cookie links your browser to it. An account adds your
+            email address and password, so that you can sign in elsewhere.
           </p>
           <p>
             <strong>
@@ -66,26 +67,27 @@ export default function Privacy() {
           </p>
           <p>
             You can delete everything on your{" "}
-            <TextLink href="/profile">profile page</TextLink>, but only while
-            your browser still has the cookie.
+            <TextLink href="/profile">profile page</TextLink>. As a guest, you
+            can do that only while your browser still has the cookie.
           </p>
         </>
       }
     >
       <Section title="What we store">
         <Terms rows={facts.storedData.map(({ id }) => STORED[id])} />
-        <p>Three more things are not linked to your guest ID:</p>
+        <p>Three more things are not linked to your ID:</p>
         <List>
           <li>
             <strong>Counters against misuse.</strong> We count requests per
-            internet address. The database holds a coded form of the address (a
-            keyed hash), not the address itself.
+            internet address, and sign-in attempts also per email address. The
+            database holds a coded form of them (a keyed hash), not the
+            addresses themselves.
           </li>
           <li>
             <strong>AI answers about search words.</strong> If a search runs
-            before your guest ID exists, we may keep the filters that the AI
-            read from it. They are stored under a code computed from the words
-            (a hash), without the words or an owner.
+            before your ID exists, we may keep the filters that the AI read from
+            it. They are stored under a code computed from the words (a hash),
+            without the words or an owner.
           </li>
           <li>
             <strong>Server logs.</strong> They hold the page address, the time
@@ -106,6 +108,10 @@ export default function Privacy() {
           </li>
           <li>Chats are kept so that you can continue them.</li>
           <li>
+            Your email address is only used to sign you in. We do not send email
+            and do not check that the address is yours.
+          </li>
+          <li>
             Counters, technical records and logs protect the site, limit what we
             spend on AI, and help us fix errors.
           </li>
@@ -123,7 +129,8 @@ export default function Privacy() {
           {noCollection
             ? `For all of these we ask ${ai.provider} to use only providers that do not collect the text. `
             : null}
-          We never send your guest ID.
+          We never send your ID, and never the email address or password of your
+          account.
         </p>
         <p>
           The search settings may offer a second model, Jev by TypeSafe AI. Only
@@ -168,16 +175,17 @@ export default function Privacy() {
           <strong>
             If you never come back, your data stays without a time limit.
           </strong>{" "}
-          We do not remove inactive guests automatically today. After{" "}
-          {retention.sessionDays} days, or if you clear your cookies, nobody can
-          open your data any more,{" "}
-          <strong>and you can no longer delete it yourself.</strong> If you are
-          done with TopFit, delete your data first.
+          We do not remove inactive users automatically today. After{" "}
+          {retention.sessionDays} days, or if you clear your cookies, a guest’s
+          data cannot be opened any more,{" "}
+          <strong>and you can no longer delete it yourself.</strong> With an
+          account you can sign in again, but not if you forget the password: we
+          cannot reset it. If you are done with TopFit, delete your data first.
         </p>
         <Terms
           rows={[
             [
-              "Resume text, profile, preferences, saves, skips, chats and memories",
+              "Account, resume text, profile, preferences, saves, skips, chats and memories",
               "Until you delete them. Technical records of AI calls also stay until you delete all your data.",
             ],
             [
@@ -225,17 +233,17 @@ export default function Privacy() {
         <List>
           <li>
             <strong>Delete all my data</strong> removes everything linked to
-            your guest ID at once, including chats and memories. You cannot undo
-            it.
+            your ID at once, including your account, chats and memories. You
+            cannot undo it.
           </li>
           <li>
             <strong>Delete resume text</strong> removes only that text. The
             profile made from it stays.
           </li>
           <li>
-            <strong>Delete</strong> next to a memory removes that memory. The
-            chat message it came from stays, and so does a code without the
-            text, so that we do not learn it again.
+            <strong>Delete</strong> next to a memory removes that memory and the
+            older ones it replaced. The chat message it came from stays, and so
+            does a code without the text, so that we do not learn it again.
           </li>
         </List>
         <p>
@@ -246,8 +254,8 @@ export default function Privacy() {
         <List>
           <li>what we spent on AI each month, as one total for all users;</li>
           <li>
-            the counters per internet address, the AI answers about search words
-            and the server logs described above;
+            the counters against misuse, the AI answers about search words and
+            the server logs described above;
           </li>
           <li>
             encrypted backups made before the deletion, for the time given
@@ -270,7 +278,7 @@ export default function Privacy() {
           rows={[
             [
               "rk_session",
-              `Links your browser to your guest ID. Lasts ${retention.sessionDays} days and is not renewed.`,
+              `Links your browser to your ID. Lasts ${retention.sessionDays} days and is not renewed. Signing in or out replaces it.`,
             ],
             [
               "rk_gid",

@@ -53,7 +53,8 @@ export default function About() {
           <p>
             TopFit collects tech jobs from public sources and puts the ones that
             fit you first. You can search, upload a resume, or chat. You do not
-            need an account.
+            need an account, but with one you can use your profile on another
+            device.
           </p>
           <p>
             The order comes from fixed rules with the weights shown below. There
@@ -165,7 +166,10 @@ export default function About() {
       <Section title="Where AI is used">
         <List>
           <li>Reading your resume, if you upload one.</li>
-          <li>Chat, and remembering what you tell it.</li>
+          <li>
+            Chat: it finds, compares and saves jobs, builds a profile from what
+            you say, and remembers what you tell it.
+          </li>
           <li>Reading words in a search that our rules do not understand.</li>
           <li>Filling in missing details of a job, such as its level.</li>
         </List>
