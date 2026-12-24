@@ -136,7 +136,7 @@
 ### Accounts and Security (SEC)
 
 - [x] **SEC-01** [MVP]: First visit creates a guest user with a signed httpOnly session cookie; web and API share one registrable custom domain so the cookie works in production
-- [ ] **SEC-02**: User can register and log in with email + password (argon2id); registering keeps the guest's data
+- [x] **SEC-02**: User can register and log in with email + password (argon2id); registering keeps the guest's data
 - [x] **SEC-03** [MVP]: State-changing requests are CSRF-protected; security headers (CSP, HSTS, etc.) are set; CORS allows only the web origin
 - [x] **SEC-04** [MVP]: Rate limits (guest: 20 chat messages/day, 60 searches/hour; signed-in: 100/day, 300/hour) are enforced with a Postgres-backed counter and return 429 in the standard error shape
 - [x] **SEC-05** [MVP]: User can delete all their data; a test verifies zero rows remain in every user-linked table
@@ -297,7 +297,7 @@ Deferred. Tracked but not in the current roadmap.
 | UI-14 | Phase 8 | Pending |
 | UI-15 | Phase 6 | Complete |
 | SEC-01 | Phase 4 | Complete |
-| SEC-02 | Phase 7 | Pending |
+| SEC-02 | Phase 7 | Complete |
 | SEC-03 | Phase 4 | Complete |
 | SEC-04 | Phase 3 | Verified |
 | SEC-05 | Phase 4 | Complete |

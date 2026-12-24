@@ -1,6 +1,6 @@
 # Phase 7 launch evidence
 
-**Status:** live since 2026-12-24 with the owner's approval. **Open:** nobody has signed up on the live site yet.
+**Status:** live since 2026-12-24 with the owner's approval.
 
 ## Local checks (2026-12-24)
 
@@ -37,8 +37,8 @@
 
 ## Open
 
-- **Sign-up, log-in and data merge on the live site.** They pass in the tests. The live check needs a person,
-  because the assistant may not create accounts or type passwords there.
+- **Log-in that merges a second guest session** was not tried live. Sign-up was: the owner did it, and the guest's data was kept.
+- **Region labels ignore the job title.** "Senior/Lead Python Engineer - Remote (UK)" is shown as "India OK".
 - When a wish fits no search setting, chat can still say "nothing was saved", although it is remembered.
 - One sign-in limit counts per email address, so someone with at least five IPv4 addresses could block
   one account's sign-in for 15 minutes. Accepted: the same limit stops password guessing from many addresses.
