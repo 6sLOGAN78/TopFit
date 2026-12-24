@@ -1,0 +1,127 @@
+{
+  "lastUpdated": "2026-12-24",
+  "repositoryUrl": "https://github.com/6sLOGAN78/TopFit",
+  "features": {
+    "backups": false,
+    "hackerNews": false
+  },
+  "sources": [
+    { "key": "greenhouse", "name": "Greenhouse" },
+    { "key": "lever", "name": "Lever" },
+    { "key": "ashby", "name": "Ashby" },
+    { "key": "internshala", "name": "Internshala" },
+    { "key": "arbeitnow", "name": "Arbeitnow" },
+    { "key": "remotive", "name": "Remotive" },
+    { "key": "remoteok", "name": "RemoteOK" },
+    { "key": "jobicy", "name": "Jobicy" },
+    { "key": "hn", "name": "Hacker News" }
+  ],
+  "sourceChecksPerDay": 2,
+  "closing": {
+    "missedChecks": 2,
+    "recentOnlySources": ["remoteok", "jobicy"],
+    "recentOnlyDays": 30,
+    "recentOnlyUnseenDays": 14,
+    "hackerNewsDays": 45
+  },
+  "ranking": {
+    "candidatesPerSearch": 100,
+    "rrfK": 60,
+    "pagePool": 100,
+    "companyCap": 2,
+    "companyCapTop": 10,
+    "mmrLambda": 0.8,
+    "useFeedbackVector": true,
+    "aiRerank": false,
+    "weights": {
+      "sem": 0.22,
+      "lex": 0.08,
+      "skill": 0.2,
+      "role": 0.12,
+      "seniority": 0.1,
+      "location": 0.08,
+      "salary": 0.05,
+      "recency": 0.05,
+      "pref": 0.05,
+      "feedback": 0.05
+    }
+  },
+  "retention": {
+    "sessionDays": 30,
+    "searchCookieDays": 30,
+    "searchLogDays": 90,
+    "searchLogMinDays": 7,
+    "openedJobDays": 90,
+    "finishedTaskDays": 30,
+    "counterDays": 2,
+    "backupDays": 31,
+    "backupKeepsNewest": true,
+    "serverLogMegabytes": 50
+  },
+  "storedData": [
+    { "id": "guest", "tables": ["users", "sessions"] },
+    { "id": "profile", "tables": ["user_profiles"] },
+    { "id": "searches", "tables": ["search_logs", "job_impressions"] },
+    { "id": "feedback", "tables": ["interactions", "job_state"] },
+    { "id": "chat", "tables": ["conversations", "messages"] },
+    {
+      "id": "memories",
+      "tables": ["user_memories", "memory_effects", "memory_source_guards"]
+    },
+    { "id": "system", "tables": ["llm_calls", "tasks", "rerank_cache"] }
+  ],
+  "unownedTables": [
+    "rate_limit_counters",
+    "llm_enrichment_cache",
+    "llm_monthly_spend"
+  ],
+  "ai": {
+    "provider": "OpenRouter",
+    "chatModel": "Claude Sonnet 5.5",
+    "smallModel": "Claude Haiku 5.5",
+    "userPurposes": [
+      {
+        "purpose": "resume_parse",
+        "when": "You upload a resume",
+        "sends": "The text of your resume, including any name, email address or phone number in it",
+        "noCollection": true,
+        "active": true
+      },
+      {
+        "purpose": "agent_turn",
+        "when": "You send a chat message",
+        "sends": "Your message, recent messages and a summary of older ones, what chat remembered, your preferences, and from your profile your headline, level, years of experience, roles, skills and location. Not your resume text",
+        "noCollection": true,
+        "active": true
+      },
+      {
+        "purpose": "memory_extract",
+        "when": "After a chat message, to remember what you told us",
+        "sends": "That one message",
+        "noCollection": true,
+        "active": true
+      },
+      {
+        "purpose": "conversation_summary",
+        "when": "A chat gets long",
+        "sends": "Your older messages, the last summary and what chat remembered",
+        "noCollection": true,
+        "active": true
+      },
+      {
+        "purpose": "query_parse",
+        "when": "You type a search that our own rules cannot fully read",
+        "sends": "The words and numbers our rules could not place, which can be most of your search",
+        "noCollection": false,
+        "active": true
+      },
+      {
+        "purpose": "guest_rerank",
+        "when": "Switched off: scoring how well jobs fit you",
+        "sends": "Parts of your profile and your search",
+        "noCollection": false,
+        "active": false
+      }
+    ]
+  }
+}
