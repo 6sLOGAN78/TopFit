@@ -23,6 +23,7 @@ services:
     env_file: .env
     environment:
       RATE_LIMIT_TRUST_XFF: "true"
+      EMBED_THREADS: "1"  # wins over .env; see docs/evals/load-test.md
     init: true
     restart: unless-stopped
     mem_limit: 1g
@@ -40,6 +41,8 @@ services:
     image: ghcr.io/${GHCR_OWNER}/ranker-api:${IMAGE_TAG:-main}
     command: ["python", "-m", "ranker.worker"]
     env_file: .env
+    environment:
+      EMBED_THREADS: "1"
     init: true
     restart: unless-stopped
     stop_grace_period: 10s

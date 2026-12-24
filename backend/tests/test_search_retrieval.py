@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
@@ -136,6 +137,58 @@ async def test_workers_recheck_generation(engine: AsyncEngine, monkeypatch: pyte
         assert jid in await _compare(peer, "zircon")
     finally:
         await peer.dispose()
+
+
+async def _found(engine: AsyncEngine, q: str, filters: SearchFilters | None = None) -> set[int]:
+    settings = get_settings().model_copy(update={"search_index_max_stale_s": 300})
+    page = await search(engine, FakeEmbedder(), None, settings, SearchRequest(q=q, filters=filters))
+    return {item.id for item in page.items}
+
+
+async def test_old_index_serves_while_jobs_change(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+):
+    closing, moving, staying = [
+        await add_job(engine, title="Cobalt Engineer", city="Pune", company=f"C{i}")
+        for i in range(3)
+    ]
+    await retrieval.warm(engine)
+    added = await add_job(engine, title="Cobalt Engineer", city="Pune", company="New")
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE jobs SET status='expired' WHERE id=:j"), {"j": closing})
+        await conn.execute(
+            text("UPDATE jobs SET city='Delhi',cities='{Delhi}' WHERE id=:j"), {"j": moving}
+        )
+    async with engine.begin() as conn:
+        assert await retrieval.checked(conn) is None
+        assert await retrieval.checked(conn, 300) is retrieval.current(engine)
+    pune = SearchFilters(cities=["Pune"])
+    # The closed job and the one that moved away are gone at once. The new one has to wait.
+    assert await _found(engine, "cobalt", pune) == {staying}
+    await retrieval.warm(engine)
+    assert await _found(engine, "cobalt", pune) == {staying, added}
+
+
+async def test_old_index_is_dropped_when_it_cannot_be_renewed(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+):
+    clock = 1000.0
+    monkeypatch.setattr(retrieval, "time", SimpleNamespace(monotonic=lambda: clock))
+    await add_job(engine, title="Cobalt Engineer")
+    await retrieval.warm(engine)
+    clock += 5000
+    await retrieval.warm(engine)  # nothing changed, so the old index is confirmed again
+    added = await add_job(engine, title="Cobalt Engineer", company="New")
+
+    async def fail(*args: object):
+        raise RuntimeError("unavailable")
+
+    monkeypatch.setattr(retrieval, "load_postings", fail)
+    clock += 299
+    await retrieval.warm(engine)
+    assert added not in await _found(engine, "cobalt")
+    clock += 1
+    assert added in await _found(engine, "cobalt")
 
 
 def test_exact_salary_floor_prunes_like_sql():

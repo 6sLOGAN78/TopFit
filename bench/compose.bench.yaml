@@ -68,7 +68,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       COOKIE_SECURE: "false"
       EMBEDDER: fastembed
-      EMBED_THREADS: "2"
+      EMBED_THREADS: "1"
       LOG_LEVEL: INFO  # as in production; also reports the index rebuild time
       RATE_LIMIT_ENABLED: "false"
       LLM_PROVIDER: fake

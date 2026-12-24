@@ -26,7 +26,9 @@ COPY ranker ./ranker
 COPY config ./config
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
+# NumPy only multiplies small matrices here, and idle BLAS threads would spin on the shared CPUs.
 ENV PATH=/opt/venv/bin:$PATH \
+    OPENBLAS_NUM_THREADS=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     CONFIG_DIR=/app/config \

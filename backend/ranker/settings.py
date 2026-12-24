@@ -18,7 +18,8 @@ class Settings(BaseSettings):
     public_hostname: str = ""
     embedder: Literal["fastembed", "fake"] = "fastembed"
     embed_model: str = "BAAI/bge-small-en-v1.5"
-    embed_threads: int = 2
+    # More threads spin between short calls and slow every search on a small server.
+    embed_threads: int = 1
     log_level: str = "INFO"
     worker_heartbeat_seconds: float = 30.0
     task_poll_seconds: float = 2.0
@@ -40,6 +41,8 @@ class Settings(BaseSettings):
     # 3 s: Haiku via OpenRouter p95 2.8 s; 1.2 s cancelled 52/53 calls (docs/evals/query-parse.md)
     parse_fallback_timeout_seconds: float = 3.0
     search_projection: bool = True
+    # How long search may use an index that jobs have changed since. 0 = never.
+    search_index_max_stale_s: int = 300
     rate_limit_enabled: bool = True
     rate_limit_guest_per_hour: int = 60
     rate_limit_ip_per_hour: int = 300

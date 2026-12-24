@@ -60,7 +60,7 @@ def _check_configs() -> list[str]:
 def main() -> int:
     model = os.environ.get("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
     try:
-        threads = int(os.environ.get("EMBED_THREADS", "2"))
+        threads = int(os.environ.get("EMBED_THREADS", "1"))
         embedder = FastEmbedEmbedder(model, threads)
         dim = len(embedder.embed(["selfcheck"])[0])
         if dim != EMBED_DIM:

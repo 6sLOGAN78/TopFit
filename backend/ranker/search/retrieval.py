@@ -2,9 +2,15 @@
 
 The index never supplies a result row. SQL rechecks every candidate, scores
 both legs, fuses, and hydrates in the same repeatable-read transaction.
+
+While jobs change, search keeps the previous index until the next one is ready, because the
+SQL path is many times slower. Closed jobs still cannot appear, and filters stay exact. A job
+that is new or was edited may be missing until then. If no index could be confirmed or built
+for ``max_stale`` seconds, search returns to SQL.
 """
 
 import asyncio
+import math
 import time
 from collections import defaultdict
 from dataclasses import dataclass
@@ -24,6 +30,8 @@ from ranker.search.postings import Postings, load_postings
 
 log = structlog.get_logger(__name__)
 _MAX_ROWS = 60000
+_REFRESH_S = 15
+_REFRESH_MAX_S = 60
 _REV = text("SELECT revision FROM search_generation WHERE singleton")
 _ROWS = text("""
 SELECT id, vector_send(embedding), city, cities, remote_type, seniority, employment_type,
@@ -194,6 +202,8 @@ async def _load(conn: AsyncConnection, revision: UUID) -> Projection:
 
 _cache: WeakKeyDictionary[AsyncEngine, Projection] = WeakKeyDictionary()
 _locks: WeakKeyDictionary[AsyncEngine, asyncio.Lock] = WeakKeyDictionary()
+# When the cached index was last known to match the jobs table (monotonic seconds).
+_confirmed: WeakKeyDictionary[AsyncEngine, float] = WeakKeyDictionary()
 
 
 def current(engine: AsyncEngine) -> Projection | None:
@@ -207,17 +217,21 @@ async def warm(engine: AsyncEngine) -> None:
         return
     async with lock:
         try:
+            asked = time.monotonic()
             async with engine.begin() as conn:
                 await conn.execute(
                     text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 )
                 revision = (await conn.execute(_REV)).scalar_one_or_none()
                 old = current(engine)
+                if old and old.revision == revision:
+                    _confirmed[engine] = asked
                 if revision is None or (old and old.revision == revision):
                     return
                 started = time.monotonic()
                 projection = await _load(conn, revision)
             _cache[engine] = projection
+            _confirmed[engine] = asked
             log.info(
                 "projection_ready", rows=len(projection.ids), seconds=time.monotonic() - started
             )
@@ -226,12 +240,17 @@ async def warm(engine: AsyncEngine) -> None:
 
 
 async def refresh(engine: AsyncEngine) -> None:
+    pause = float(_REFRESH_S)
     while True:
-        await asyncio.sleep(15)
+        await asyncio.sleep(pause)
+        started = time.monotonic()
         await warm(engine)
+        # During a long import every index is out of date at once, so a slow build gets a rest.
+        pause = min(_REFRESH_MAX_S, max(_REFRESH_S, 2 * (time.monotonic() - started)))
 
 
-async def checked(conn: AsyncConnection) -> Projection | None:
+async def checked(conn: AsyncConnection, max_stale: float = 0) -> Projection | None:
+    """The index to use in this transaction, or None for plain SQL."""
     projection = current(conn.engine)
     if projection is None:
         return None
@@ -242,4 +261,7 @@ async def checked(conn: AsyncConnection) -> Projection | None:
     except Exception as exc:
         log.warning("projection_check_failed", error_type=type(exc).__name__)
         return None
-    return projection if revision == projection.revision else None
+    if revision == projection.revision:
+        return projection
+    age = time.monotonic() - _confirmed.get(conn.engine, -math.inf)
+    return projection if revision is not None and age < max_stale else None

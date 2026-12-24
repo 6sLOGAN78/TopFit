@@ -492,7 +492,7 @@ async def search(
     spread_guest = not personal and options.apply_signals and cfg.diversity.mmr_lambda < 1
     async with engine.begin() as conn:
         projection = (
-            await retrieval.checked(conn)
+            await retrieval.checked(conn, settings.search_index_max_stale_s)
             if settings.search_projection and ret.vector_mode == "exact"
             else None
         )

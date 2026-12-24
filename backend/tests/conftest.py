@@ -8,6 +8,8 @@ os.environ.setdefault("EMBEDDER", "fake")
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("COOKIE_SECURE", "true")
 os.environ.setdefault("LLM_PROVIDER", "fake")
+# Tests add jobs and search at once. test_search_retrieval.py covers the allowance itself.
+os.environ.setdefault("SEARCH_INDEX_MAX_STALE_S", "0")
 
 import pytest
 from alembic import command
