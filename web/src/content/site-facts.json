@@ -113,7 +113,7 @@
         "purpose": "query_parse",
         "when": "You type a search that our own rules cannot fully read",
         "sends": "The words and numbers our rules could not place, which can be most of your search",
-        "noCollection": false,
+        "noCollection": true,
         "active": true
       },
       {

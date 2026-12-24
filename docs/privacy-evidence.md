@@ -41,8 +41,8 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | Claim | Where | Checked by |
 |---|---|---|
 | App logs hold the path, status and time, not the address, the search words or the text | `observability.py:230`, `:139` | Code read, and `test_logging_redaction.py` |
-| Caddy keeps no log of normal requests | `deploy/Caddyfile` has no `log` | Local run of `caddy:2.11.9-alpine`: a normal request left no line |
-| **When the app does not answer, Caddy logs the visitor's address and the full link, search words included.** Cookies are redacted | Caddy default `http.log.error` | Same run with the app down: `remote_ip` and `?q=` were in the line |
+| Caddy keeps no log of normal requests | `deploy/Caddyfile` has no `log` for the site | Local run of `caddy:2.11.9-alpine`: a normal request left no line |
+| When the app does not answer, Caddy logs the path, status and error, not the address, the query or any header | `deploy/Caddyfile` `log` filter | Local run of `caddy:2.11.9-alpine` with the app down, with search words in the link and in `Referer`: none were in the line |
 | At most the newest 50 MB per service | `deploy/bootstrap.sh:115` | Test |
 
 ## Who else receives it
@@ -52,7 +52,7 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | The AI provider is OpenRouter, with Claude Sonnet 5.5 for chat and Claude Haiku 5.5 for small calls | `settings.py:26` defaults to Anthropic and also supports OpenRouter | **Owner: confirmed on production in Phase 5, recheck in 06-12** |
 | Every kind of model call about a user is listed with what it sends | `services/profiles.py:60`, `services/memory_extraction.py:124`, `agent/context.py:278`, `agent/loop.py:437`, `search/parse.py:758`, `services/rerank.py:94` | Test for the list, code read for what is sent |
 | Search words can go to a model: what the rules could not place, plus numbers | `search/parse.py:629` `_fallback_input` | Code read |
-| Resume and chat calls ask OpenRouter for providers that do not collect prompts. **Search words are sent without that request** | `llm/providers/openrouter.py:243`, `:369`, `search/parse.py:770` | Test |
+| Resume, chat and search word calls ask OpenRouter for providers that do not collect prompts. Jev is called without that request | `llm/providers/openrouter.py:243`, `:369`, `search/parse.py` `private=` | Test |
 | Answers about search words are cached under a hash, only for a search without a guest. "Delete all my data" leaves them | `search/parse.py:749`, `:772` | Code read |
 | Jev is used only when it is offered and chosen | `settings.py:37`, `search/parse.py:740` | Code read |
 | Model reranking is off, so profiles are not sent for scoring | `backend/config/ranking.yaml` `rerank.enabled` | Test |

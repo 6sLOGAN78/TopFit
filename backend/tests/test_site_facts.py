@@ -161,8 +161,9 @@ def _calls() -> list[tuple[str, bool, bool]]:
             )
             private = args.get("private")
             # run_tools always asks the provider not to collect.
+            # Search words: true for our own model, not for Jev, which the page says.
             no_collection = node.func.attr == "run_tools" or (
-                isinstance(private, ast.Constant) and private.value is True
+                private is not None and ast.unparse(private) in {"True", "provider == 'haiku'"}
             )
             out.append((_purpose(args["purpose"], tree), has_user, no_collection))
     return out

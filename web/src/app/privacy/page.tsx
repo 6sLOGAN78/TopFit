@@ -45,7 +45,7 @@ const STORED: Record<string, [name: string, what: string]> = {
 export default function Privacy() {
   const { ai, features, retention } = facts;
   const active = ai.userPurposes.filter((p) => p.active);
-  const open = active.filter((p) => !p.noCollection);
+  const noCollection = active.every((p) => p.noCollection);
   return (
     <InfoPage
       title="Privacy"
@@ -88,13 +88,8 @@ export default function Privacy() {
             (a hash), without the words or an owner.
           </li>
           <li>
-            <strong>Server logs.</strong> Normally they hold the page address
-            without your search words, the time and the result.{" "}
-            <strong>
-              If our app does not answer a request, the log entry also holds
-              your internet address and the full link, including any search
-              words in it.
-            </strong>
+            <strong>Server logs.</strong> They hold the page address, the time
+            and the result, but not your search words or your internet address.
           </li>
         </List>
       </Section>
@@ -125,17 +120,15 @@ export default function Privacy() {
         </p>
         <Terms rows={active.map((p) => [p.when, `${p.sends}.`])} />
         <p>
-          For resumes and chat we ask {ai.provider} to use only providers that
-          do not collect the text.{" "}
-          {open.length ? (
-            <strong>We do not ask this for search words.</strong>
-          ) : null}{" "}
+          {noCollection
+            ? `For all of these we ask ${ai.provider} to use only providers that do not collect the text. `
+            : null}
           We never send your guest ID.
         </p>
         <p>
           The search settings may offer a second model, Jev by TypeSafe AI. Only
           if you choose it, your search words go to Jev, also through{" "}
-          {ai.provider}.
+          {ai.provider}, but without that request.
         </p>
         {features.hackerNews ? (
           <p>

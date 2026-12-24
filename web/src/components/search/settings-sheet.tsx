@@ -254,8 +254,8 @@ function Deletion({ account, done }: { account: boolean; done: () => void }) {
         <SheetTitle>{title}?</SheetTitle>
         <SheetDescription>
           {account
-            ? "This permanently removes your resume text, profile, preferences, search history, feedback and saved jobs. You cannot undo this."
-            : "This permanently removes the extracted text. Your profile, preferences and saved jobs will remain."}
+            ? "This removes your resume text, profile, preferences, searches, chats, memories and saved jobs. You cannot undo this. The privacy page says what stays."
+            : "This removes the extracted text. Your profile, preferences and saved jobs will remain."}
         </SheetDescription>
         {account && (
           <label className="grid gap-2">

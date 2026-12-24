@@ -64,7 +64,11 @@ it("explains every stored group and every active use of the AI provider", () => 
   for (const { when, sends, active } of facts.ai.userPurposes)
     expect(page.includes(when) && page.includes(sends)).toBe(active);
   expect(page).toContain(facts.ai.provider);
-  expect(page).toContain("We do not ask this for search words.");
+  expect(page).toContain("use only providers that do not collect the text");
+  expect(page).toContain("but without that request");
+  cleanup();
+  facts.ai.userPurposes.find((p) => p.active)!.noCollection = false;
+  expect(text(<Privacy />)).not.toContain("do not collect the text");
 });
 
 it("takes every period from the facts", () => {

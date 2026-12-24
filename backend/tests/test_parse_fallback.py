@@ -82,6 +82,7 @@ async def test_fallback_fills_city_then_second_call_is_cached(engine: AsyncEngin
     # only the residue goes to the model, wrapped as untrusted data
     sent = haiku.calls[0]["messages"][0]["content"]
     assert sent == "<query>whitefield</query>"
+    assert haiku.calls[0]["private"] is True  # asks for providers that do not collect it
     p2 = await _parse(engine, gw, st)
     assert len(haiku.calls) == 1
     assert p.fallback == "model" and p2.fallback == "cache_hit"
@@ -104,6 +105,7 @@ async def test_jev_selected_per_request_and_cached_separately(engine: AsyncEngin
     assert p.filters.cities == ["Bengaluru"]
     assert len(jev.calls) == 1 and haiku.calls == []
     assert jev.calls[0]["model"] == "typesafe/jev-router"
+    assert jev.calls[0]["private"] is False
     h = await _parse(engine, gw, st, model="haiku")
     assert h.filters.cities == ["Pune"] and len(haiku.calls) == 1
 

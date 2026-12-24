@@ -107,3 +107,7 @@ Set the flag and `lastUpdated` in `site-facts.json`, deploy, and only then switc
 - The page text has not been read by a lawyer.
 
 ## Self-Check: PASSED
+
+## After the merge (orchestrator)
+
+Three findings were fixed on main instead of only disclosed: search words now carry the "do not collect" request (not for Jev, and the page says so), Caddy's error log leaves out the address, query and headers, and the delete dialog lists chats and memories and no longer says "permanently". Still open for the owner: no button to delete one chat, and no end date for inactive guests.

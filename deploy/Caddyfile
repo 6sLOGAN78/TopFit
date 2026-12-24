@@ -2,6 +2,18 @@
 	email {$ACME_EMAIL}
 	# Uncomment for first attempts to avoid Let's Encrypt production rate limits:
 	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+
+	# Caddy logs a request only when the app does not answer it. Leave out who sent it and what
+	# they searched for: the address, the query string, and the headers (Referer repeats the link).
+	log {
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			request>uri regexp \?.* ""
+		}
+	}
 }
 
 {$PUBLIC_HOSTNAME} {
