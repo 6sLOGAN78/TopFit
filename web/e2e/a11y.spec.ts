@@ -125,6 +125,11 @@ async function failedPage(page: Page, text: string, button: string) {
   await expect(page.getByRole("button", { name: button })).toBeVisible();
 }
 
+async function footerLinks(page: Page) {
+  const links = page.getByRole("contentinfo").getByRole("link");
+  await expect(links).toHaveText(["About", "Privacy"]);
+}
+
 const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
   search: {
     initial: {
@@ -414,6 +419,35 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
       loaded: heading("Couldn’t load this job"),
       holds: (page) =>
         expect(page.getByRole("button", { name: "Try again" })).toBeVisible(),
+    },
+  },
+  // Written pages. They must not need a session, so they name no API answer.
+  about: {
+    page: {
+      path: "/about",
+      loaded: heading("About TopFit"),
+      holds: async (page) => {
+        await expect(page.getByRole("row")).toHaveCount(11);
+        await footerLinks(page);
+      },
+    },
+  },
+  privacy: {
+    page: {
+      path: "/privacy",
+      loaded: (page) => page.getByRole("heading", { level: 1 }),
+      holds: async (page) => {
+        await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+          "What we store",
+          "Why",
+          "Who else receives it",
+          "How long we keep it",
+          "How to delete it",
+          "Cookies",
+          "Contact",
+        ]);
+        await footerLinks(page);
+      },
     },
   },
 };
@@ -1030,6 +1064,15 @@ test.describe("44px targets", () => {
         page.getByRole("button", { name: "Send" }),
         page.getByRole("button", { name: "Save", exact: true }).first(),
         page.getByRole("button", { name: "Skip", exact: true }).first(),
+      ],
+    ],
+    [
+      "footer links",
+      "about",
+      "page",
+      (page) => [
+        page.getByRole("link", { name: "About", exact: true }),
+        page.getByRole("link", { name: "Privacy", exact: true }),
       ],
     ],
     [

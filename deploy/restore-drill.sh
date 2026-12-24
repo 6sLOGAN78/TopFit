@@ -208,7 +208,7 @@ main() {
     [[ "$backup" =~ ^backup-[0-9]{8}T[0-9]{6}Z$ ]] || die "$backup is not a folder or a backup tag"
     [ -n "$repo" ] || die "--repo is needed to download $backup"
     gh release download "$backup" -R "$repo" -D "$dir"
-    echo "Encrypted copy kept in $dir. Delete it within 30 days."
+    echo "Encrypted copy kept in $dir. Delete it before the backup is 31 days old."
     lap "download"
   fi
 

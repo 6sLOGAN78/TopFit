@@ -46,6 +46,8 @@ export const MATRIX = {
     "loading",
     "error",
   ],
+  about: ["page"],
+  privacy: ["page"],
 } as const;
 
 export type Route_ = keyof typeof MATRIX;

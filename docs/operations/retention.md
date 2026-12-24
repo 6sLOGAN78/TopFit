@@ -24,7 +24,7 @@ How long each table keeps its rows, and how large the search logs may grow (OPS-
 | `sessions` | Session ID and CSRF token | Stops working after 30 days. **The row stays** until "Delete my data" |
 | `interactions`: `save`, `unsave`, `skip`, `unskip`, thumbs | Saves, skips, their undo, and thumbs | Until "Delete my data". Undoing a save or skip adds a row and removes the job from `job_state` |
 | `job_state` | Jobs that are saved or skipped now | Until the user undoes it, or "Delete my data" |
-| `conversations`, `messages` | Chat | Until the user deletes the conversation, or "Delete my data" |
+| `conversations`, `messages` | Chat | Until "Delete my data". The API can delete one conversation, but the site has no button for it |
 | `user_memories`, `memory_effects`, `memory_source_guards` | What the chat remembered | Until the user deletes the memory, or "Delete my data". A guard, a key without the text, stays so that a deleted memory is not learned again |
 | `rerank_cache` | A relevance score from 0 to 3 for a user and job | Not used after 7 days. **The row stays** until "Delete my data" |
 | `llm_calls` | User ID, purpose, model, tokens, cost, error type. No text | Until "Delete my data". Only the cost is then added to `llm_monthly_spend` |
@@ -37,7 +37,7 @@ Outside the database:
 | Data | Kept |
 |---|---|
 | Off-site backups, encrypted | 30 days, but the newest complete one is always kept ([runbook](../runbook.md#backups)). Deleted data stays in the backups for that long |
-| A copy downloaded for a restore drill | At most 30 days |
+| A copy downloaded for a restore drill | Until the backup is 31 days old |
 | Container logs on the server | The newest 50 MB per container, by size and not by age |
 | Cookies in the browser (`rk_session`, `rk_gid`) | 30 days |
 
