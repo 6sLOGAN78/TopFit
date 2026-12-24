@@ -57,7 +57,8 @@
     "counterDays": 2,
     "backupDays": 31,
     "backupKeepsNewest": true,
-    "serverLogMegabytes": 50
+    "serverLogMegabytes": 50,
+    "metricsDays": 15
   },
   "storedData": [
     { "id": "guest", "tables": ["users", "sessions"] },

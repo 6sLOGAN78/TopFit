@@ -28,7 +28,7 @@ function text(page: React.ReactNode) {
 const link = (name: string) =>
   screen.getByRole("link", { name }).getAttribute("href");
 
-it("links both pages in the footer of the layout", async () => {
+it("links all three pages in the footer of the layout", async () => {
   const html = renderToStaticMarkup(
     await RootLayout({ children: null } as LayoutProps<"/">),
   );
@@ -36,6 +36,7 @@ it("links both pages in the footer of the layout", async () => {
   const links = [...doc.querySelectorAll("footer a")];
   expect(links.map((a) => a.getAttribute("href"))).toEqual([
     "/about",
+    "/evals",
     "/privacy",
   ]);
 });
@@ -82,9 +83,10 @@ it("takes every period from the facts", () => {
     counterDays: 1007,
     backupDays: 1008,
     serverLogMegabytes: 1009,
+    metricsDays: 1010,
   });
   const page = text(<Privacy />);
-  for (let n = 1001; n <= 1009; n++) expect(page).toContain(String(n));
+  for (let n = 1001; n <= 1010; n++) expect(page).toContain(String(n));
   expect(page.match(/\d+(?= days)/g)!.every((n) => Number(n) > 1000)).toBe(
     true,
   );

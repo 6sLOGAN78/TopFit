@@ -57,6 +57,7 @@ export const MATRIX = {
   ],
   admin: ["numbers", "nothing-yet", "error", "stranger"],
   about: ["page"],
+  evals: ["page"],
   privacy: ["page"],
 } as const;
 

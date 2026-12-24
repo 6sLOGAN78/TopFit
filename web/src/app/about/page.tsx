@@ -206,7 +206,8 @@ export default function About() {
         <List>
           <li>
             <strong>AI graded the quality of our results, not people.</strong>{" "}
-            The test used 12 made-up job seekers, so it is only a rough guide.
+            The test used 35 made-up job seekers, so it is only a rough guide.
+            <TextLink href="/evals">See all test results</TextLink>.
           </li>
           <li>A job can close before we notice. Check the original posting.</li>
           <li>
@@ -226,7 +227,8 @@ export default function About() {
       <Section title="Look closer">
         <p>
           The <TextLink href={facts.repositoryUrl}>code</TextLink> is public,
-          and so are our test reports:
+          and so are our <TextLink href="/evals">test results</TextLink>. The
+          full reports:
         </p>
         <List>
           {evidence.map(([path, name]) => (

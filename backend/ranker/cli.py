@@ -24,11 +24,11 @@ from ranker.embeddings.embedder import build_embedder
 from ranker.embeddings.service import embed_missing, invalidate_other_models
 from ranker.evals.agent_eval import (
     DEFAULT_MAX_USD,
-    EvalReport,
     LiveConfigError,
     PartError,
     check_part,
     check_transcripts_path,
+    load_report,
     measure_intent,
     merge_reports,
     remaining,
@@ -54,6 +54,12 @@ from ranker.evals.ingest_eval import (
     report_markdown,
     score_normalisation,
 )
+from ranker.evals.judge_calibration import (
+    TRANSCRIPTS_PATH,
+    RatingsError,
+    agreement,
+    build_form,
+)
 from ranker.evals.parse_eval import (
     VARIANTS as PARSE_VARIANTS,
 )
@@ -65,6 +71,13 @@ from ranker.evals.parse_eval import (
 )
 from ranker.evals.parse_eval import report_markdown as parse_markdown
 from ranker.evals.provenance import read_provenance
+from ranker.evals.publish import (
+    RUNS_PATH,
+    PublishError,
+    build_run,
+    older_agent_runs,
+    save,
+)
 from ranker.evals.ranking_eval import (
     VARIANTS,
     RankingEvalError,
@@ -594,7 +607,7 @@ async def _eval_agent(
     stamp = read_provenance()
     earlier = None
     if merge is not None:
-        earlier = EvalReport.model_validate_json(await anyio.Path(merge).read_text())
+        earlier = await anyio.to_thread.run_sync(load_report, merge)
         check_part(earlier, stamp)
     if transcripts is not None:
         check_transcripts_path(transcripts, continuing=earlier is not None)
@@ -691,6 +704,61 @@ def eval_resume_cmd(
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_USAGE) from None
     raise typer.Exit(code)
+
+
+@eval_app.command("judge-form")
+def eval_judge_form_cmd(
+    out: Annotated[Path, typer.Option(help="The page to write")] = (
+        EVAL_RESULTS_DIR / "rate-conversations.html"
+    ),
+    transcripts: Path = TRANSCRIPTS_PATH,
+) -> None:
+    """Write a local page for rating the saved conversations by hand (EVAL-07)."""
+    out.write_text(build_form(transcripts), encoding="utf-8")
+    typer.echo(f"open {out} in a browser")
+
+
+@eval_app.command("judge-agreement")
+def eval_judge_agreement_cmd(
+    ratings: Annotated[Path, typer.Option(help="The file saved by the rating page")],
+    rater: Annotated[Literal["owner", "ai"], typer.Option(help="Who gave these ratings")],
+    out: Annotated[Path, typer.Option(help="JSON report")] = EVAL_RESULTS_DIR / "judge.json",
+    transcripts: Path = TRANSCRIPTS_PATH,
+) -> None:
+    """Compare a person's ratings with the AI judge's (EVAL-07)."""
+    try:
+        report = agreement(ratings, rater, transcripts)
+    except RatingsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(EXIT_USAGE) from None
+    out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    typer.echo(report.model_dump_json(indent=2))
+
+
+@eval_app.command("publish")
+def eval_publish_cmd(
+    suite: Annotated[
+        Literal["ranking", "agent", "resume", "judge", "older-agent-runs"], typer.Argument()
+    ],
+    report: Annotated[Path, typer.Option(help="A committed report")],
+    compare: Annotated[
+        list[Path] | None, typer.Option(help="Ranking only: other variants, same commit")
+    ] = None,
+    note: Annotated[str | None, typer.Option(help="One sentence shown with the result")] = None,
+) -> None:
+    """Add a report to the public /evals page. Review the diff before you commit it."""
+    try:
+        if suite == "older-agent-runs":
+            runs = older_agent_runs(report)
+        else:
+            runs = [build_run(suite, report, compare or [])]
+            if note:
+                runs[0].note = " ".join(filter(None, (runs[0].note, note)))
+    except PublishError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(EXIT_USAGE) from None
+    save(runs)
+    typer.echo(f"{len(runs)} run(s) in {RUNS_PATH}")
 
 
 @eval_app.command("agent-intent")

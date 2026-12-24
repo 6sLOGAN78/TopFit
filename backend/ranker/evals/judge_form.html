@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Rate {{COUNT}} conversations</title>
+<style>
+:root { color-scheme: light dark; --line: #8886; --soft: #8882; --pick: #2563eb; }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 780px; padding: 16px 16px 320px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.turn { border-top: 1px solid var(--line); padding: 12px 0; }
+.who { font-size: 13px; opacity: .75; margin: 8px 0 2px; }
+.said { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.reply { background: var(--soft); border-radius: 8px; padding: 10px 12px; }
+details { margin: 6px 0; } summary { cursor: pointer; }
+.job { border-left: 3px solid var(--line); margin: 6px 0; padding-left: 10px; font-size: 14px; overflow-wrap: anywhere; }
+.job p { margin: 0; }
+#panel { position: fixed; inset: auto 0 0; background: Canvas; border-top: 1px solid var(--line); }
+#panel > div { max-width: 780px; margin: auto; padding: 10px 16px; }
+fieldset { border: 2px solid transparent; border-radius: 8px; margin: 0; padding: 4px 8px; }
+fieldset.now { border-color: var(--pick); }
+legend { font-weight: 600; }
+.hint { font-size: 13px; opacity: .8; margin: 0 0 4px; }
+button { font: inherit; min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: inherit; cursor: pointer; }
+button[aria-pressed=true] { background: var(--pick); color: #fff; }
+button:disabled { opacity: .45; cursor: default; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="where" tabindex="-1"></h1>
+<p class="hint">Keys 1 to 5 answer, Enter goes on. Your answers stay in this browser until you save them.</p>
+<div id="talk"></div>
+</main>
+<div id="panel"><div>
+<div id="questions"></div>
+<div class="row">
+<button id="back" type="button">Back</button>
+<button id="next" type="button">Next</button>
+<button id="save" type="button">Save my ratings</button>
+<span id="count" role="status"></span>
+</div>
+</div></div>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const store = "judge-form-" + data.hash;
+const $ = (id) => document.getElementById(id);
+let state = { at: 0, scores: {} };
+try { state = JSON.parse(localStorage.getItem(store)) || state; } catch { /* start again */ }
+let question = 0;
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+const item = () => data.items[state.at];
+const given = () => (state.scores[item().id] ||= {});
+const complete = (id) => data.questions.every((q) => (state.scores[id] || {})[q.key]);
+const total = () => data.items.reduce((n, i) => n + data.questions.filter((q) => (state.scores[i.id] || {})[q.key]).length, 0);
+const firstOpen = () => Math.max(0, data.questions.findIndex((q) => !given()[q.key]));
+
+function titles() {
+  const out = {};
+  for (const turn of item().turns) for (const look of turn.looked_up) for (const job of look.jobs) out[job.id] = job.title;
+  return out;
+}
+function drawTalk() {
+  const talk = $("talk"), known = titles();
+  talk.replaceChildren();
+  if (item().known.length) {
+    const box = el("details");
+    box.append(el("summary", "What it already knew about the user"));
+    for (const fact of item().known) box.append(el("p", fact, "said"));
+    talk.append(box);
+  }
+  for (const turn of item().turns) {
+    const box = el("section", undefined, "turn");
+    box.append(el("p", "The user", "who"), el("p", turn.user, "said"));
+    for (const look of turn.looked_up) {
+      const more = el("details");
+      more.open = true;
+      more.append(el("summary", `It used "${look.tool}": ${look.jobs.length ? look.jobs.length + " jobs" : "no jobs"}`));
+      more.append(el("p", "Asked for: " + look.input, "hint"));
+      for (const job of look.jobs) {
+        const card = el("div", undefined, "job");
+        card.append(el("strong", job.title));
+        for (const line of job.lines) card.append(el("p", line));
+        more.append(card);
+      }
+      if (look.text) more.append(el("p", look.text, "said"));
+      box.append(more);
+    }
+    const reply = turn.reply.replace(/\[\[job:(\d+)\]\]/g, (_, id) => `[card: ${known[id] || "job " + id}]`);
+    box.append(el("p", "The assistant", "who"), el("p", reply || "(no text)", "said reply"));
+    talk.append(box);
+  }
+}
+function drawPanel() {
+  const box = $("questions");
+  box.replaceChildren();
+  data.questions.forEach((q, index) => {
+    const set = el("fieldset", undefined, index === question ? "now" : "");
+    set.append(el("legend", q.text), el("p", `1 = ${q.guidance[0]}, 3 = ${q.guidance[1]}, 5 = ${q.guidance[2]}`, "hint"));
+    const row = el("div", undefined, "row");
+    for (let n = 1; n <= 5; n++) {
+      const button = el("button", String(n));
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(given()[q.key] === n));
+      button.setAttribute("aria-label", `${n} of 5: ${q.text}`);
+      button.onclick = () => { question = index; answer(n); };
+      row.append(button);
+    }
+    set.append(row);
+    box.append(set);
+  });
+  const all = data.items.length * data.questions.length;
+  $("count").textContent = `${total()} of ${all} answered`;
+  $("back").disabled = state.at === 0;
+  $("next").disabled = !complete(item().id) || state.at === data.items.length - 1;
+  $("save").disabled = total() < all;
+}
+function keep() { localStorage.setItem(store, JSON.stringify(state)); }
+function answer(n) {
+  given()[data.questions[question].key] = n;
+  question = Math.min(question + 1, data.questions.length - 1);
+  keep();
+  drawPanel();
+}
+function go(step) {
+  const to = state.at + step;
+  if (to < 0 || to >= data.items.length || (step > 0 && !complete(item().id))) return;
+  state.at = to;
+  keep();
+  show();
+}
+function show() {
+  question = firstOpen();
+  $("where").textContent = `Conversation ${state.at + 1} of ${data.items.length}`;
+  drawTalk();
+  drawPanel();
+  scrollTo(0, 0);
+  $("where").focus();
+}
+addEventListener("keydown", (event) => {
+  // A held key repeats: it must not answer the next question.
+  if (event.repeat) { if (/^([1-5]|Enter)$/.test(event.key)) event.preventDefault(); return; }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^[1-5]$/.test(event.key)) answer(Number(event.key));
+  else if (event.key === "Enter" && !event.target.closest("button, summary")) go(1);
+});
+$("back").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+$("save").onclick = () => {
+  const ratings = data.items.map((i) => ({ id: i.id, ...state.scores[i.id] }));
+  const body = { transcripts_sha256: data.hash, rated_on: new Date().toISOString(), ratings };
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(body, null, 1)], { type: "application/json" }));
+  link.download = "my-ratings.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+state.at = Math.min(state.at, data.items.length - 1);
+show();
+</script>
+</body>
+</html>

@@ -141,7 +141,7 @@ async function failedPage(page: Page, text: string, button: string) {
 
 async function footerLinks(page: Page) {
   const links = page.getByRole("contentinfo").getByRole("link");
-  await expect(links).toHaveText(["About", "Privacy"]);
+  await expect(links).toHaveText(["About", "Test results", "Privacy"]);
 }
 
 const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
@@ -520,6 +520,18 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
       loaded: heading("About TopFit"),
       holds: async (page) => {
         await expect(page.getByRole("row")).toHaveCount(11);
+        await footerLinks(page);
+      },
+    },
+  },
+  evals: {
+    page: {
+      path: "/evals",
+      loaded: heading("Test results"),
+      holds: async (page) => {
+        await expect(page.getByRole("table")).toHaveAccessibleName(
+          /newest first/,
+        );
         await footerLinks(page);
       },
     },
@@ -1179,6 +1191,9 @@ test.describe("44px targets", () => {
       "page",
       (page) => [
         page.getByRole("link", { name: "About", exact: true }),
+        page
+          .getByRole("contentinfo")
+          .getByRole("link", { name: "Test results", exact: true }),
         page.getByRole("link", { name: "Privacy", exact: true }),
       ],
     ],

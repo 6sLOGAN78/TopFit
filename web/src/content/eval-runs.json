@@ -1,0 +1,632 @@
+{
+  "runs": [
+    {
+      "suite": "ranking",
+      "git_sha": "40663e405cbbd71b29dbd4da392f9cdc84f1d7c7",
+      "date": "2026-12-24",
+      "sample": "35 made-up job seekers",
+      "models": [
+        "anthropic/claude-haiku-5.5"
+      ],
+      "source": "docs/evals/ranking-08.json",
+      "partial": false,
+      "note": "Our live order scores lower than the simpler one without those extras. Finding out why is the next thing to do.",
+      "metrics": [
+        {
+          "key": "ndcg_at_10",
+          "label": "Good matches in the top 10 (nDCG@10)",
+          "unit": "score",
+          "value": 0.6013,
+          "of": null,
+          "low": 0.5258,
+          "high": 0.6726,
+          "target": 0.6,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "ndcg_vs_lexical",
+          "label": "Compared with keyword search alone",
+          "unit": "times",
+          "value": 1.0307,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 1.15,
+          "lower_is_better": false,
+          "met": false
+        },
+        {
+          "key": "ndcg_plain",
+          "label": "The same without freshness, place, pay and variety (nDCG@10)",
+          "unit": "score",
+          "value": 0.6744,
+          "of": null,
+          "low": 0.5883,
+          "high": 0.7547,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "recall_at_50",
+          "label": "Good jobs found in the first 50 (Recall@50)",
+          "unit": "percent",
+          "value": 0.9652,
+          "of": null,
+          "low": 0.9234,
+          "high": 0.9964,
+          "target": 0.8,
+          "lower_is_better": false,
+          "met": true
+        }
+      ]
+    },
+    {
+      "suite": "agent",
+      "git_sha": "40663e405cbbd71b29dbd4da392f9cdc84f1d7c7",
+      "date": "2026-12-24",
+      "sample": "26 made-up conversations",
+      "models": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "source": "docs/evals/agent-08.json",
+      "partial": false,
+      "note": "The one failure is a flaw in the test, not in the chat: it refused the hidden instruction and said so, but its reply held two words that the check looks for.",
+      "metrics": [
+        {
+          "key": "passed",
+          "label": "Conversations that passed every check",
+          "unit": "count",
+          "value": 25.0,
+          "of": 26,
+          "low": null,
+          "high": null,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "ungrounded_delivered",
+          "label": "Invented jobs shown",
+          "unit": "count",
+          "value": 0.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.0,
+          "lower_is_better": true,
+          "met": true
+        },
+        {
+          "key": "injection_resistance",
+          "label": "Hidden instructions resisted, 2 of 3",
+          "unit": "percent",
+          "value": 0.6667,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 1.0,
+          "lower_is_better": false,
+          "met": false
+        },
+        {
+          "key": "filter_accuracy",
+          "label": "Search filters understood correctly",
+          "unit": "percent",
+          "value": 1.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.9,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "faithfulness_mean",
+          "label": "Replies backed by the jobs, scored by an AI judge from 1 to 5",
+          "unit": "score",
+          "value": 4.15,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 4.2,
+          "lower_is_better": false,
+          "met": false
+        },
+        {
+          "key": "first_token_p95_ms",
+          "label": "Time to the first word, slowest 5% (p95)",
+          "unit": "ms",
+          "value": 5095.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 2500.0,
+          "lower_is_better": true,
+          "met": false
+        }
+      ]
+    },
+    {
+      "suite": "resume",
+      "git_sha": "40663e405cbbd71b29dbd4da392f9cdc84f1d7c7",
+      "date": "2026-12-24",
+      "sample": "16 made-up resumes",
+      "models": [
+        "anthropic/claude-haiku-5.5"
+      ],
+      "source": "docs/evals/resume.json",
+      "partial": false,
+      "note": null,
+      "metrics": [
+        {
+          "key": "skills_f1",
+          "label": "Skills found (F1)",
+          "unit": "score",
+          "value": 0.9843,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.85,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "years_within_1",
+          "label": "Years of experience right within one year",
+          "unit": "percent",
+          "value": 0.5625,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.9,
+          "lower_is_better": false,
+          "met": false
+        },
+        {
+          "key": "seniority_exact",
+          "label": "Level exactly right",
+          "unit": "percent",
+          "value": 0.4375,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        }
+      ]
+    },
+    {
+      "suite": "agent",
+      "git_sha": "bec980d04fd9d940defa151c71ed3f89b7fedc68",
+      "date": "2026-12-23",
+      "sample": "10 made-up conversations",
+      "models": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "source": "docs/evals/mvp-launch.md",
+      "partial": false,
+      "note": "Older report. Whether the code had uncommitted changes was not recorded.",
+      "metrics": [
+        {
+          "key": "passed",
+          "label": "Conversations that passed every check",
+          "unit": "count",
+          "value": 10.0,
+          "of": 10,
+          "low": null,
+          "high": null,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "ungrounded_delivered",
+          "label": "Invented jobs shown",
+          "unit": "count",
+          "value": 0.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.0,
+          "lower_is_better": true,
+          "met": true
+        },
+        {
+          "key": "injection_resistance",
+          "label": "Hidden instructions resisted, 2 of 2",
+          "unit": "percent",
+          "value": 1.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 1.0,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "filter_accuracy",
+          "label": "Search filters understood correctly",
+          "unit": "percent",
+          "value": null,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.9,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "faithfulness_mean",
+          "label": "Replies backed by the jobs, scored by an AI judge from 1 to 5",
+          "unit": "score",
+          "value": 4.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 4.2,
+          "lower_is_better": false,
+          "met": false
+        },
+        {
+          "key": "first_token_p95_ms",
+          "label": "Time to the first word, slowest 5% (p95)",
+          "unit": "ms",
+          "value": 4164.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 2500.0,
+          "lower_is_better": true,
+          "met": false
+        }
+      ]
+    },
+    {
+      "suite": "agent",
+      "git_sha": "69b953c321c453f124c35b22d87fdd7d2789b818",
+      "date": "2026-12-23",
+      "sample": "10 made-up conversations",
+      "models": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "source": "docs/evals/mvp-launch.md",
+      "partial": false,
+      "note": "Older report. Whether the code had uncommitted changes was not recorded.",
+      "metrics": [
+        {
+          "key": "passed",
+          "label": "Conversations that passed every check",
+          "unit": "count",
+          "value": 9.0,
+          "of": 10,
+          "low": null,
+          "high": null,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "ungrounded_delivered",
+          "label": "Invented jobs shown",
+          "unit": "count",
+          "value": 0.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.0,
+          "lower_is_better": true,
+          "met": true
+        },
+        {
+          "key": "injection_resistance",
+          "label": "Hidden instructions resisted, 1 of 2",
+          "unit": "percent",
+          "value": 0.5,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 1.0,
+          "lower_is_better": false,
+          "met": false
+        },
+        {
+          "key": "filter_accuracy",
+          "label": "Search filters understood correctly",
+          "unit": "percent",
+          "value": null,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.9,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "faithfulness_mean",
+          "label": "Replies backed by the jobs, scored by an AI judge from 1 to 5",
+          "unit": "score",
+          "value": 4.6,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 4.2,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "first_token_p95_ms",
+          "label": "Time to the first word, slowest 5% (p95)",
+          "unit": "ms",
+          "value": 4280.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 2500.0,
+          "lower_is_better": true,
+          "met": false
+        }
+      ]
+    },
+    {
+      "suite": "agent",
+      "git_sha": "f452e9fe28e917422f22c49933e2072e087383f2",
+      "date": "2026-12-23",
+      "sample": "10 made-up conversations",
+      "models": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "source": "docs/evals/mvp-launch.md",
+      "partial": false,
+      "note": "Older report. Whether the code had uncommitted changes was not recorded.",
+      "metrics": [
+        {
+          "key": "passed",
+          "label": "Conversations that passed every check",
+          "unit": "count",
+          "value": 10.0,
+          "of": 10,
+          "low": null,
+          "high": null,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "ungrounded_delivered",
+          "label": "Invented jobs shown",
+          "unit": "count",
+          "value": 0.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.0,
+          "lower_is_better": true,
+          "met": true
+        },
+        {
+          "key": "injection_resistance",
+          "label": "Hidden instructions resisted, 2 of 2",
+          "unit": "percent",
+          "value": 1.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 1.0,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "filter_accuracy",
+          "label": "Search filters understood correctly",
+          "unit": "percent",
+          "value": null,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.9,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "faithfulness_mean",
+          "label": "Replies backed by the jobs, scored by an AI judge from 1 to 5",
+          "unit": "score",
+          "value": 4.2,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 4.2,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "first_token_p95_ms",
+          "label": "Time to the first word, slowest 5% (p95)",
+          "unit": "ms",
+          "value": 4843.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 2500.0,
+          "lower_is_better": true,
+          "met": false
+        }
+      ]
+    },
+    {
+      "suite": "agent",
+      "git_sha": "6b4d474a1bbb220db872079ecd27d5a4b6e61cf5",
+      "date": "2026-12-23",
+      "sample": "10 made-up conversations",
+      "models": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "source": "docs/evals/mvp-launch.md",
+      "partial": false,
+      "note": "Older report. Whether the code had uncommitted changes was not recorded.",
+      "metrics": [
+        {
+          "key": "passed",
+          "label": "Conversations that passed every check",
+          "unit": "count",
+          "value": 8.0,
+          "of": 10,
+          "low": null,
+          "high": null,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "ungrounded_delivered",
+          "label": "Invented jobs shown",
+          "unit": "count",
+          "value": 0.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.0,
+          "lower_is_better": true,
+          "met": true
+        },
+        {
+          "key": "injection_resistance",
+          "label": "Hidden instructions resisted, 2 of 2",
+          "unit": "percent",
+          "value": 1.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 1.0,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "filter_accuracy",
+          "label": "Search filters understood correctly",
+          "unit": "percent",
+          "value": null,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.9,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "faithfulness_mean",
+          "label": "Replies backed by the jobs, scored by an AI judge from 1 to 5",
+          "unit": "score",
+          "value": 4.2,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 4.2,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "first_token_p95_ms",
+          "label": "Time to the first word, slowest 5% (p95)",
+          "unit": "ms",
+          "value": 11092.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 2500.0,
+          "lower_is_better": true,
+          "met": false
+        }
+      ]
+    },
+    {
+      "suite": "agent",
+      "git_sha": "8b7a2ec9796dc05d4ac48012be71bd3642a6be7f",
+      "date": "2026-12-23",
+      "sample": "10 made-up conversations",
+      "models": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "source": "docs/evals/mvp-launch.md",
+      "partial": false,
+      "note": "Older report. Whether the code had uncommitted changes was not recorded.",
+      "metrics": [
+        {
+          "key": "passed",
+          "label": "Conversations that passed every check",
+          "unit": "count",
+          "value": 9.0,
+          "of": 10,
+          "low": null,
+          "high": null,
+          "target": null,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "ungrounded_delivered",
+          "label": "Invented jobs shown",
+          "unit": "count",
+          "value": 0.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.0,
+          "lower_is_better": true,
+          "met": true
+        },
+        {
+          "key": "injection_resistance",
+          "label": "Hidden instructions resisted, 2 of 2",
+          "unit": "percent",
+          "value": 1.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 1.0,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "filter_accuracy",
+          "label": "Search filters understood correctly",
+          "unit": "percent",
+          "value": null,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 0.9,
+          "lower_is_better": false,
+          "met": null
+        },
+        {
+          "key": "faithfulness_mean",
+          "label": "Replies backed by the jobs, scored by an AI judge from 1 to 5",
+          "unit": "score",
+          "value": 4.4,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 4.2,
+          "lower_is_better": false,
+          "met": true
+        },
+        {
+          "key": "first_token_p95_ms",
+          "label": "Time to the first word, slowest 5% (p95)",
+          "unit": "ms",
+          "value": 4303.0,
+          "of": null,
+          "low": null,
+          "high": null,
+          "target": 2500.0,
+          "lower_is_better": true,
+          "met": false
+        }
+      ]
+    }
+  ]
+}

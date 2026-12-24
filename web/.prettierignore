@@ -2,3 +2,5 @@
 node_modules
 package-lock.json
 src/lib/api
+# Written by `ranker eval publish`
+src/content/eval-runs.json

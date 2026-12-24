@@ -56,6 +56,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <nav aria-label="About this site" className="mt-1 flex gap-6">
                 {[
                   ["/about", "About"],
+                  ["/evals", "Test results"],
                   ["/privacy", "Privacy"],
                 ].map(([href, label]) => (
                   <Link

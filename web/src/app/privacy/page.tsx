@@ -75,7 +75,7 @@ export default function Privacy() {
     >
       <Section title="What we store">
         <Terms rows={facts.storedData.map(({ id }) => STORED[id])} />
-        <p>Three more things are not linked to your ID:</p>
+        <p>Four more things are not linked to your ID:</p>
         <List>
           <li>
             <strong>Counters against misuse.</strong> We count requests per
@@ -93,6 +93,10 @@ export default function Privacy() {
             <strong>Server logs.</strong> They hold the page address, the time
             and the result, but not your search words or your internet address.
           </li>
+          <li>
+            <strong>Service counters.</strong> They count requests, errors, time
+            and AI cost for the whole site, without your ID or your text.
+          </li>
         </List>
       </Section>
 
@@ -105,6 +109,11 @@ export default function Privacy() {
           <li>
             Search records let you load more results, explain why a job matched,
             and show us whether the ranking puts useful jobs first.
+          </li>
+          <li>
+            The owner of the site sees totals, such as how many people searched
+            and how many jobs were seen, opened, saved or skipped. That page
+            shows no person and no search words.
           </li>
           <li>Chats are kept so that you can continue them.</li>
           <li>
@@ -206,6 +215,7 @@ export default function Privacy() {
               "Server logs",
               `The newest ${retention.serverLogMegabytes} MB of each service, not a fixed number of days.`,
             ],
+            ["Service counters", `${retention.metricsDays} days.`],
             [
               "Backups",
               <>
