@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from ranker.services.impressions import CTR_AT_10_SQL, record_impressions
+from ranker.services.admin_stats import online
+from ranker.services.impressions import record_impressions
 from ranker.services.interactions import Interaction, record
 from ranker.worker.scheduler import prune_search_state
 from tests.fixtures.search.jobs_seed import add_job
@@ -257,7 +258,8 @@ async def test_ctr_at_10(engine: AsyncEngine, client: TestClient) -> None:
     ids = await _jobs(engine, 12)
     log = await _log(engine, owner, ids)
     async with engine.connect() as conn:
-        assert await conn.scalar(CTR_AT_10_SQL) is None  # nothing seen, no rate
+        ctr = (await online(conn, 7)).ctr_at_10
+    assert (ctr.count, ctr.seen, ctr.rate) == (0, 0, None)
     await record_impressions(engine, owner, log, ids)
     # Older rows may hold repeats, so the query must not rely on record() dropping them.
     for job, action, position, logged in (
@@ -280,7 +282,8 @@ async def test_ctr_at_10(engine: AsyncEngine, client: TestClient) -> None:
             log=logged,
         )
     async with engine.connect() as conn:
-        assert await conn.scalar(CTR_AT_10_SQL) == pytest.approx(0.2)
+        ctr = (await online(conn, 7)).ctr_at_10
+    assert (ctr.count, ctr.seen) == (2, 10)
 
 
 async def test_real_lists_can_be_tracked(engine: AsyncEngine, client: TestClient) -> None:

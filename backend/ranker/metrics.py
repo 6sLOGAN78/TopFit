@@ -128,7 +128,7 @@ def render() -> bytes:
     return generate_latest(registry)
 
 
-_JOBS_SQL = text("SELECT source, status, count(*) FROM jobs GROUP BY source, status")
+JOBS_SQL = text("SELECT source, status, count(*) FROM jobs GROUP BY 1, 2 ORDER BY 1, 2")
 _LAST_SUCCESS_SQL = text(
     "SELECT source, extract(epoch FROM max(finished_at)) FROM ingest_runs "
     "WHERE status = 'succeeded' AND finished_at IS NOT NULL GROUP BY source"
@@ -171,7 +171,7 @@ class DbGauges:
             async with self._engine.connect() as conn:
                 families = [
                     await _family(
-                        conn, _JOBS_SQL, "topfit_jobs", "Stored jobs", ["source", "status"]
+                        conn, JOBS_SQL, "topfit_jobs", "Stored jobs", ["source", "status"]
                     ),
                     await _family(
                         conn,

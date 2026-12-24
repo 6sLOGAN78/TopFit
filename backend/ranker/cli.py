@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal, cast
+from uuid import UUID
 
 import anyio.to_thread
 import typer
@@ -98,6 +99,8 @@ snapshot_app = typer.Typer(
 eval_app.add_typer(snapshot_app, name="snapshot")
 runs_app = typer.Typer(no_args_is_help=True, add_completion=False, help="Ingest run quality.")
 app.add_typer(runs_app, name="runs")
+users_app = typer.Typer(no_args_is_help=True, add_completion=False, help="User roles.")
+app.add_typer(users_app, name="users")
 
 DEFAULT_EVAL_FIXTURE = (
     Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "ingest_eval" / "postings.jsonl"
@@ -919,6 +922,39 @@ def eval_parse_cmd(
         raise typer.Exit(EXIT_USAGE)
     configure_logging(get_settings().log_level)
     raise typer.Exit(asyncio.run(_eval_parse(queries, chosen, out)))
+
+
+async def _set_role(role: str, email: str | None, user_id: UUID | None) -> int:
+    from ranker.services import accounts
+
+    engine = create_engine_from_settings(get_settings())
+    try:
+        found = await accounts.set_role(engine, role, email=email, user_id=user_id)
+    except (accounts.UnknownUser, accounts.NeedsPassword) as exc:
+        typer.echo(json.dumps({"error": type(exc).__name__}), err=True)
+        return EXIT_FAILED
+    finally:
+        await engine.dispose()
+    typer.echo(json.dumps({"id": str(found), "role": role}))
+    return 0
+
+
+@users_app.command("set-role")
+def users_set_role_cmd(
+    role: Annotated[Literal["user", "admin", "tester"], typer.Argument()],
+    email: Annotated[str | None, typer.Option(help="Of an existing account")] = None,
+    user_id: Annotated[UUID | None, typer.Option("--id", help="Of a user or guest")] = None,
+) -> None:
+    """Set the role of one existing user. ``tester`` keeps their activity out of the numbers."""
+    from ranker.services.accounts import normalize_email
+
+    if (email is None) == (user_id is None):
+        raise typer.BadParameter("Give exactly one of --email or --id")
+    try:
+        address = normalize_email(email) if email is not None else None
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    raise typer.Exit(asyncio.run(_set_role(role, address, user_id)))
 
 
 @runs_app.command("report")

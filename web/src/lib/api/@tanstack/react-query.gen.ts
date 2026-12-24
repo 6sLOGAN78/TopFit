@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { bootstrapGuestApiAuthGuestPost, createImpressionsApiInteractionsImpressionsPost, createInteractionApiInteractionsPost, deleteAccountApiAuthAccountDelete, deleteConversationApiConversationsConversationIdDelete, deleteMemoryApiMemoryMemoryIdDelete, deleteResumeApiProfileResumeDelete, getConversationApiConversationsConversationIdGet, getJobApiJobsJobIdGet, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, listConversationsApiConversationsGet, listMemoriesApiMemoryGet, loginApiAuthLoginPost, logoutApiAuthLogoutPost, metaApiMetaGet, type Options, readyzApiReadyzGet, recommendationsApiRecommendationsGet, registerApiAuthRegisterPost, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateImpressionsApiInteractionsImpressionsPostData, CreateImpressionsApiInteractionsImpressionsPostError, CreateImpressionsApiInteractionsImpressionsPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteError, DeleteAccountApiAuthAccountDeleteResponse, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteError, DeleteConversationApiConversationsConversationIdDeleteResponse, DeleteMemoryApiMemoryMemoryIdDeleteData, DeleteMemoryApiMemoryMemoryIdDeleteError, DeleteMemoryApiMemoryMemoryIdDeleteResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetError, GetConversationApiConversationsConversationIdGetResponse, GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetError, ListConversationsApiConversationsGetResponse, ListMemoriesApiMemoryGetData, ListMemoriesApiMemoryGetError, ListMemoriesApiMemoryGetResponse, LoginApiAuthLoginPostData, LoginApiAuthLoginPostError, LoginApiAuthLoginPostResponse, LogoutApiAuthLogoutPostData, LogoutApiAuthLogoutPostError, LogoutApiAuthLogoutPostResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, RegisterApiAuthRegisterPostData, RegisterApiAuthRegisterPostError, RegisterApiAuthRegisterPostResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
+import { bootstrapGuestApiAuthGuestPost, createImpressionsApiInteractionsImpressionsPost, createInteractionApiInteractionsPost, deleteAccountApiAuthAccountDelete, deleteConversationApiConversationsConversationIdDelete, deleteMemoryApiMemoryMemoryIdDelete, deleteResumeApiProfileResumeDelete, getConversationApiConversationsConversationIdGet, getJobApiJobsJobIdGet, getMeApiAuthMeGet, getProfileApiProfileGet, getStatsApiAdminStatsGet, healthzApiHealthzGet, listConversationsApiConversationsGet, listMemoriesApiMemoryGet, loginApiAuthLoginPost, logoutApiAuthLogoutPost, metaApiMetaGet, type Options, readyzApiReadyzGet, recommendationsApiRecommendationsGet, registerApiAuthRegisterPost, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateImpressionsApiInteractionsImpressionsPostData, CreateImpressionsApiInteractionsImpressionsPostError, CreateImpressionsApiInteractionsImpressionsPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteError, DeleteAccountApiAuthAccountDeleteResponse, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteError, DeleteConversationApiConversationsConversationIdDeleteResponse, DeleteMemoryApiMemoryMemoryIdDeleteData, DeleteMemoryApiMemoryMemoryIdDeleteError, DeleteMemoryApiMemoryMemoryIdDeleteResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetError, GetConversationApiConversationsConversationIdGetResponse, GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, GetStatsApiAdminStatsGetData, GetStatsApiAdminStatsGetError, GetStatsApiAdminStatsGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetError, ListConversationsApiConversationsGetResponse, ListMemoriesApiMemoryGetData, ListMemoriesApiMemoryGetError, ListMemoriesApiMemoryGetResponse, LoginApiAuthLoginPostData, LoginApiAuthLoginPostError, LoginApiAuthLoginPostResponse, LogoutApiAuthLogoutPostData, LogoutApiAuthLogoutPostError, LogoutApiAuthLogoutPostResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, RegisterApiAuthRegisterPostData, RegisterApiAuthRegisterPostError, RegisterApiAuthRegisterPostResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
 
 /**
  * Trigger Ingest
@@ -22,6 +22,59 @@ export const triggerIngestApiAdminIngestSourcePostMutation = (options?: Partial<
     };
     return mutationOptions;
 };
+
+export type QueryKey<TOptions extends Options> = [
+    Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
+        _id: string;
+        _infinite?: boolean;
+        tags?: ReadonlyArray<string>;
+    }
+];
+
+const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions, infinite?: boolean, tags?: ReadonlyArray<string>): [
+    QueryKey<TOptions>[0]
+] => {
+    const params: QueryKey<TOptions>[0] = { _id: id, baseUrl: options?.baseUrl || (options?.client ?? client).getConfig().baseUrl } as QueryKey<TOptions>[0];
+    if (infinite) {
+        params._infinite = infinite;
+    }
+    if (tags) {
+        params.tags = tags;
+    }
+    if (options?.body) {
+        params.body = options.body;
+    }
+    if (options?.headers) {
+        params.headers = options.headers;
+    }
+    if (options?.path) {
+        params.path = options.path;
+    }
+    if (options?.query) {
+        params.query = options.query;
+    }
+    return [params];
+};
+
+export const getStatsApiAdminStatsGetQueryKey = (options?: Options<GetStatsApiAdminStatsGetData>) => createQueryKey('getStatsApiAdminStatsGet', options);
+
+/**
+ * Get Stats
+ *
+ * Totals for the dashboard. No user, email, query or error text.
+ */
+export const getStatsApiAdminStatsGetOptions = (options?: Options<GetStatsApiAdminStatsGetData>) => queryOptions<GetStatsApiAdminStatsGetResponse, GetStatsApiAdminStatsGetError, GetStatsApiAdminStatsGetResponse, ReturnType<typeof getStatsApiAdminStatsGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getStatsApiAdminStatsGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getStatsApiAdminStatsGetQueryKey(options)
+});
 
 /**
  * Delete Account
@@ -93,39 +146,6 @@ export const logoutApiAuthLogoutPostMutation = (options?: Partial<Options<Logout
         }
     };
     return mutationOptions;
-};
-
-export type QueryKey<TOptions extends Options> = [
-    Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
-        _id: string;
-        _infinite?: boolean;
-        tags?: ReadonlyArray<string>;
-    }
-];
-
-const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions, infinite?: boolean, tags?: ReadonlyArray<string>): [
-    QueryKey<TOptions>[0]
-] => {
-    const params: QueryKey<TOptions>[0] = { _id: id, baseUrl: options?.baseUrl || (options?.client ?? client).getConfig().baseUrl } as QueryKey<TOptions>[0];
-    if (infinite) {
-        params._infinite = infinite;
-    }
-    if (tags) {
-        params.tags = tags;
-    }
-    if (options?.body) {
-        params.body = options.body;
-    }
-    if (options?.headers) {
-        params.headers = options.headers;
-    }
-    if (options?.path) {
-        params.path = options.path;
-    }
-    if (options?.query) {
-        params.query = options.query;
-    }
-    return [params];
 };
 
 export const getMeApiAuthMeGetQueryKey = (options?: Options<GetMeApiAuthMeGetData>) => createQueryKey('getMeApiAuthMeGet', options);

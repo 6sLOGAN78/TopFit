@@ -5,6 +5,27 @@ export type ClientOptions = {
 };
 
 /**
+ * AdminStats
+ */
+export type AdminStats = {
+    /**
+     * Days
+     */
+    days: number;
+    /**
+     * Index
+     */
+    index: Array<IndexRow>;
+    launch: Launch;
+    llm: Llm;
+    online: Online;
+    /**
+     * Runs
+     */
+    runs: Array<RunRow>;
+};
+
+/**
  * CandidateProfile
  */
 export type CandidateProfile = {
@@ -353,6 +374,24 @@ export type Impressions = {
 };
 
 /**
+ * IndexRow
+ */
+export type IndexRow = {
+    /**
+     * Jobs
+     */
+    jobs: number;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
  * Interaction
  */
 export type Interaction = {
@@ -572,6 +611,82 @@ export type JobsPayload = {
 };
 
 /**
+ * Launch
+ */
+export type Launch = {
+    /**
+     * First Day
+     *
+     * Null until the site is shared
+     */
+    first_day: string | null;
+    /**
+     * Interactions
+     */
+    interactions: number;
+    /**
+     * Last Day
+     */
+    last_day: string | null;
+    /**
+     * Real Users
+     */
+    real_users: number;
+    /**
+     * Target Interactions
+     */
+    target_interactions?: number;
+    /**
+     * Target Users
+     */
+    target_users?: number;
+};
+
+/**
+ * Llm
+ */
+export type Llm = {
+    /**
+     * Days
+     *
+     * Days in IST. Leaves out users who erased their data
+     */
+    days: Array<LlmDay>;
+    /**
+     * Month Limit Usd
+     */
+    month_limit_usd: number;
+    /**
+     * Month Usd
+     *
+     * This UTC month, erased users included
+     */
+    month_usd: number;
+};
+
+/**
+ * LlmDay
+ */
+export type LlmDay = {
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Cost Usd
+     */
+    cost_usd: number;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Purpose
+     */
+    purpose: string;
+};
+
+/**
  * Login
  */
 export type Login = {
@@ -689,6 +804,29 @@ export type MetaResponse = {
      * Parse Models
      */
     parse_models: Array<'haiku' | 'jev'>;
+};
+
+/**
+ * Online
+ */
+export type Online = {
+    ctr_at_10: Rate;
+    save_rate: Rate;
+    /**
+     * Searches
+     */
+    searches: number;
+    /**
+     * Searches Per Session
+     */
+    searches_per_session: number | null;
+    /**
+     * Sessions
+     *
+     * A new session starts after 30 minutes without a search
+     */
+    sessions: number;
+    skip_rate: Rate;
 };
 
 /**
@@ -839,6 +977,26 @@ export type ProfileView = {
 };
 
 /**
+ * Rate
+ */
+export type Rate = {
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Rate
+     *
+     * Null when fewer than 20 jobs were seen
+     */
+    rate: number | null;
+    /**
+     * Seen
+     */
+    seen: number;
+};
+
+/**
  * ReadyzResponse
  */
 export type ReadyzResponse = {
@@ -889,6 +1047,48 @@ export type ResumeDraft = {
      * Skills Unmapped
      */
     skills_unmapped: Array<string>;
+};
+
+/**
+ * RunRow
+ */
+export type RunRow = {
+    /**
+     * Expired
+     */
+    expired: number;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Fetched
+     */
+    fetched: number;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Inserted
+     */
+    inserted: number;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Updated
+     */
+    updated: number;
 };
 
 /**
@@ -1246,6 +1446,40 @@ export type TriggerIngestApiAdminIngestSourcePostResponses = {
 };
 
 export type TriggerIngestApiAdminIngestSourcePostResponse = TriggerIngestApiAdminIngestSourcePostResponses[keyof TriggerIngestApiAdminIngestSourcePostResponses];
+
+export type GetStatsApiAdminStatsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Days
+         */
+        days?: 7 | 28;
+    };
+    url: '/api/admin/stats';
+};
+
+export type GetStatsApiAdminStatsGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type GetStatsApiAdminStatsGetError = GetStatsApiAdminStatsGetErrors[keyof GetStatsApiAdminStatsGetErrors];
+
+export type GetStatsApiAdminStatsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminStats;
+};
+
+export type GetStatsApiAdminStatsGetResponse = GetStatsApiAdminStatsGetResponses[keyof GetStatsApiAdminStatsGetResponses];
 
 export type DeleteAccountApiAuthAccountDeleteData = {
     body: DeleteAccount;

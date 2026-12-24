@@ -31,16 +31,18 @@ _NO_ACCOUNT = _HASHER.hash("no account has this password")
 
 # Rows that change owner as they are. ``MERGED_TABLES`` lists the ones that need more care;
 # a test checks that together they cover every table with a user_id column.
-_MOVE = (
+_MOVE_ACTIVITY = (
     text("UPDATE interactions SET user_id=:account WHERE user_id=:guest"),
     text("UPDATE job_impressions SET user_id=:account WHERE user_id=:guest"),
     text("UPDATE search_logs SET user_id=:account WHERE user_id=:guest"),
+)
+_MOVE = (
     text("UPDATE llm_calls SET user_id=:account WHERE user_id=:guest"),
     text("UPDATE conversations SET user_id=:account WHERE user_id=:guest"),
     text("UPDATE user_memories SET user_id=:account WHERE user_id=:guest"),
     text("UPDATE memory_effects SET user_id=:account WHERE user_id=:guest"),
 )
-MOVED_TABLES = frozenset(str(statement).split()[1] for statement in _MOVE)
+MOVED_TABLES = frozenset(str(statement).split()[1] for statement in _MOVE_ACTIVITY + _MOVE)
 MERGED_TABLES = frozenset(
     {"sessions", "user_profiles", "job_state", "tasks", "messages", "memory_source_guards"}
     | {"rerank_cache"}  # scores for the guest's profile; dropped
@@ -142,8 +144,13 @@ async def login(
 
 
 async def _merge(conn: AsyncConnection, guest: UUID, account: UUID) -> None:
-    """Give the guest's rows to the account and delete the guest. Both users are locked."""
+    """Give the guest's rows to the account and delete the guest. Both users are locked.
+
+    The account keeps its own role. What a tester searched, saw, opened and saved is not moved:
+    it goes with the guest, or it would count as real use of the account.
+    """
     ids = {"guest": guest, "account": account}
+    tester = await conn.scalar(text("SELECT role='tester' FROM users WHERE id=:guest"), ids)
     # A reply still being written belongs to the guest and can no longer be stored, so its
     # lease would only keep the conversation closed.
     await conn.execute(
@@ -155,19 +162,20 @@ async def _merge(conn: AsyncConnection, guest: UUID, account: UUID) -> None:
     """),
         ids,
     )
-    for statement in _MOVE:
+    for statement in _MOVE if tester else _MOVE_ACTIVITY + _MOVE:
         await conn.execute(statement, ids)
-    # Interaction ids grow with time, so the higher one is the later decision about a job.
-    await conn.execute(
-        text("""
-        INSERT INTO job_state(user_id,job_id,id,action,reason,observed)
-        SELECT :account,job_id,id,action,reason,observed FROM job_state WHERE user_id=:guest
-        ON CONFLICT(user_id,job_id) DO UPDATE SET id=excluded.id,action=excluded.action,
-            reason=excluded.reason,observed=excluded.observed
-        WHERE excluded.id>job_state.id
-    """),
-        ids,
-    )
+    if not tester:
+        # Interaction ids grow with time, so the higher one is the later decision about a job.
+        await conn.execute(
+            text("""
+            INSERT INTO job_state(user_id,job_id,id,action,reason,observed)
+            SELECT :account,job_id,id,action,reason,observed FROM job_state WHERE user_id=:guest
+            ON CONFLICT(user_id,job_id) DO UPDATE SET id=excluded.id,action=excluded.action,
+                reason=excluded.reason,observed=excluded.observed
+            WHERE excluded.id>job_state.id
+        """),
+            ids,
+        )
     await conn.execute(
         text("""
         INSERT INTO memory_source_guards(user_id,source_key,created_at)
@@ -242,3 +250,36 @@ async def _merge_profile(conn: AsyncConnection, guest: UUID, account: UUID) -> N
             ids,
         )
     await memory.refresh_hash(conn, account)
+
+
+class UnknownUser(Exception):
+    pass
+
+
+class NeedsPassword(Exception):
+    """A guest's cookie is no proof of who they are, so a guest cannot be an admin."""
+
+
+async def set_role(
+    engine: AsyncEngine, role: str, *, email: str | None, user_id: UUID | None
+) -> UUID:
+    """Give one existing user a role. Only the command line calls this (D-09)."""
+    async with engine.begin() as conn:
+        user = (
+            await conn.execute(
+                text("""
+                SELECT id,is_guest FROM users
+                WHERE id=CAST(:id AS uuid) OR email=CAST(:email AS text) FOR UPDATE
+            """),
+                {"id": user_id, "email": email},
+            )
+        ).first()
+        if user is None:
+            raise UnknownUser
+        if role == "admin" and user.is_guest:
+            raise NeedsPassword
+        await conn.execute(
+            text("UPDATE users SET role=:role WHERE id=:id"), {"role": role, "id": user.id}
+        )
+        found: UUID = user.id
+        return found

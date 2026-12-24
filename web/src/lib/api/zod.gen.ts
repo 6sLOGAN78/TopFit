@@ -183,6 +183,15 @@ export const zImpressions = z.object({
 });
 
 /**
+ * IndexRow
+ */
+export const zIndexRow = z.object({
+    jobs: z.int(),
+    source: z.string(),
+    status: z.string()
+});
+
+/**
  * JobResult
  */
 export const zJobResult = z.object({
@@ -282,6 +291,37 @@ export const zJobsPayload = z.object({
     closed_job_ids: z.array(z.int()).optional().default([]),
     compared_job_ids: z.array(z.int()).optional().default([]),
     items: z.array(zJobResult)
+});
+
+/**
+ * Launch
+ */
+export const zLaunch = z.object({
+    first_day: z.iso.date().nullable(),
+    interactions: z.int(),
+    last_day: z.iso.date().nullable(),
+    real_users: z.int(),
+    target_interactions: z.int().optional().default(100),
+    target_users: z.int().optional().default(20)
+});
+
+/**
+ * LlmDay
+ */
+export const zLlmDay = z.object({
+    calls: z.int(),
+    cost_usd: z.number(),
+    day: z.iso.date(),
+    purpose: z.string()
+});
+
+/**
+ * Llm
+ */
+export const zLlm = z.object({
+    days: z.array(zLlmDay),
+    month_limit_usd: z.number(),
+    month_usd: z.number()
 });
 
 /**
@@ -468,6 +508,27 @@ export const zProfileView = z.object({
 });
 
 /**
+ * Rate
+ */
+export const zRate = z.object({
+    count: z.int(),
+    rate: z.number().nullable(),
+    seen: z.int()
+});
+
+/**
+ * Online
+ */
+export const zOnline = z.object({
+    ctr_at_10: zRate,
+    save_rate: zRate,
+    searches: z.int(),
+    searches_per_session: z.number().nullable(),
+    sessions: z.int(),
+    skip_rate: zRate
+});
+
+/**
  * ReadyzResponse
  */
 export const zReadyzResponse = z.object({
@@ -505,6 +566,33 @@ export const zRelaxOption = z.object({
 export const zResumeDraft = z.object({
     profile: zCandidateProfile,
     skills_unmapped: z.array(z.string())
+});
+
+/**
+ * RunRow
+ */
+export const zRunRow = z.object({
+    expired: z.int(),
+    failed: z.int(),
+    fetched: z.int(),
+    finished_at: z.iso.datetime({ offset: true }).nullable(),
+    inserted: z.int(),
+    source: z.string(),
+    started_at: z.iso.datetime({ offset: true }),
+    status: z.string(),
+    updated: z.int()
+});
+
+/**
+ * AdminStats
+ */
+export const zAdminStats = z.object({
+    days: z.int(),
+    index: z.array(zIndexRow),
+    launch: zLaunch,
+    llm: zLlm,
+    online: zOnline,
+    runs: z.array(zRunRow)
 });
 
 /**
@@ -745,6 +833,15 @@ export const zTriggerIngestApiAdminIngestSourcePostQuery = z.object({
  * Successful Response
  */
 export const zTriggerIngestApiAdminIngestSourcePostResponse = z.record(z.string(), z.int());
+
+export const zGetStatsApiAdminStatsGetQuery = z.object({
+    days: z.union([z.literal(7), z.literal(28)]).optional().default(7)
+});
+
+/**
+ * Successful Response
+ */
+export const zGetStatsApiAdminStatsGetResponse = zAdminStats;
 
 export const zDeleteAccountApiAuthAccountDeleteBody = zDeleteAccount;
 

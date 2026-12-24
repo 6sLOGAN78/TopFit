@@ -1,6 +1,47 @@
 {
   "components": {
     "schemas": {
+      "AdminStats": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "index": {
+            "items": {
+              "$ref": "#/components/schemas/IndexRow"
+            },
+            "title": "Index",
+            "type": "array"
+          },
+          "launch": {
+            "$ref": "#/components/schemas/Launch"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/Llm"
+          },
+          "online": {
+            "$ref": "#/components/schemas/Online"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunRow"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "launch",
+          "online",
+          "llm",
+          "index",
+          "runs"
+        ],
+        "title": "AdminStats",
+        "type": "object"
+      },
       "CandidateProfile": {
         "additionalProperties": false,
         "properties": {
@@ -629,6 +670,29 @@
         "title": "Impressions",
         "type": "object"
       },
+      "IndexRow": {
+        "properties": {
+          "jobs": {
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "jobs"
+        ],
+        "title": "IndexRow",
+        "type": "object"
+      },
       "Interaction": {
         "additionalProperties": false,
         "properties": {
@@ -1097,6 +1161,118 @@
         "title": "JobsPayload",
         "type": "object"
       },
+      "Launch": {
+        "properties": {
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the site is shared",
+            "title": "First Day"
+          },
+          "interactions": {
+            "title": "Interactions",
+            "type": "integer"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "real_users": {
+            "title": "Real Users",
+            "type": "integer"
+          },
+          "target_interactions": {
+            "default": 100,
+            "title": "Target Interactions",
+            "type": "integer"
+          },
+          "target_users": {
+            "default": 20,
+            "title": "Target Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_day",
+          "last_day",
+          "real_users",
+          "interactions"
+        ],
+        "title": "Launch",
+        "type": "object"
+      },
+      "Llm": {
+        "properties": {
+          "days": {
+            "description": "Days in IST. Leaves out users who erased their data",
+            "items": {
+              "$ref": "#/components/schemas/LlmDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "month_limit_usd": {
+            "title": "Month Limit Usd",
+            "type": "number"
+          },
+          "month_usd": {
+            "description": "This UTC month, erased users included",
+            "title": "Month Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "month_usd",
+          "month_limit_usd",
+          "days"
+        ],
+        "title": "Llm",
+        "type": "object"
+      },
+      "LlmDay": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "purpose",
+          "calls",
+          "cost_usd"
+        ],
+        "title": "LlmDay",
+        "type": "object"
+      },
       "Login": {
         "additionalProperties": false,
         "properties": {
@@ -1338,6 +1514,49 @@
           "cities"
         ],
         "title": "MetaResponse",
+        "type": "object"
+      },
+      "Online": {
+        "properties": {
+          "ctr_at_10": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "save_rate": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "searches": {
+            "title": "Searches",
+            "type": "integer"
+          },
+          "searches_per_session": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Searches Per Session"
+          },
+          "sessions": {
+            "description": "A new session starts after 30 minutes without a search",
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "skip_rate": {
+            "$ref": "#/components/schemas/Rate"
+          }
+        },
+        "required": [
+          "ctr_at_10",
+          "save_rate",
+          "skip_rate",
+          "searches",
+          "sessions",
+          "searches_per_session"
+        ],
+        "title": "Online",
         "type": "object"
       },
       "ParsedSummary": {
@@ -1681,6 +1900,37 @@
         "title": "ProfileView",
         "type": "object"
       },
+      "Rate": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when fewer than 20 jobs were seen",
+            "title": "Rate"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "seen",
+          "rate"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
       "ReadyzResponse": {
         "properties": {
           "checks": {
@@ -1775,6 +2025,68 @@
           "skills_unmapped"
         ],
         "title": "ResumeDraft",
+        "type": "object"
+      },
+      "RunRow": {
+        "properties": {
+          "expired": {
+            "title": "Expired",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "fetched": {
+            "title": "Fetched",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "inserted": {
+            "title": "Inserted",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "started_at",
+          "finished_at",
+          "fetched",
+          "inserted",
+          "updated",
+          "expired",
+          "failed"
+        ],
+        "title": "RunRow",
         "type": "object"
       },
       "SavedJob": {
@@ -2461,6 +2773,64 @@
           }
         },
         "summary": "Trigger Ingest",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "description": "Totals for the dashboard. No user, email, query or error text.",
+        "operationId": "get_stats_api_admin_stats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "enum": [
+                7,
+                28
+              ],
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Stats",
         "tags": [
           "admin"
         ]

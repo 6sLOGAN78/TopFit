@@ -1,4 +1,4 @@
-"""Which jobs users saw in their own lists, and the click-through rate built on that (UI-15)."""
+"""Which jobs users saw in their own lists (UI-15). ``admin_stats`` builds the rates on it."""
 
 from uuid import UUID
 
@@ -6,15 +6,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.services.interactions import MissingTarget
-
-# CTR@10: distinct opened (search, job) pairs in the top 10, divided by the pairs seen there.
-# An open is a click on the job's title or on its original posting. NULL when nothing was seen.
-CTR_AT_10_SQL = text("""
-    SELECT (
-        SELECT count(DISTINCT (search_log_id, job_id)) FROM interactions
-        WHERE action IN ('click','apply_click') AND search_log_id IS NOT NULL AND position <= 10
-    )::float8 / NULLIF((SELECT count(*) FROM job_impressions WHERE position <= 10), 0)
-""")
 
 
 async def record_impressions(

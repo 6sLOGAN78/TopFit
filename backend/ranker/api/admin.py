@@ -1,14 +1,18 @@
-"""Admin endpoints. Auth is the swappable `require_admin` dependency (Phase 5: admin role)."""
+"""Admin endpoints. Starting an import needs the token (scripts); reading the numbers needs a
+signed-in user with the admin role (the dashboard)."""
 
 import hmac
 from typing import Annotated, Literal
 
 import structlog
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from pydantic import BeforeValidator
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ranker.ingest.sources import registered_sources
 from ranker.search.models import ErrorResponse
+from ranker.services import admin_stats, sessions
 from ranker.settings import Settings
 from ranker.tasks.queue import enqueue
 
@@ -26,6 +30,36 @@ async def require_admin(
         raise HTTPException(status_code=404)  # endpoint invisible when unset
     if x_admin_token is None or not hmac.compare_digest(x_admin_token.encode(), secret.encode()):
         raise HTTPException(status_code=401, detail="unauthorized")
+
+
+# A query value is text, and Literal does not turn "28" into 28.
+type Window = Annotated[Literal[7, 28], BeforeValidator(int)]
+
+
+async def require_admin_session(request: Request) -> None:
+    """Everyone else gets the answer for an unknown address, so the page gives nothing away."""
+    session = await sessions.current(request)
+    if session is not None:
+        async with request.app.state.engine.connect() as conn:
+            role = await conn.scalar(
+                text("SELECT role FROM users WHERE id=:id"), {"id": session.user_id}
+            )
+        if role == "admin":
+            return
+    raise HTTPException(status_code=404)
+
+
+@router.get(
+    "/stats",
+    dependencies=[Depends(require_admin_session)],
+    responses={404: {"model": ErrorResponse}},
+)
+async def get_stats(
+    request: Request, response: Response, days: Window = 7
+) -> admin_stats.AdminStats:
+    """Totals for the dashboard. No user, email, query or error text."""
+    response.headers["Cache-Control"] = "no-store"
+    return await admin_stats.stats(request.app.state.engine, request.app.state.settings, days)
 
 
 @router.post(
