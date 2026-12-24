@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Pull -> migrate -> up --wait -> caddy reload -> prune. Shared by CD and `make deploy`.
 # Usage: IMAGE_TAG=<tag> ./deploy.sh
+# To go back to an older image add SKIP_MIGRATE=1: it does not know the newer migrations and
+# `alembic upgrade head` would stop the rollback.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -31,10 +33,12 @@ set_env IMAGE_TAG "$IMAGE_TAG"
 dc pull
 dc up -d --wait db
 # Migrate BEFORE the new api starts so readyz passes on first boot.
-dc run --rm api alembic upgrade head
+if [ "${SKIP_MIGRATE:-0}" != 1 ]; then
+  dc run --rm api alembic upgrade head
+fi
 dc up -d --wait --wait-timeout 240 --remove-orphans
 # Bind-mounted Caddyfile edits are otherwise never applied.
 dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 docker image prune -f
 
-echo "Deployed IMAGE_TAG=${IMAGE_TAG}. Rollback: IMAGE_TAG=${PREVIOUS_IMAGE_TAG:-<previous>} ./deploy.sh"
+echo "Deployed IMAGE_TAG=${IMAGE_TAG}. Rollback: SKIP_MIGRATE=1 IMAGE_TAG=${PREVIOUS_IMAGE_TAG:-<previous>} ./deploy.sh"

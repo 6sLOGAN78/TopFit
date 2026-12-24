@@ -5,7 +5,8 @@ both legs, fuses, and hydrates in the same repeatable-read transaction.
 
 While jobs change, search keeps the previous index until the next one is ready, because the
 SQL path is many times slower. Closed jobs still cannot appear, and filters stay exact. A job
-that is new or was edited may be missing until then. If no index could be confirmed or built
+that is new or was edited may be missing until then, and so may one whose visible copy closed
+or changed, because the index holds only the visible copy. If no index could be confirmed or built
 for ``max_stale`` seconds, search returns to SQL.
 """
 

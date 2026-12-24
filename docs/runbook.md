@@ -201,6 +201,18 @@ The newest backup is kept only until the service is restored or shut down. At sh
 
 Run these on the **server**. `psql` means `docker compose -f compose.prod.yaml exec -T db psql -U ranker -d ranker -c "<query>"`.
 
+### A new version is broken
+
+Every deploy ends with a line that says how to go back. On the server, in `/srv/ranker`:
+
+```bash
+SKIP_MIGRATE=1 IMAGE_TAG=<previous tag> ./deploy.sh
+```
+
+`PREVIOUS_IMAGE_TAG` in `.env` holds the tag. Without `SKIP_MIGRATE=1` the rollback stops, because the old image does not know the newer migrations. The database stays on the new schema. For the Phase 6 migrations (0015 and 0016) the tests of the previous version passed on that schema on 2026-12-24. Check this again for later migrations.
+
+Deploy outside the import times (03:30 to 07:30 and 15:30 to 17:00 IST), so that migrations do not wait for an import. A migration that waits 10 seconds for a lock stops the deploy, and the old version keeps running. Run the deploy again.
+
 ### A job source is down
 
 Its runs fail and the other sources continue. An empty or failed run never expires that source's jobs, so search keeps working with older data.

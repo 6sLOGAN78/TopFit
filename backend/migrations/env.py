@@ -36,7 +36,10 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    # One transaction each: a lock kept from one migration to the next deadlocked with imports.
+    context.configure(
+        connection=connection, target_metadata=target_metadata, transaction_per_migration=True
+    )
 
     with context.begin_transaction():
         context.run_migrations()
@@ -44,7 +47,11 @@ def do_run_migrations(connection: Connection) -> None:
 
 async def run_async_migrations() -> None:
     connectable = create_async_engine(
-        get_settings().database_url, poolclass=NullPool, hide_parameters=True
+        get_settings().database_url,
+        poolclass=NullPool,
+        hide_parameters=True,
+        # Fail and retry the deploy instead of queueing every request behind a waiting migration.
+        connect_args={"options": "-c lock_timeout=10s"},
     )
 
     async with connectable.connect() as connection:

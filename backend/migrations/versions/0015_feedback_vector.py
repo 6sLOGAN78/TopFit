@@ -9,6 +9,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Wait for a running import, then hold off the next one. Updating every row beside it would
+    # deadlock on row order. Reads continue.
+    op.execute("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE")
     op.execute("""
         ALTER TABLE interactions DROP CONSTRAINT interactions_action_check,
         ADD CONSTRAINT interactions_action_check CHECK (action IN ('save','unsave','skip',
