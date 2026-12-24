@@ -125,6 +125,67 @@ def test_hint_wins_over_description() -> None:
     assert (result.remote_eligibility, result.source) == ("us_only", "hint")
 
 
+@pytest.mark.parametrize(
+    ("title", "location", "expected", "source"),
+    [
+        ("Senior/Lead Python Engineer - Remote (UK)", "United Kingdom", "eu_only", "title"),
+        ("Data Scientist - Research EU/UK (m/f/x)", "Remote job", "eu_only", "title"),
+        ("Head of AI, US West", "San Francisco", "us_only", "title"),
+        ("Architect (Americas only)", "Home based - Worldwide", "other_region", "title"),
+        ("Engineer (India, Bangalore, Remote)", None, "india", "title"),
+        ("Product Engineer", "Europe", "eu_only", "location"),
+        ("Product Engineer", "Remote - India", "india", "location"),
+        ("Product Engineer", "Home Based - Americas; EMEA", "other_region", "location"),
+        ("Product Engineer", "Home Based - APAC", "apac", "location"),
+        # One Asian country does not make a job open to India.
+        ("Product Engineer", "Tokyo, Japan", "other_region", "location"),
+        ("Product Engineer - Singapore", None, "other_region", "title"),
+        # Nothing named: the description decides, as before.
+        ("Join us, build tools", "Berlin", "worldwide", "description"),
+        ("COME WORK WITH US", None, "worldwide", "description"),
+    ],
+)
+def test_title_and_location_win_over_the_description(
+    title: str, location: str | None, expected: str, source: str
+) -> None:
+    result = detect_remote_eligibility(
+        region_hint=None,
+        title=title,
+        location_text=location,
+        description="We work from anywhere, with offices in India and the USA.",
+        country_code=None,
+        remote_type="remote",
+    )
+    assert (result.remote_eligibility, result.source) == (expected, source)
+
+
+def test_a_more_detailed_description_wins_unless_it_opens_the_job_to_india() -> None:
+    def result(description: str) -> str:
+        return detect_remote_eligibility(
+            region_hint=None,
+            title="Fullstack Engineer",
+            location_text="Europe",
+            description=description,
+            country_code=None,
+            remote_type="remote",
+        ).remote_eligibility
+
+    assert result("Open to candidates in North America and Europe.") == "other_region"
+    assert result("Open to candidates in North America.") == "eu_only"
+    assert result("Teams in Europe, North America and India.") == "eu_only"
+
+
+def test_the_sources_own_region_field_wins_over_the_title() -> None:
+    result = detect_remote_eligibility(
+        region_hint="India",
+        title="Engineer (US)",
+        description=None,
+        country_code=None,
+        remote_type="remote",
+    )
+    assert (result.remote_eligibility, result.source) == ("india", "hint")
+
+
 def test_unrecognised_hint_falls_through_to_description() -> None:
     result = detect_remote_eligibility(
         region_hint="Remote",

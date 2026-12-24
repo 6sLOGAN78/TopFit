@@ -122,4 +122,4 @@ tokens:
       - south africa
       - israel
       - turkey
-    hint_only: []
+    hint_only: [americas, amer]

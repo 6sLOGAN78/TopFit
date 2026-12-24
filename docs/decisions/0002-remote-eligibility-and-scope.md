@@ -71,6 +71,20 @@ budget the value stays `unknown` and an enrichment task is queued (D-11).
 `remote_type` (`onsite`, `hybrid`, `remote`, `unknown`) plus on-site days per week parsed from
 the text (`NULL` means not stated, `0` for remote, minimum of a range).
 
+### Change of 2026-12-24: the job's own fields before the description
+
+For remote jobs the order is now: the source's region field, the title, the location text, then
+the description. Descriptions often say "work from anywhere" or list every office, so "Python
+Engineer - Remote (UK)" was shown as open to India, and some "Remote - India" jobs as US only.
+
+In a title or a location, one Asian country (Japan, Singapore) counts as another region, because
+such a job is not open to India. Region fields and descriptions keep the earlier rule.
+The description still wins when it names the same regions and more without opening the job to India:
+location "Europe", text "open to candidates in North America and Europe".
+
+The normaliser version was not raised, because that would clear every embedding. Stored jobs were
+corrected once with the same function.
+
 ## Consequences
 
 - Rules live in `backend/config/{cities,regions,scope}.yaml` and are table-tested.

@@ -99,6 +99,8 @@ def is_in_scope_for_india(raw: RawJob) -> bool:
         return True
     region = detect_remote_eligibility(
         region_hint=raw.region_hint,
+        title=raw.title,
+        location_text=raw.location_text,
         description=description,
         country_code=location.country_code,
         remote_type=location.remote_type,

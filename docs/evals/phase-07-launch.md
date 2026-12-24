@@ -38,7 +38,7 @@
 ## Open
 
 - **Log-in that merges a second guest session** was not tried live. Sign-up was: the owner did it, and the guest's data was kept.
-- **Region labels ignore the job title.** "Senior/Lead Python Engineer - Remote (UK)" is shown as "India OK".
+- **Region labels ignored the job title and location**, so "Python Engineer - Remote (UK)" was shown as "India OK". Fixed after launch, see [ADR 0002](../decisions/0002-remote-eligibility-and-scope.md).
 - When a wish fits no search setting, chat can still say "nothing was saved", although it is remembered.
 - One sign-in limit counts per email address, so someone with at least five IPv4 addresses could block
   one account's sign-in for 15 minutes. Accepted: the same limit stops password guessing from many addresses.
