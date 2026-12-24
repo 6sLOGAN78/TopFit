@@ -37,7 +37,7 @@ Outside the database:
 | Data | Kept |
 |---|---|
 | Off-site backups, encrypted | 30 days, but the newest complete one is always kept ([runbook](../runbook.md#backups)). Deleted data stays in the backups for that long |
-| A copy downloaded for a restore drill | At most 30 days |
+| A copy downloaded for a restore drill | Until the backup is 31 days old |
 | Container logs on the server | The newest 50 MB per container, by size and not by age |
 | Cookies in the browser (`rk_session`, `rk_gid`) | 30 days |
 

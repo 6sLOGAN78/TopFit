@@ -107,6 +107,9 @@ def test_sources_and_closing_rules_equal_the_config() -> None:
     enabled = {name: cfg.model_dump() for name, cfg in sources.items() if cfg.enabled}
     assert {source["key"] for source in FACTS["sources"]} == set(enabled)
 
+    # Refusals happen on the server, so this list is kept by hand (docs/privacy-evidence.md).
+    assert set(FACTS["blockedSources"]) <= set(enabled)
+
     closing = FACTS["closing"]
     recent = set(closing["recentOnlySources"])
     ttl = {name for name, cfg in enabled.items() if cfg["expiry_policy"] == "ttl"}

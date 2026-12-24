@@ -90,7 +90,7 @@ The app never calls a language model during the drill. The database and the app 
 
 **The drill finds damage, not tampering.** The checksums come from the same place as the dump, and anyone with the public key can encrypt a file. Someone who controls the server or its token can publish a false backup with matching checksums. If you suspect that, follow [Compromised server](#compromised-server).
 
-The downloaded copy stays encrypted in a folder named after the tag. **Delete it within 30 days**, because it can contain data that people have deleted since.
+The downloaded copy stays encrypted in a folder named after the tag. **Delete it before the backup is 31 days old**, because it can contain data that people have deleted since, and `/privacy` promises that backups are gone by then.
 
 ## Restore
 
@@ -185,7 +185,7 @@ Works on any Ubuntu 24.04 VM with 4 GB of RAM and ports 22, 80 and 443 open. If 
 
 The backups themselves stay unreadable to the attacker, because the private key was never on the server. The database on the server was readable.
 
-The copy that the owner keeps after a drill (at most 30 days) is the only one that the token cannot reach.
+The copy that the owner keeps after a drill (until the backup is 31 days old) is the only one that the token cannot reach.
 
 ## Shutting the service down for good
 

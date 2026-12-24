@@ -70,6 +70,7 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | What stays: monthly cost without identity, address counters for up to 2 days, cached answers about search words | `services/erasure.py:34`, `:88` | Code read |
 | Backups go within 31 days: 30, plus a day because pruning runs daily | `deploy/backup.sh:15`, `deploy/backup-repo/retention.yml:28` | Test |
 | If backups stop, the newest is kept until the service is restored or shut down | `deploy/backup.sh:34`, `retention.yml:66`, `docs/runbook.md` | Test |
+| A copy downloaded for a restore drill is deleted before its backup is 31 days old | `docs/runbook.md` "Restore drill" | Owner: a manual step |
 | Restoring a backup brings back what was deleted since | `docs/runbook.md` "After any restore" | Code read |
 
 ## Jobs and ranking
@@ -77,6 +78,7 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | Claim | Where | Checked by |
 |---|---|---|
 | Sources, checks a day and closing rules | `backend/config/sources.yaml`, `backend/ranker/ingest/expiry.py` | Test |
+| Internshala refuses our server, so there are no jobs from it | `docs/decisions/0001-sources.md`, recheck of 2026-12-11 | Owner: recheck in 06-12 with `ranker runs report`. If it works again, empty `blockedSources` |
 | Hacker News: public posts, read by a model, kept as jobs. No user data is involved | `backend/ranker/ingest/hn_extract.py:313` | Test that the call has no user. Owner: `HN_ENABLED` is off by default |
 | Weights, RRF constant, pool, company limit, diversity, feedback vector | `backend/config/ranking.yaml` | Test |
 | Diversity barely changed the results, and AI gave the grades | `docs/decisions/0007-diversity-and-feedback.md` | Code read |

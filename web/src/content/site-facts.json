@@ -16,6 +16,7 @@
     { "key": "jobicy", "name": "Jobicy" },
     { "key": "hn", "name": "Hacker News" }
   ],
+  "blockedSources": ["internshala"],
   "sourceChecksPerDay": 2,
   "closing": {
     "missedChecks": 2,
