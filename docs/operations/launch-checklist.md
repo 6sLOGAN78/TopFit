@@ -112,19 +112,22 @@ Production runs `37ce52a` (image tag `sha-37ce52a`). Compared with it:
 
 ## Rolling back a bad deploy
 
-On the server:
+On the server, with the tag of the last good release (`grep ^PREVIOUS_IMAGE_TAG= .env`; for the
+Phase 8 release it is `sha-f200a3a`):
 
 ```
-cd /srv/ranker && IMAGE_TAG=sha-37ce52a ./deploy.sh
+cd /srv/ranker && SKIP_MIGRATE=1 IMAGE_TAG=sha-f200a3a ./deploy.sh
 ```
 
-(the tag from step 2). This replaces the API, worker and web together. Chat and profile pages
-disappear; conversations and memories already stored stay in the database, unused.
+This replaces the API, worker and web together. **Migrations are not rolled back** by any script,
+and an old image stops at a migration it does not know, which is why `SKIP_MIGRATE=1` is needed.
+Phase 8 adds migration 0018 (`users.role`). It has a default, so the older code works with it.
 
-**Migrations are not rolled back** by any script. This release adds none, so the command above
-works. In a later release that adds one, the old image would stop at `alembic upgrade head`
-because it does not know the newer revision, after it has already rewritten `IMAGE_TAG` in
-`.env`. There you would first run `alembic downgrade` with the **new** image, which drops data.
+Phase 8 also adds three services (Prometheus, Grafana, node-exporter), one crontab line for
+`container-memory.sh`, and `grafana.env` with a random password. They can stay after a rollback.
+To stop only them: `docker compose -f compose.prod.yaml stop prometheus grafana node-exporter`.
+
+Do not deploy between 03:30 and 07:30 or 15:30 and 17:00 IST, when imports and their clean-up run.
 
 The next push to `main` deploys again, so revert the bad commit before pushing anything else.
 
