@@ -20,6 +20,8 @@ import structlog
 from asgi_correlation_id import correlation_id
 from structlog.types import EventDict, Processor, WrappedLogger
 
+from ranker.metrics import count_request
+
 if TYPE_CHECKING:
     from sentry_sdk.transport import Transport
 
@@ -228,7 +230,7 @@ def init_sentry(
 
 
 class RequestLogMiddleware:
-    """Pure ASGI middleware: one ``request`` log line per HTTP request (path only)."""
+    """Pure ASGI middleware: one ``request`` log line (path only) and count per HTTP request."""
 
     def __init__(self, app: Any) -> None:
         self.app = app
@@ -249,10 +251,18 @@ class RequestLogMiddleware:
         try:
             await self.app(scope, receive, send_wrapper)
         finally:
+            seconds = time.perf_counter() - start
+            count_request(
+                method=scope["method"],
+                path=scope["path"],
+                template=getattr(scope.get("route"), "path", None),
+                status=status,
+                seconds=seconds,
+            )
             structlog.get_logger("ranker.request").info(
                 "request",
                 method=scope["method"],
                 path=scope["path"],
                 status=status,
-                duration_ms=round((time.perf_counter() - start) * 1000, 1),
+                duration_ms=round(seconds * 1000, 1),
             )

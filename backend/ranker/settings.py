@@ -1,9 +1,10 @@
 """Typed application settings read from environment variables."""
 
+from datetime import date
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     worker_heartbeat_seconds: float = 30.0
     task_poll_seconds: float = 2.0
+    # Serves the worker's Prometheus metrics inside the Docker network. 0 = off.
+    worker_metrics_port: int = Field(default=0, ge=0, le=65535)
     task_lease_seconds: int = 1800
     llm_provider: Literal["anthropic", "openrouter", "fake"] = "anthropic"
     anthropic_api_key: SecretStr | None = None
@@ -69,6 +72,13 @@ class Settings(BaseSettings):
     sentry_dsn: SecretStr | None = None
     sentry_environment: str = "development"
     sentry_release: str | None = None
+    # Real users are counted from this day. Unset until the site is shared.
+    launch_date: date | None = None
+
+    @field_validator("launch_date", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
 
 
 @lru_cache

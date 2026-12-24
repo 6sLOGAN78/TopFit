@@ -36,6 +36,7 @@ from ranker.ingest.sources import (
     get_adapter_factory,
 )
 from ranker.ingest.sources.base import FetchResult, RawJob
+from ranker.metrics import count_ingest_run
 from ranker.settings import Settings
 
 log = structlog.get_logger("ranker.ingest.pipeline")
@@ -406,6 +407,17 @@ async def _run(
             ghost_flagged=summary.ghost_flagged,
             reposts=summary.reposts,
         )
+    count_ingest_run(
+        source=source,
+        status=summary.status,
+        results={
+            "fetched": summary.fetched,
+            "inserted": summary.inserted,
+            "updated": summary.updated,
+            "expired": summary.expired,
+            "failed": summary.failed,
+        },
+    )
     log.info(
         "ingest_run_finished",
         source=source,

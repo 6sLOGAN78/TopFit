@@ -36,6 +36,7 @@ from ranker.llm.providers import (
     Provider,
     UsageEvent,
 )
+from ranker.metrics import count_llm_call
 from ranker.settings import Settings
 
 log = structlog.get_logger("ranker.llm")
@@ -177,7 +178,24 @@ class LLMGateway:
         row_id: int | None = None,
         routed_model: str | None = None,
     ) -> None:
-        """Insert the attempt row, or finalise the reservation row when ``row_id`` is given."""
+        """Insert the attempt row, or finalise the reservation row when ``row_id`` is given.
+
+        Counted before the write: the money is spent even if the user erased their data since.
+        """
+        count_llm_call(
+            purpose=purpose,
+            model=model,
+            # Without a reservation nothing was sent.
+            outcome="ok" if success else "refused" if row_id is None else "error",
+            cost=cost,
+            latency_ms=latency_ms,
+            tokens={
+                "input": input_tokens,
+                "output": output_tokens,
+                "cache_read": cache_read_tokens,
+                "cache_write": cache_write_tokens,
+            },
+        )
         async with self._engine.begin() as conn:
             if row_id is None and user_id is not None:
                 if not await conn.scalar(
@@ -264,6 +282,7 @@ class LLMGateway:
             guest_limit = purpose == "guest_rerank" and spent >= budget * Decimal("0.8")
             if guest_limit or spent >= budget or spent + worst > budget:
                 exceeded = True
+                count_llm_call(purpose=purpose, model=model, outcome="refused")
                 await conn.execute(
                     _INSERT_SQL,
                     {
@@ -328,6 +347,7 @@ class LLMGateway:
         # Same model rule as agent chat; checked before anything is reserved or sent.
         if private and (provider not in (None, "haiku") or not prov.supports_agent_stream(model)):
             log.warning("llm_unavailable", purpose=purpose, reason="private_data_refused")
+            count_llm_call(purpose=purpose, model=model, outcome="refused")
             raise LLMUnavailable("LLM model not allowed for personal data")
         row_id, fallback_cost = await self._reserve(
             user_id=user_id,
@@ -436,6 +456,8 @@ class LLMGateway:
         model = self._agent_chat_model()
         if not prov.available() or not prov.supports_agent_stream(model):
             log.warning("llm_unavailable", purpose=purpose, reason="agent_stream_unsupported")
+            if prov.available():
+                count_llm_call(purpose=purpose, model=model, outcome="refused")
             raise LLMUnavailable("LLM provider not configured for agent streaming")
         row_id, fallback_cost = await self._reserve(
             user_id=user_id,

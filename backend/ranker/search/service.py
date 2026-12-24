@@ -27,6 +27,7 @@ from ranker.embeddings.embedder import Embedder
 from ranker.embeddings.service import vector_literal
 from ranker.ingest.skills import default_matcher
 from ranker.llm.client import LLMGateway
+from ranker.metrics import count_search
 from ranker.search import retrieval
 from ranker.search.config import RankingConfig, pipeline_version, ranking_config
 from ranker.search.models import (
@@ -737,6 +738,11 @@ async def search(
                     },
                 )
             ).scalar_one()
+        count_search(
+            surface="feed" if req.feed else "search",
+            degraded=degraded,
+            seconds=latency_ms / 1000,
+        )
 
     log.info(
         "search_done",

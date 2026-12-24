@@ -4,9 +4,11 @@ import asyncio
 import os
 import signal
 import socket
+from collections.abc import Callable
 
 import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler  # pyright: ignore[reportMissingTypeStubs]
+from prometheus_client import start_http_server
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -24,6 +26,26 @@ from ranker.worker.scheduler import (
 )
 
 
+def _serve_metrics(port: int) -> Callable[[], None]:
+    """Serve this process's metrics on ``port`` (0 = off). Returns how to stop."""
+    if not port:
+        return lambda: None
+    log = structlog.get_logger("ranker.worker")
+    try:
+        server, thread = start_http_server(port)
+    except OSError as exc:  # work matters more than its metrics
+        log.warning("worker_metrics_unavailable", port=port, error_type=type(exc).__name__)
+        return lambda: None
+    log.info("worker_metrics_started", port=port)
+
+    def stop() -> None:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+    return stop
+
+
 async def run(stop: asyncio.Event | None = None) -> None:
     log = structlog.get_logger("ranker.worker")
     stop = stop or asyncio.Event()
@@ -39,6 +61,7 @@ async def run(stop: asyncio.Event | None = None) -> None:
     except BaseException:
         await engine.dispose()
         raise
+    stop_metrics = _serve_metrics(settings.worker_metrics_port)
     log.info("worker_started")
 
     consumer = asyncio.create_task(
@@ -97,6 +120,7 @@ async def run(stop: asyncio.Event | None = None) -> None:
     await drop_leadership()
     await consumer
     await engine.dispose()
+    stop_metrics()
     log.info("worker_stopped")
 
 

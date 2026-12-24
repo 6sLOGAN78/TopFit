@@ -9,10 +9,12 @@ import anyio
 import anyio.to_thread
 import structlog
 from asgi_correlation_id import CorrelationIdMiddleware
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse
+from prometheus_client import CONTENT_TYPE_LATEST
 from scalar_fastapi import get_scalar_api_reference  # pyright: ignore[reportUnknownVariableType]
 
+from ranker import metrics
 from ranker.api import api_router
 from ranker.api.auth import BrowserBoundary
 from ranker.api.chat import STREAM_MODELS
@@ -38,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     init_sentry(settings, "api")
     app.state.settings = settings
     app.state.engine = create_engine_from_settings(settings)
+    app.state.db_gauges = metrics.DbGauges(app.state.engine, settings.llm_monthly_budget_usd)
     # Each argon2 hash takes 64 MiB, so a burst of log-ins must queue on a small server.
     app.state.password_limiter = anyio.CapacityLimiter(2)
     embedder: Embedder | None
@@ -87,6 +90,12 @@ def create_app() -> FastAPI:
         return get_scalar_api_reference(
             openapi_url=str(app.openapi_url), title="TopFit API", scalar_js_url=SCALAR_JS_URL
         )
+
+    # Outside /api on purpose: Caddy sends only /api to this service, so this is not public.
+    @app.get("/metrics", include_in_schema=False)
+    async def prometheus_metrics(request: Request) -> Response:
+        body = metrics.render() + await request.app.state.db_gauges.render()
+        return Response(body, media_type=CONTENT_TYPE_LATEST)
 
     app.add_middleware(BrowserBoundary)
     app.add_middleware(RequestLogMiddleware)
