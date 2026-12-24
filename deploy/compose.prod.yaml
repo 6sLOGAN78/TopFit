@@ -43,6 +43,7 @@ services:
     env_file: .env
     environment:
       EMBED_THREADS: "1"
+      WORKER_METRICS_PORT: "9101"  # for prometheus, on the Docker network only
     init: true
     restart: unless-stopped
     stop_grace_period: 10s
@@ -81,7 +82,80 @@ services:
       - api
       - web
 
+  # Monitoring (ADR 0008). No service above depends on it, and the three limits stay within
+  # 480 MB. No ports, no Docker socket, nothing privileged: check-prod-ports.sh checks that.
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=512MB
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+    mem_limit: 192m
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    # Without a password Grafana would create the login admin/admin and keep it in its volume.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - '[ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "grafana.env has no password" >&2; exit 1; }; exec /run.sh'
+    # Not in .env, which api and worker get as a whole. deploy.sh creates it.
+    env_file:
+      - path: grafana.env
+        required: false
+    environment:
+      GF_SERVER_ROOT_URL: https://${PUBLIC_HOSTNAME}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+      GF_UNIFIED_ALERTING_ENABLED: "false"  # Prometheus evaluates the alert rules
+      GF_LOG_LEVEL: warn
+      GOMEMLIMIT: 200MiB
+    volumes:
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+    mem_limit: 256m
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/host/root
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.filesystem
+      - --collector.meminfo
+      - --collector.textfile
+      - --collector.textfile.directory=/textfile
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+      - ./textfile:/textfile:ro
+    restart: unless-stopped
+    mem_limit: 32m
+
 volumes:
   pgdata:
   caddy_data:
   caddy_config:
+  prometheus_data:
+  grafana_data:

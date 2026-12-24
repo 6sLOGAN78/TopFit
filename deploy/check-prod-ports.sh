@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Asserts only caddy publishes ports in compose.prod.yaml and db uses the PG18 volume path.
+# Asserts for compose.prod.yaml: only caddy publishes ports, db uses the PG18 volume path, no
+# container can take over the host, and monitoring stays within 480 MB.
 set -euo pipefail
 
 src_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -23,6 +24,14 @@ if [ "$owners" != "caddy" ]; then
 fi
 if ! jq -e '.services.db.volumes[0].target == "/var/lib/postgresql"' <<<"$rendered" >/dev/null; then
   echo "FAIL: db volume target is not /var/lib/postgresql" >&2
+  exit 1
+fi
+if jq -e '[.services[] | .privileged == true or any(.volumes[]?; (.source // "") | endswith("docker.sock"))] | any' <<<"$rendered" >/dev/null; then
+  echo "FAIL: a service is privileged or mounts the Docker socket" >&2
+  exit 1
+fi
+if ! jq -e '[.services["prometheus","grafana","node-exporter"].mem_limit | tonumber? // error("no limit")] | length == 3 and add <= 480 * 1048576' <<<"$rendered" >/dev/null; then
+  echo "FAIL: prometheus, grafana and node-exporter need memory limits of at most 480 MB together" >&2
   exit 1
 fi
 echo "OK: only caddy publishes ports; db volume is /var/lib/postgresql"

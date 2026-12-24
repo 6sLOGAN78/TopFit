@@ -1,0 +1,68 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: one in ten requests fails
+    interval: 1m
+    input_series:
+      - {series: 'http_requests_total{route="/api/jobs/search",status="200"}', values: "0+9x40"}
+      - {series: 'http_requests_total{route="/api/jobs/search",status="500"}', values: "0+1x40"}
+      # Many good health checks must not hide it.
+      - {series: 'http_requests_total{route="/api/healthz",status="200"}', values: "0+600x40"}
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_annotations: {summary: More than 5% of requests fail}
+  - name: one in a hundred requests fails
+    interval: 1m
+    input_series:
+      - {series: 'http_requests_total{route="/api/jobs/search",status="200"}', values: "0+99x40"}
+      - {series: 'http_requests_total{route="/api/jobs/search",status="500"}', values: "0+1x40"}
+    alert_rule_test: [{eval_time: 35m, alertname: HighErrorRate, exp_alerts: []}]
+  - name: all requests fail but there are only a few
+    interval: 1m
+    input_series:
+      - {series: 'http_requests_total{route="/api/jobs/search",status="500"}', values: "0+0.5x40"}
+    alert_rule_test: [{eval_time: 35m, alertname: HighErrorRate, exp_alerts: []}]
+  - name: the api stops, then the worker
+    interval: 1m
+    input_series:
+      - {series: 'up{job="api",instance="api:8000"}', values: "1x9 0x20"}
+      - {series: 'up{job="worker",instance="worker:9101"}', values: "1x19 0x20"}
+    alert_rule_test:
+      - {eval_time: 9m, alertname: ApiDown, exp_alerts: []}
+      - {eval_time: 11m, alertname: ApiDown, exp_alerts: []}
+      - eval_time: 14m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: {job: api, instance: "api:8000"}
+            exp_annotations: {summary: The API does not answer}
+      - {eval_time: 14m, alertname: WorkerDown, exp_alerts: []}
+      - eval_time: 26m
+        alertname: WorkerDown
+        exp_alerts:
+          - exp_labels: {job: worker, instance: "worker:9101"}
+            exp_annotations: {summary: "The worker does not answer, so no imports run"}
+  - name: slow signals
+    interval: 5m
+    input_series:
+      - {series: 'topfit_ingest_last_success_timestamp_seconds{source="lever"}', values: "0x480"}
+      - {series: 'topfit_ingest_last_success_timestamp_seconds{source="hn"}', values: "0x480"}
+      - {series: topfit_llm_month_spend_usd, values: "0+0.00417x480"}
+      - {series: topfit_llm_month_limit_usd, values: "2x480"}
+      - {series: node_memory_MemAvailable_bytes, values: "500000000x360 200000000x120"}
+    alert_rule_test:
+      - {eval_time: 35h, alertname: IngestStale, exp_alerts: []}
+      - eval_time: 38h
+        alertname: IngestStale
+        exp_alerts:
+          - exp_labels: {source: lever}
+            exp_annotations: {summary: lever has had no good import for 36 hours}
+      - {eval_time: 30h, alertname: LlmBudgetNearlySpent, exp_alerts: []}
+      - eval_time: 38h
+        alertname: LlmBudgetNearlySpent
+        exp_alerts: [{exp_annotations: {summary: 90% of this month's AI budget is spent}}]
+      - {eval_time: 30h, alertname: HostMemoryLow, exp_alerts: []}
+      - eval_time: 33h
+        alertname: HostMemoryLow
+        exp_alerts: [{exp_annotations: {summary: Less than 300 MB of memory is left on the server}}]

@@ -8,7 +8,7 @@ restart. Labels hold only route templates and fixed names, never a path, user, q
 import asyncio
 import os
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from decimal import Decimal
 from functools import wraps
 
@@ -117,6 +117,16 @@ def count_ingest_run(*, source: str, status: str, results: Mapping[str, int]) ->
     _ingest_runs.labels(source, status).inc()
     for result, n in results.items():
         _ingest_jobs.labels(source, result).inc(n)
+
+
+def start_ingest_counters(sources: Iterable[str]) -> None:
+    """Show each source at 0 before its first run. Prometheus cannot see a counter that appears
+    at 1 as a change, and imports run only twice a day."""
+    for source in sources:
+        for status in ("succeeded", "partial", "failed"):
+            _ingest_runs.labels(source, status)
+        for result in ("inserted", "updated", "expired"):
+            _ingest_jobs.labels(source, result)
 
 
 def render() -> bytes:

@@ -1,0 +1,41 @@
+# Alerts show in Grafana ("Alerts now"). Nothing sends them; UptimeRobot and Sentry send email.
+# What to do about each: docs/operations/monitoring.md
+groups:
+  - name: topfit
+    rules:
+      - alert: HighErrorRate
+        # Health checks and scrapes always succeed and would hide a real problem.
+        expr: |
+          sum(rate(http_requests_total{status=~"5..",route!~"/api/healthz|/metrics"}[10m]))
+            / sum(rate(http_requests_total{route!~"/api/healthz|/metrics"}[10m])) > 0.05
+          and sum(increase(http_requests_total{route!~"/api/healthz|/metrics"}[10m])) >= 10
+        for: 10m
+        annotations:
+          summary: More than 5% of requests fail
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 3m
+        annotations:
+          summary: The API does not answer
+      - alert: WorkerDown
+        expr: up{job="worker"} == 0
+        for: 5m
+        annotations:
+          summary: The worker does not answer, so no imports run
+      - alert: IngestStale
+        # hn and board_discovery run weekly. A source that never succeeded has no series.
+        expr: |
+          time() - topfit_ingest_last_success_timestamp_seconds{source!~"hn|board_discovery"} > 36 * 3600
+        for: 5m
+        annotations:
+          summary: "{{ $labels.source }} has had no good import for 36 hours"
+      - alert: HostMemoryLow
+        expr: node_memory_MemAvailable_bytes < 300e6
+        for: 10m
+        annotations:
+          summary: Less than 300 MB of memory is left on the server
+      - alert: LlmBudgetNearlySpent
+        expr: topfit_llm_month_spend_usd >= 0.9 * topfit_llm_month_limit_usd
+        for: 5m
+        annotations:
+          summary: 90% of this month's AI budget is spent

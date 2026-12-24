@@ -13,6 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ranker.db.engine import create_engine_from_settings
+from ranker.ingest.sources import registered_sources
+from ranker.metrics import start_ingest_counters
 from ranker.observability import configure_logging, init_sentry
 from ranker.settings import get_settings
 from ranker.tasks.consumer import consume_lanes
@@ -61,6 +63,7 @@ async def run(stop: asyncio.Event | None = None) -> None:
     except BaseException:
         await engine.dispose()
         raise
+    start_ingest_counters(registered_sources())
     stop_metrics = _serve_metrics(settings.worker_metrics_port)
     log.info("worker_started")
 

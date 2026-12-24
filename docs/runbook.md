@@ -201,6 +201,20 @@ The newest backup is kept only until the service is restored or shut down. At sh
 
 Run these on the **server**. `psql` means `docker compose -f compose.prod.yaml exec -T db psql -U ranker -d ranker -c "<query>"`.
 
+### Look at the graphs first
+
+Grafana shows speed, errors, memory, imports and AI spending: `https://<PUBLIC_HOSTNAME>/grafana/`, user `admin`. Read the password on the server:
+
+```bash
+cut -d= -f2 /srv/ranker/grafana.env
+```
+
+[The monitoring guide](operations/monitoring.md) explains each alert and how to set a new password. If the server is short of memory, stop monitoring. The site does not need it:
+
+```bash
+docker compose -f compose.prod.yaml stop prometheus grafana node-exporter
+```
+
 ### A new version is broken
 
 Every deploy ends with a line that says how to go back. On the server, in `/srv/ranker`:

@@ -1,7 +1,61 @@
-# Monitoring runbook (OPS-05)
+# Monitoring runbook (OPS-05, OPS-11)
 
-Errors go to Sentry; liveness is checked by an external uptime monitor on `/api/healthz`.
-Both have been active since 2026-12-23. See "Setup status".
+| Question | Where |
+|---|---|
+| Is the site up? | UptimeRobot, every 5 minutes, sends email |
+| What went wrong in the code? | Sentry, sends email |
+| How fast, how busy, how much memory and AI money? | Grafana at `https://<PUBLIC_HOSTNAME>/grafana/`, sends nothing |
+
+Sentry and UptimeRobot have been active since 2026-12-23. See "Setup status".
+
+## Grafana
+
+Two dashboards: **TopFit service** and **TopFit AI and jobs**. They come from `deploy/monitoring/grafana/` and cannot be edited in the browser. History goes back 15 days. The reasons are in [ADR 0008](../decisions/0008-monitoring-and-measurement.md).
+
+The user is `admin`. The first deploy made a random password. Read it on the server:
+
+```bash
+ssh deploy@<host> 'cut -d= -f2 /srv/ranker/grafana.env'
+```
+
+Set a new password on the server, in `/srv/ranker`. Grafana reads `grafana.env` only when it creates its database, so change both:
+
+```bash
+new=$(openssl rand -hex 24)
+printf '%s' "$new" | docker compose -f compose.prod.yaml exec -T grafana grafana cli admin reset-admin-password --password-from-stdin
+printf 'GF_SECURITY_ADMIN_PASSWORD=%s\n' "$new" > grafana.env
+```
+
+### Alerts
+
+The panel "Alerts now" lists what is firing. Nothing sends these alerts.
+
+| Alert | Meaning | What to do |
+|---|---|---|
+| `HighErrorRate` | Over 5% of requests failed for 10 minutes, with at least 10 requests | Open the newest issue in Sentry. If it began with a deploy, [go back](../runbook.md#a-new-version-is-broken) |
+| `ApiDown` | The API did not answer for 3 minutes | See "Recovery" below |
+| `WorkerDown` | The worker did not answer for 5 minutes, so nothing is imported | `docker compose -f compose.prod.yaml logs --tail=100 worker`, then `up -d worker` |
+| `IngestStale` | A source had no good import for 36 hours | See [A job source is down](../runbook.md#a-job-source-is-down) |
+| `HostMemoryLow` | Under 300 MB of memory was left for 10 minutes | Look at "Memory per container". If the site is slow, switch monitoring off |
+| `LlmBudgetNearlySpent` | 90% of this month's AI budget is spent | Nothing breaks: at 100% chat stops and search goes on. Raise `LLM_MONTHLY_BUDGET_USD` or wait for the next month |
+
+`hn` and `board_discovery` run weekly and are left out of `IngestStale`.
+
+### Switch monitoring off
+
+It uses up to 480 MB and the site does not need it:
+
+```bash
+docker compose -f compose.prod.yaml stop prometheus grafana node-exporter
+```
+
+The next deploy starts it again. To keep it off, also remove the three services from `compose.prod.yaml` in the repository.
+
+### Something is missing in Grafana
+
+- **No page at `/grafana/`:** `docker compose -f compose.prod.yaml logs --tail=50 grafana`. "grafana.env has no password" means that the file is missing. Run `deploy.sh` again.
+- **"Memory per container" is a flat line:** `container-memory.sh` runs every minute from the crontab of `deploy`. Run it by hand to see the error.
+- **A counter fell to zero:** normal after a deploy. Counters live in the memory of the process, and the graphs handle the restart.
 
 ## Sentry
 

@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 backup.env
+grafana.env
 *backup*.key
 backend/.venv/
 __pycache__/

@@ -279,6 +279,12 @@ jobs:
             caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Only caddy publishes ports
         run: bash deploy/check-prod-ports.sh
+      - name: Prometheus config and alert rules
+        run: |
+          for args in "check config prometheus.yml" "check rules alerts.yml" "test rules alerts_test.yml"; do
+            docker run --rm -v "$PWD/deploy/monitoring:/etc/prometheus:ro" -w /etc/prometheus \
+              --entrypoint promtool prom/prometheus:v3.13.7 $args
+          done
       - name: Shell syntax
         run: |
           for f in deploy/*.sh; do bash -n "$f"; done
@@ -448,10 +454,10 @@ jobs:
           fi
       - name: Copy deploy files
         run: |
-          scp -o BatchMode=yes deploy/compose.prod.yaml deploy/Caddyfile deploy/deploy.sh deploy/smoke.sh deploy/measure-memory.sh deploy/backup.sh "$DUSER@$HOST:/srv/ranker/"
+          scp -r -o BatchMode=yes deploy/monitoring deploy/container-memory.sh deploy/compose.prod.yaml deploy/Caddyfile deploy/deploy.sh deploy/smoke.sh deploy/measure-memory.sh deploy/backup.sh "$DUSER@$HOST:/srv/ranker/"
       - name: Deploy
         run: |
-          ssh -o BatchMode=yes "$DUSER@$HOST" "cd /srv/ranker && chmod +x deploy.sh smoke.sh measure-memory.sh backup.sh && IMAGE_TAG=$IMAGE_TAG ./deploy.sh"
+          ssh -o BatchMode=yes "$DUSER@$HOST" "cd /srv/ranker && chmod +x container-memory.sh deploy.sh smoke.sh measure-memory.sh backup.sh && IMAGE_TAG=$IMAGE_TAG ./deploy.sh"
       - name: Smoke test over HTTPS
         run: bash deploy/smoke.sh "$PUBLIC_HOSTNAME"
       - name: Remove SSH key

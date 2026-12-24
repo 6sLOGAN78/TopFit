@@ -33,6 +33,12 @@
 		}
 	}
 
+	# Grafana has its own login. Prometheus and /metrics have no route here on purpose.
+	@grafana path /grafana /grafana/*
+	handle @grafana {
+		reverse_proxy grafana:3000
+	}
+
 	handle {
 		# The web app takes no uploads; /monitoring (Sentry tunnel) is the only POST.
 		request_body {
