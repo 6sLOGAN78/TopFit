@@ -34,6 +34,9 @@ from ranker.settings import Settings, get_settings
 ROOT = Path(__file__).resolve().parents[3] / "evals"
 DATA = ROOT / "data"
 CACHE = DATA / "ablation_scores.jsonl"
+# The pairs and people these reports were made from. The live set has grown since (08-04).
+POOL_V1 = DATA / "pool_v1.jsonl"
+LAST_PERSONA_V1 = "p13"
 MODEL = "anthropic/claude-haiku-5.5"
 # Target role and synthetic saved-job exemplar, fixed before tuning, independent of job IDs.
 FIXTURES = {
@@ -54,6 +57,10 @@ FIXTURES = {
 
 def read(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def people_v1() -> list[Persona]:
+    return [p for p in load_personas(DATA / "personas.jsonl") if p.id <= LAST_PERSONA_V1]
 
 
 def labels(rows: list[dict[str, Any]], expected: set[tuple[str, int]]) -> Grades:
@@ -437,8 +444,8 @@ async def run(out: Path, *, ablate: bool, live: bool = False) -> None:
     if (DATA / SNAPSHOT_NAME).exists():
         await asyncio.to_thread(verify_hash, DATA / SNAPSHOT_NAME, DATA / "snapshot.sha256")
     meta["input_sha256"] = (DATA / "ablation_inputs.sha256").read_text().strip()
-    pairs = {(r["persona_id"], r["job_id"]) for r in read(DATA / "pool.jsonl")}
-    people = load_personas(DATA / "personas.jsonl")
+    pairs = {(r["persona_id"], r["job_id"]) for r in read(POOL_V1)}
+    people = people_v1()
     grades = labels(read(DATA / "codex_grader.jsonl") + read(DATA / "ablation_grader.jsonl"), pairs)
     engine = create_engine_from_settings(settings)
     try:

@@ -101,13 +101,14 @@ def test_missing_cache_refuses_offline_substitution(tmp_path, monkeypatch):
 
 
 def test_frozen_grader_coverage():
-    pairs = {(r["persona_id"], r["job_id"]) for r in ablation.read(ablation.DATA / "pool.jsonl")}
+    pairs = {(r["persona_id"], r["job_id"]) for r in ablation.read(ablation.POOL_V1)}
     labels = ablation.labels(
         ablation.read(ablation.DATA / "codex_grader.jsonl")
         + ablation.read(ablation.DATA / "ablation_grader.jsonl"),
         pairs,
     )
     assert len(labels) == 12 and len(pairs) == 243
+    assert len(ablation.people_v1()) == 13
 
 
 @pytest.mark.usefixtures("clean_db")

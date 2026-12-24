@@ -2,7 +2,41 @@
 
 **Purpose.** Measure how well guest search orders real jobs for realistic seekers, compare retrieval variants and ranking weights, and gate regressions in CI (EVAL-08).
 
-Updated 2026-12-21 under plan 03-22 using the frozen Phase 3 dataset.
+Updated 2026-12-24 (plan 08-04): 35 graded job seekers instead of 12, on the same frozen jobs.
+
+## Current results
+
+No person graded these pairs. All grades come from `anthropic/claude-haiku-5.5`; the 49 that Codex re-scored in Phase 3 use its score.
+
+| Variant | nDCG@10 (95% interval) | Recall@50 | MRR | P@5 | nDCG@10, first 12 |
+|---|---|---|---|---|---|
+| lex | 0.5834 (0.4991–0.6665) | 0.9351 | 0.0123 | 0.1714 | 0.5925 |
+| vec | 0.6384 (0.5503–0.7197) | 0.8545 | 0.0554 | 0.2571 | 0.5908 |
+| hybrid | **0.6744** (0.5883–0.7547) | 0.9642 | 0.0317 | 0.2571 | 0.6181 |
+| hybrid_signals (live, gated) | 0.6013 (0.5258–0.6726) | 0.9652 | 0.0622 | 0.2400 | 0.5692 |
+
+**The live ranking scores lower than plain hybrid.** The paired difference is −0.0731 (95% interval −0.1296 to −0.0224), so it is not noise. With 12 job seekers it could have been. "Signals" means freshness, region, known salary, ghost penalty, the company cap and MMR. The grader sees only how well the text fits, so it cannot reward a fresh or open job, but this is still a real cost in relevance. No weights were changed in this phase.
+
+Against lex (+0.0179, −0.0462 to +0.0759) and vec (−0.0371, −0.0951 to +0.0221) the live ranking is not measurably different.
+
+### What was added
+
+| Item | Value |
+|---|---|
+| Job seekers | 40 (`p01`–`p40`). The 27 new ones were written without looking at which jobs the snapshot holds |
+| Graded | 35. Five have no candidate jobs: `p13` (Chennai, hybrid), `p14` (Pune internship), `p28` (Kochi or Trivandrum), `p32` (Ahmedabad or Indore), `p36` (Kolkata) |
+| Pairs | 933: the first 243, unchanged, and 690 new ones |
+| New grades | 221 irrelevant · 349 weak · 113 relevant · 7 ideal |
+| Cost | USD 0.135 for the 690 new grades |
+| Second check | 138 of the new pairs (seeded 20%), graded blind by `anthropic/claude-opus-5-6` |
+| Agreement | exact 63.8%, within 1 point 100%, kappa 0.694 quadratic, 0.559 linear |
+
+- **Haiku is generous.** Its mean grade on the sample is 0.89, the second grader's 0.59. Most differences are Haiku 1 against 0. Compare variants with each other; do not read the score as an absolute.
+- **The second check is lighter than Haiku's view.** It read each job's title, company, place, work mode, level, pay, skills and the first 260 characters of the description. Haiku read more of the description. Both models are from the same company. The grades are for comparison only and change no score.
+- **The snapshot holds few jobs outside the big cities.** Four of the five empty results are smaller cities or an internship.
+- **The baseline moved.** `evals/baseline.json` is now 0.6013, measured with the live ranking on 35 job seekers. The old one is kept in `evals/baseline_v1.json` (0.5781, 12 job seekers). The live ranking scores 0.5692 on those 12, so the new baseline accepts the 0.0089 that MMR cost in Phase 6.
+
+Everything below is the Phase 3 record. `ablation`, `tuning` and `diversity` still describe those 12 job seekers and read `pool_v1.jsonl` and `baseline_v1.json`.
 
 ## Run it
 
@@ -18,7 +52,7 @@ uv run ranker eval ranking --out ../evals/results
 uv run ranker eval ranking --mode no-llm --baseline ../evals/baseline.json --max-drop 0.02
 ```
 
-## Dataset
+## Phase 3 dataset
 
 | Item | Value |
 |---|---|
@@ -94,13 +128,13 @@ Changing 22 scores moved nDCG@10 from 0.602996 to 0.578058 on both implementatio
 
 **Winner by nDCG@10:** d_signals_light. It is now `backend/config/ranking.yaml` version 3, pipeline `6b872593cae6`. ADR 0005 records the decision.
 
-## Baseline and CI gate
+## Phase 3 baseline
 
-The reference in `evals/baseline.json` uses pipeline `9927e8968b8f` and the hybrid_signals row above. Two local evaluations reproduced 0.5780580004105417 with zero drop. CI checks the snapshot and judgments digests, runs exact search, and rejects a synthetic loss of 0.03. See the [CI evidence](ci-gate.md).
+The reference, now in `evals/baseline_v1.json`, uses pipeline `9927e8968b8f` and the hybrid_signals row above. Two local evaluations reproduced 0.5780580004105417 with zero drop. CI checks the snapshot and judgments digests, runs exact search, and rejects a synthetic loss of 0.03. See the [CI evidence](ci-gate.md).
 
 ## Limits
 
 - **No human agreement yet:** agreement between models cannot establish human preference.
-- **Small sample:** 12 personas.
+- **Small sample:** 35 job seekers, 12 for the Phase 3 sections.
 - **Stale snapshot:** the 2026-11-22 snapshot predates the board expansion of 2026-11-28.
 - **Next step:** re-snapshot and re-pool after the source-expansion plans (02-19, 02-20, 02-21) to cover more cities.

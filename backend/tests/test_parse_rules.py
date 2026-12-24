@@ -192,10 +192,8 @@ def test_recency_rules(phrase: str, days: int):
 
 
 def test_employment_negative():
-    import json
-    from pathlib import Path
+    from ranker.evals.ablation import people_v1
 
-    path = Path(__file__).resolve().parents[2] / "evals/data/personas.jsonl"
     queries = [
         "intern",
         "interns",
@@ -203,8 +201,8 @@ def test_employment_negative():
         "3 years experience",
         "5 days onsite",
     ]
-    if path.exists():
-        queries.extend(json.loads(line)["query"] for line in path.read_text().splitlines())
+    # Later personas ask for an internship, which is an employment type.
+    queries.extend(p.query for p in people_v1())
     for q in queries:
         f = parse_rules(q).filters
         assert not f.employment_types and f.posted_within_days is None

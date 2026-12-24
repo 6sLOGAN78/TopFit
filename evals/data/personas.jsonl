@@ -11,3 +11,30 @@
 {"id": "p11", "query": "lead backend engineer, Java Spring Boot, microservices, Hyderabad or Bengaluru", "notes": "Lead backend, Java"}
 {"id": "p12", "query": "data scientist fresher in Pune or Mumbai, Python, statistics, machine learning", "notes": "Fresher data science"}
 {"id": "p13", "query": "mobile or full-stack engineer in Chennai, hybrid, at least 15 LPA", "notes": "Mid full-stack with salary floor and hybrid", "explicit_filters": {"cities": ["Chennai"], "work_modes": ["hybrid"], "min_salary_lpa": 15}}
+{"id": "p14", "query": "internship in Pune for software development, final year student, I know Java and Python", "notes": "Intern, backend"}
+{"id": "p15", "query": "summer internship in web development, remote, React", "notes": "Intern, frontend, remote"}
+{"id": "p16", "query": "backend developr job in banglore, nodejs and mongodb, 2 yrs exp", "notes": "Junior backend, casual spelling"}
+{"id": "p17", "query": "any remote python job for fresher pls, i know django and sql", "notes": "Fresher backend, remote, casual"}
+{"id": "p18", "query": "Senior backend engineer, Go or Java, distributed systems, Bengaluru, 40 LPA minimum", "notes": "Senior backend with salary floor"}
+{"id": "p19", "query": "Android developer in Hyderabad, Kotlin, 4 years experience", "notes": "Mid mobile (Android)"}
+{"id": "p20", "query": "iOS engineer, Swift, remote from India, at least 25 LPA", "notes": "Mid mobile (iOS), remote, salary floor"}
+{"id": "p21", "query": "react native devloper, work from home, 12 lpa+", "notes": "Mid mobile, remote, casual spelling, salary floor"}
+{"id": "p22", "query": "Senior data engineer in Bengaluru, Python, Snowflake, dbt, 35 LPA or more", "notes": "Senior data engineer with salary floor"}
+{"id": "p23", "query": "data analyst job in noida or gurgaon, sql and tableau, minimum 6 LPA", "notes": "Junior data analyst, Delhi NCR, salary floor"}
+{"id": "p24", "query": "MLOps engineer, Kubernetes, model deployment, remote India", "notes": "Mid ML and DevOps, remote"}
+{"id": "p25", "query": "Senior machine learning engineer working on LLMs, Bengaluru, above 50 LPA", "notes": "Senior ML with salary floor"}
+{"id": "p26", "query": "Computer vision engineer in Pune, PyTorch, OpenCV, 3 years", "notes": "Mid ML (vision)"}
+{"id": "p27", "query": "DevOps engineer with 5 years of Azure and Terraform, Hyderabad, hybrid", "notes": "Senior DevOps, explicit filters", "explicit_filters": {"cities": ["Hyderabad"], "work_modes": ["hybrid"]}}
+{"id": "p28", "query": "Junior DevOps or cloud engineer in Kochi or Trivandrum, AWS", "notes": "Junior DevOps, Kerala"}
+{"id": "p29", "query": "Engineering manager or tech lead, backend, Bengaluru, 60 LPA", "notes": "Lead backend with salary floor"}
+{"id": "p30", "query": "Staff platform engineer, remote, Go and Kubernetes, happy to work with a team abroad", "notes": "Lead DevOps and platform, remote"}
+{"id": "p31", "query": "Frontend engineer in Mumbai, Vue or React, 3 to 5 years, at least 18 LPA", "notes": "Mid frontend with salary floor"}
+{"id": "p32", "query": "full stack job in ahmedabad or indore, MERN, 1 year exp", "notes": "Junior full-stack, smaller cities, casual"}
+{"id": "p33", "query": "Full-stack engineer at an early-stage startup, Next.js and Postgres, remote, 20 LPA minimum", "notes": "Mid full-stack, remote, explicit filters, salary floor", "explicit_filters": {"work_modes": ["remote"], "min_salary_lpa": 20}}
+{"id": "p34", "query": "QA automation engineer, Selenium and Python, Chennai or remote", "notes": "Mid QA automation"}
+{"id": "p35", "query": "Security engineer, application security, penetration testing, Bengaluru or remote", "notes": "Mid security"}
+{"id": "p36", "query": "Java developer in Kolkata, Spring Boot, 2 years, 8 LPA or more", "notes": "Junior backend, Kolkata, salary floor"}
+{"id": "p37", "query": "wfh frontend role, angular, 3 yrs, dont want hybrid", "notes": "Mid frontend, remote, casual"}
+{"id": "p38", "query": "Senior database engineer, PostgreSQL performance tuning, remote India", "notes": "Senior data infrastructure, remote"}
+{"id": "p39", "query": "Data science internship, remote, Python and pandas", "notes": "Intern, data science, remote"}
+{"id": "p40", "query": "Embedded C++ developer in Bengaluru, RTOS, 5 years", "notes": "Senior embedded"}

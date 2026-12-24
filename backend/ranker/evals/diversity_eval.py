@@ -3,7 +3,7 @@
 The rule, fixed before the first run on real data (06-04-PLAN.md, ADR 0007):
 
 - MMR is switched on only if, at lambda 0.8 against lambda 1.0, mean nDCG@10 drops by at most
-  0.02 for guests and on the personal pools, the guest gate passes against evals/baseline.json,
+  0.02 for guests and on the personal pools, the guest gate passes against evals/baseline_v1.json,
   and mean pairwise similarity in the top 10 falls on both.
 - The feedback vector stays on only if mean leave-one-out nDCG@10 drops by at most 0.02 in both
   variants: one save, and one save plus one skip.
@@ -31,7 +31,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from ranker.config_loader import config_dir
 from ranker.db import create_engine_from_settings
 from ranker.embeddings.embedder import Embedder, build_embedder
-from ranker.evals.ablation import input_rows, labels, prepare, read, verified_inputs
+from ranker.evals.ablation import (
+    POOL_V1,
+    input_rows,
+    labels,
+    people_v1,
+    prepare,
+    read,
+    verified_inputs,
+)
 from ranker.evals.metrics import bootstrap_ci, ndcg_at_k, unjudged_rate_at_k
 from ranker.evals.ranking_eval import (
     Judgment,
@@ -40,7 +48,6 @@ from ranker.evals.ranking_eval import (
     check_gate,
     exact_config,
     load_judgments,
-    load_personas,
     run_ranking_eval,
 )
 from ranker.evals.snapshot import SNAPSHOT_NAME, verify_hash
@@ -51,7 +58,7 @@ from ranker.settings import Settings, get_settings
 
 ROOT = Path(__file__).resolve().parents[3] / "evals"
 DATA = ROOT / "data"
-BASELINE = ROOT / "baseline.json"
+BASELINE = ROOT / "baseline_v1.json"  # made from the same people as POOL_V1
 MMR_OFF, MMR_ON = 1.0, 0.8
 MAX_DROP = 0.02
 TOP = 10
@@ -348,7 +355,7 @@ def mmr_markdown(report: dict[str, Any]) -> str:
         f"The rule, fixed before the run: mean nDCG@10 may drop by at most {MAX_DROP} on both "
         "surfaces, the guest gate must pass, and similarity must fall on both.",
         "",
-        f"- Guest gate against `evals/baseline.json`: {gate['gate']} (drop {drop})",
+        f"- Guest gate against `evals/baseline_v1.json`: {gate['gate']} (drop {drop})",
         f"- MMR: **{'passed' if report['mmr_pass'] else 'failed'}**",
         "",
         "How to read this:",
@@ -417,8 +424,8 @@ def feedback_markdown(report: dict[str, Any]) -> str:
 
 
 async def _measure(engine: AsyncEngine, settings: Settings) -> dict[str, Any]:
-    pairs = {(r["persona_id"], r["job_id"]) for r in read(DATA / "pool.jsonl")}
-    people = load_personas(DATA / "personas.jsonl")
+    pairs = {(r["persona_id"], r["job_id"]) for r in read(POOL_V1)}
+    people = people_v1()
     grades = labels(read(DATA / "codex_grader.jsonl") + read(DATA / "ablation_grader.jsonl"), pairs)
     expected = (DATA / "ablation_inputs.sha256").read_text().strip()
     meta = json.loads((DATA / "snapshot.meta.json").read_text()) | {"input_sha256": expected}

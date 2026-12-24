@@ -60,7 +60,7 @@ Snapshot `b8426bcfdbd79d0cb2b252a61406b37461eb62124b0ada55bd84933e0d6c3ba9`. Int
 
 The rule, fixed before the run: mean nDCG@10 may drop by at most 0.02 on both surfaces, the guest gate must pass, and similarity must fall on both.
 
-- Guest gate against `evals/baseline.json`: passed (drop 0.0089)
+- Guest gate against `evals/baseline_v1.json`: passed (drop 0.0089)
 - MMR: **passed**
 
 How to read this:
