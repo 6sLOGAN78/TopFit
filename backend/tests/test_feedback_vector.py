@@ -399,7 +399,16 @@ class Feed:
     async def job(self, like: int, **kw: Any) -> int:
         """Equally close to the profile whatever ``like`` is."""
         company = kw.pop("company", f"Company {like}")
-        return await job(self.engine, axis(0, like), self.model, company=company, **kw)
+        jid = await job(self.engine, axis(0, like), self.model, company=company, **kw)
+        # Scores differ only by age, and the variety step stretches the smallest gap. Even steps
+        # keep the order independent of how fast these rows were written.
+        await run(
+            self.engine,
+            "UPDATE jobs SET posted_at=NULL, first_seen_at="
+            "date_trunc('hour', now()) - interval '1 day' + :id * interval '1 minute' WHERE id=:id",
+            id=jid,
+        )
+        return jid
 
     def order(self) -> list[int]:
         response = self.client.get("/api/recommendations")

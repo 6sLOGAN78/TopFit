@@ -121,6 +121,7 @@ class Flood(Gated):
 # ---- events and errors ----
 
 
+@pytest.mark.usefixtures("clean_db")
 def test_events_and_done_payload(client: TestClient, db: Engine) -> None:
     provider = FakeProvider()
     provider.rounds = [searches(), says("Here you go.")]

@@ -668,9 +668,17 @@ def test_both_deploy_paths_copy_the_script() -> None:
     assert "deploy/backup.sh" in steps["Copy deploy files"]["run"]
     # A server without backup.env or age must still deploy: the job never runs a backup.
     assert "backup" not in steps["Deploy"]["run"].replace("measure-memory.sh backup.sh &&", "")
-    assert "backup" not in (DEPLOY / "deploy.sh").read_text()
+    assert "backup.sh" not in (DEPLOY / "deploy.sh").read_text()
     makefile = (BACKEND_DIR.parent / "Makefile").read_text()
     assert re.search(r"scp .*deploy/backup\.sh", makefile)
+
+
+def test_make_deploy_copies_the_same_files_as_ci() -> None:
+    steps = yaml.safe_load(CI_YML.read_text())["jobs"]["deploy"]["steps"]
+    copy = next(s["run"] for s in steps if s.get("name") == "Copy deploy files")
+    makefile = (BACKEND_DIR.parent / "Makefile").read_text()
+    by_hand = next(line for line in makefile.splitlines() if "scp " in line)
+    assert set(re.findall(r"deploy/[\w.-]+", by_hand)) == set(re.findall(r"deploy/[\w.-]+", copy))
 
 
 def test_ci_rehearsal_blocks_deploys_and_has_no_registry_access() -> None:

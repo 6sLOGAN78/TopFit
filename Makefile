@@ -67,8 +67,8 @@ psql: ## psql into the dev database
 # the command is identical to what CD runs (D-13).
 deploy: ## Deploy IMAGE_TAG to DEPLOY_HOST over ssh
 	@test -n "$(DEPLOY_HOST)" || { echo "usage: make deploy DEPLOY_HOST=<host> [DEPLOY_USER=deploy] [DEPLOY_KEY=~/.ssh/ranker_deploy] [IMAGE_TAG=sha-xxxxxxx]"; exit 1; }
-	scp -i $(DEPLOY_KEY) deploy/compose.prod.yaml deploy/Caddyfile deploy/deploy.sh deploy/smoke.sh deploy/measure-memory.sh deploy/backup.sh $(DEPLOY_USER)@$(DEPLOY_HOST):/srv/ranker/
-	ssh -i $(DEPLOY_KEY) $(DEPLOY_USER)@$(DEPLOY_HOST) "cd /srv/ranker && IMAGE_TAG=$(IMAGE_TAG) ./deploy.sh"
+	scp -r -i $(DEPLOY_KEY) deploy/monitoring deploy/container-memory.sh deploy/compose.prod.yaml deploy/Caddyfile deploy/deploy.sh deploy/smoke.sh deploy/measure-memory.sh deploy/backup.sh $(DEPLOY_USER)@$(DEPLOY_HOST):/srv/ranker/
+	ssh -i $(DEPLOY_KEY) $(DEPLOY_USER)@$(DEPLOY_HOST) "cd /srv/ranker && chmod +x container-memory.sh && IMAGE_TAG=$(IMAGE_TAG) ./deploy.sh"
 	$(MAKE) smoke
 
 smoke: ## Smoke-test PUBLIC_HOSTNAME
