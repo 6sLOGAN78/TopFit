@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { bootstrapGuestApiAuthGuestPost, createImpressionsApiInteractionsImpressionsPost, createInteractionApiInteractionsPost, deleteAccountApiAuthAccountDelete, deleteConversationApiConversationsConversationIdDelete, deleteMemoryApiMemoryMemoryIdDelete, deleteResumeApiProfileResumeDelete, getConversationApiConversationsConversationIdGet, getJobApiJobsJobIdGet, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, listConversationsApiConversationsGet, listMemoriesApiMemoryGet, metaApiMetaGet, type Options, readyzApiReadyzGet, recommendationsApiRecommendationsGet, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateImpressionsApiInteractionsImpressionsPostData, CreateImpressionsApiInteractionsImpressionsPostError, CreateImpressionsApiInteractionsImpressionsPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteError, DeleteAccountApiAuthAccountDeleteResponse, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteError, DeleteConversationApiConversationsConversationIdDeleteResponse, DeleteMemoryApiMemoryMemoryIdDeleteData, DeleteMemoryApiMemoryMemoryIdDeleteError, DeleteMemoryApiMemoryMemoryIdDeleteResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetError, GetConversationApiConversationsConversationIdGetResponse, GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetError, ListConversationsApiConversationsGetResponse, ListMemoriesApiMemoryGetData, ListMemoriesApiMemoryGetError, ListMemoriesApiMemoryGetResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
+import { bootstrapGuestApiAuthGuestPost, createImpressionsApiInteractionsImpressionsPost, createInteractionApiInteractionsPost, deleteAccountApiAuthAccountDelete, deleteConversationApiConversationsConversationIdDelete, deleteMemoryApiMemoryMemoryIdDelete, deleteResumeApiProfileResumeDelete, getConversationApiConversationsConversationIdGet, getJobApiJobsJobIdGet, getMeApiAuthMeGet, getProfileApiProfileGet, healthzApiHealthzGet, listConversationsApiConversationsGet, listMemoriesApiMemoryGet, loginApiAuthLoginPost, logoutApiAuthLogoutPost, metaApiMetaGet, type Options, readyzApiReadyzGet, recommendationsApiRecommendationsGet, registerApiAuthRegisterPost, savedJobsApiSavedGet, searchJobsApiJobsSearchGet, sessionPingApiSessionPingGet, triggerIngestApiAdminIngestSourcePost, updateProfileApiProfilePut, uploadResumeApiProfileResumePost } from '../sdk.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostError, BootstrapGuestApiAuthGuestPostResponse, CreateImpressionsApiInteractionsImpressionsPostData, CreateImpressionsApiInteractionsImpressionsPostError, CreateImpressionsApiInteractionsImpressionsPostResponse, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostError, CreateInteractionApiInteractionsPostResponse, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteError, DeleteAccountApiAuthAccountDeleteResponse, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteError, DeleteConversationApiConversationsConversationIdDeleteResponse, DeleteMemoryApiMemoryMemoryIdDeleteData, DeleteMemoryApiMemoryMemoryIdDeleteError, DeleteMemoryApiMemoryMemoryIdDeleteResponse, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteError, DeleteResumeApiProfileResumeDeleteResponse, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetError, GetConversationApiConversationsConversationIdGetResponse, GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetMeApiAuthMeGetData, GetMeApiAuthMeGetError, GetMeApiAuthMeGetResponse, GetProfileApiProfileGetData, GetProfileApiProfileGetError, GetProfileApiProfileGetResponse, HealthzApiHealthzGetData, HealthzApiHealthzGetResponse, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetError, ListConversationsApiConversationsGetResponse, ListMemoriesApiMemoryGetData, ListMemoriesApiMemoryGetError, ListMemoriesApiMemoryGetResponse, LoginApiAuthLoginPostData, LoginApiAuthLoginPostError, LoginApiAuthLoginPostResponse, LogoutApiAuthLogoutPostData, LogoutApiAuthLogoutPostError, LogoutApiAuthLogoutPostResponse, MetaApiMetaGetData, MetaApiMetaGetError, MetaApiMetaGetResponse, ReadyzApiReadyzGetData, ReadyzApiReadyzGetError, ReadyzApiReadyzGetResponse, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetError, RecommendationsApiRecommendationsGetResponse, RegisterApiAuthRegisterPostData, RegisterApiAuthRegisterPostError, RegisterApiAuthRegisterPostResponse, SavedJobsApiSavedGetData, SavedJobsApiSavedGetError, SavedJobsApiSavedGetResponse, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetError, SearchJobsApiJobsSearchGetResponse, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponse, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostError, TriggerIngestApiAdminIngestSourcePostResponse, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutError, UpdateProfileApiProfilePutResponse, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostError, UploadResumeApiProfileResumePostResponse } from '../types.gen';
 
 /**
  * Trigger Ingest
@@ -49,6 +49,42 @@ export const bootstrapGuestApiAuthGuestPostMutation = (options?: Partial<Options
     const mutationOptions: UseMutationOptions<BootstrapGuestApiAuthGuestPostResponse, BootstrapGuestApiAuthGuestPostError, Options<BootstrapGuestApiAuthGuestPostData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await bootstrapGuestApiAuthGuestPost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Login
+ *
+ * Log in. What the current guest saved is moved into the account.
+ */
+export const loginApiAuthLoginPostMutation = (options?: Partial<Options<LoginApiAuthLoginPostData>>): UseMutationOptions<LoginApiAuthLoginPostResponse, LoginApiAuthLoginPostError, Options<LoginApiAuthLoginPostData>> => {
+    const mutationOptions: UseMutationOptions<LoginApiAuthLoginPostResponse, LoginApiAuthLoginPostError, Options<LoginApiAuthLoginPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await loginApiAuthLoginPost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Logout
+ */
+export const logoutApiAuthLogoutPostMutation = (options?: Partial<Options<LogoutApiAuthLogoutPostData>>): UseMutationOptions<LogoutApiAuthLogoutPostResponse, LogoutApiAuthLogoutPostError, Options<LogoutApiAuthLogoutPostData>> => {
+    const mutationOptions: UseMutationOptions<LogoutApiAuthLogoutPostResponse, LogoutApiAuthLogoutPostError, Options<LogoutApiAuthLogoutPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await logoutApiAuthLogoutPost({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -109,6 +145,25 @@ export const getMeApiAuthMeGetOptions = (options?: Options<GetMeApiAuthMeGetData
     },
     queryKey: getMeApiAuthMeGetQueryKey(options)
 });
+
+/**
+ * Register
+ *
+ * Turn the current guest into an account. A forgotten password cannot be recovered.
+ */
+export const registerApiAuthRegisterPostMutation = (options?: Partial<Options<RegisterApiAuthRegisterPostData>>): UseMutationOptions<RegisterApiAuthRegisterPostResponse, RegisterApiAuthRegisterPostError, Options<RegisterApiAuthRegisterPostData>> => {
+    const mutationOptions: UseMutationOptions<RegisterApiAuthRegisterPostResponse, RegisterApiAuthRegisterPostError, Options<RegisterApiAuthRegisterPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await registerApiAuthRegisterPost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const listConversationsApiConversationsGetQueryKey = (options?: Options<ListConversationsApiConversationsGetData>) => createQueryKey('listConversationsApiConversationsGet', options);
 

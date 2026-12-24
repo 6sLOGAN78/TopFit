@@ -47,9 +47,7 @@ async def erase(engine: AsyncEngine, user_id: UUID, guest_id: UUID) -> bool:
     async with engine.begin() as conn:
         await conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": BUDGET_LOCK_KEY})
         owner = {"id": user_id}
-        if not await conn.scalar(
-            text("SELECT id FROM users WHERE id=:id AND is_guest FOR UPDATE"), owner
-        ):
+        if not await conn.scalar(text("SELECT id FROM users WHERE id=:id FOR UPDATE"), owner):
             return False
         aliases = set(
             (
@@ -93,6 +91,7 @@ async def erase(engine: AsyncEngine, user_id: UUID, guest_id: UUID) -> bool:
             {
                 "buckets": [f"search:g:{gid}" for gid in aliases]
                 + [f"chat:g:{user_id}", f"chat:u:{user_id}", f"imp:u:{user_id}"]
+                + [f"search:u:{user_id}"]
             },
         )
         # Cascades cover sessions, profiles, interactions, job_state, and rerank_cache.

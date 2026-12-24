@@ -2,8 +2,8 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostErrors, BootstrapGuestApiAuthGuestPostResponses, ChatApiChatPostData, ChatApiChatPostErrors, ChatApiChatPostResponses, CreateImpressionsApiInteractionsImpressionsPostData, CreateImpressionsApiInteractionsImpressionsPostErrors, CreateImpressionsApiInteractionsImpressionsPostResponses, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostErrors, CreateInteractionApiInteractionsPostResponses, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteErrors, DeleteAccountApiAuthAccountDeleteResponses, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteErrors, DeleteConversationApiConversationsConversationIdDeleteResponses, DeleteMemoryApiMemoryMemoryIdDeleteData, DeleteMemoryApiMemoryMemoryIdDeleteErrors, DeleteMemoryApiMemoryMemoryIdDeleteResponses, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteErrors, DeleteResumeApiProfileResumeDeleteResponses, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetErrors, GetConversationApiConversationsConversationIdGetResponses, GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetMeApiAuthMeGetData, GetMeApiAuthMeGetErrors, GetMeApiAuthMeGetResponses, GetProfileApiProfileGetData, GetProfileApiProfileGetErrors, GetProfileApiProfileGetResponses, HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetErrors, ListConversationsApiConversationsGetResponses, ListMemoriesApiMemoryGetData, ListMemoriesApiMemoryGetErrors, ListMemoriesApiMemoryGetResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetErrors, RecommendationsApiRecommendationsGetResponses, SavedJobsApiSavedGetData, SavedJobsApiSavedGetErrors, SavedJobsApiSavedGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutErrors, UpdateProfileApiProfilePutResponses, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostErrors, UploadResumeApiProfileResumePostResponses } from './types.gen';
-import { zBootstrapGuestApiAuthGuestPostResponse, zCreateImpressionsApiInteractionsImpressionsPostResponse, zCreateInteractionApiInteractionsPostResponse, zDeleteAccountApiAuthAccountDeleteResponse, zDeleteConversationApiConversationsConversationIdDeleteResponse, zDeleteMemoryApiMemoryMemoryIdDeleteResponse, zDeleteResumeApiProfileResumeDeleteResponse, zGetConversationApiConversationsConversationIdGetResponse, zGetJobApiJobsJobIdGetResponse, zGetMeApiAuthMeGetResponse, zGetProfileApiProfileGetResponse, zHealthzApiHealthzGetResponse, zListConversationsApiConversationsGetResponse, zListMemoriesApiMemoryGetResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zRecommendationsApiRecommendationsGetResponse, zSavedJobsApiSavedGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse, zUpdateProfileApiProfilePutResponse, zUploadResumeApiProfileResumePostResponse } from './zod.gen';
+import type { BootstrapGuestApiAuthGuestPostData, BootstrapGuestApiAuthGuestPostErrors, BootstrapGuestApiAuthGuestPostResponses, ChatApiChatPostData, ChatApiChatPostErrors, ChatApiChatPostResponses, CreateImpressionsApiInteractionsImpressionsPostData, CreateImpressionsApiInteractionsImpressionsPostErrors, CreateImpressionsApiInteractionsImpressionsPostResponses, CreateInteractionApiInteractionsPostData, CreateInteractionApiInteractionsPostErrors, CreateInteractionApiInteractionsPostResponses, DeleteAccountApiAuthAccountDeleteData, DeleteAccountApiAuthAccountDeleteErrors, DeleteAccountApiAuthAccountDeleteResponses, DeleteConversationApiConversationsConversationIdDeleteData, DeleteConversationApiConversationsConversationIdDeleteErrors, DeleteConversationApiConversationsConversationIdDeleteResponses, DeleteMemoryApiMemoryMemoryIdDeleteData, DeleteMemoryApiMemoryMemoryIdDeleteErrors, DeleteMemoryApiMemoryMemoryIdDeleteResponses, DeleteResumeApiProfileResumeDeleteData, DeleteResumeApiProfileResumeDeleteErrors, DeleteResumeApiProfileResumeDeleteResponses, GetConversationApiConversationsConversationIdGetData, GetConversationApiConversationsConversationIdGetErrors, GetConversationApiConversationsConversationIdGetResponses, GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetMeApiAuthMeGetData, GetMeApiAuthMeGetErrors, GetMeApiAuthMeGetResponses, GetProfileApiProfileGetData, GetProfileApiProfileGetErrors, GetProfileApiProfileGetResponses, HealthzApiHealthzGetData, HealthzApiHealthzGetResponses, ListConversationsApiConversationsGetData, ListConversationsApiConversationsGetErrors, ListConversationsApiConversationsGetResponses, ListMemoriesApiMemoryGetData, ListMemoriesApiMemoryGetErrors, ListMemoriesApiMemoryGetResponses, LoginApiAuthLoginPostData, LoginApiAuthLoginPostErrors, LoginApiAuthLoginPostResponses, LogoutApiAuthLogoutPostData, LogoutApiAuthLogoutPostErrors, LogoutApiAuthLogoutPostResponses, MetaApiMetaGetData, MetaApiMetaGetErrors, MetaApiMetaGetResponses, ReadyzApiReadyzGetData, ReadyzApiReadyzGetErrors, ReadyzApiReadyzGetResponses, RecommendationsApiRecommendationsGetData, RecommendationsApiRecommendationsGetErrors, RecommendationsApiRecommendationsGetResponses, RegisterApiAuthRegisterPostData, RegisterApiAuthRegisterPostErrors, RegisterApiAuthRegisterPostResponses, SavedJobsApiSavedGetData, SavedJobsApiSavedGetErrors, SavedJobsApiSavedGetResponses, SearchJobsApiJobsSearchGetData, SearchJobsApiJobsSearchGetErrors, SearchJobsApiJobsSearchGetResponses, SessionPingApiSessionPingGetData, SessionPingApiSessionPingGetResponses, TriggerIngestApiAdminIngestSourcePostData, TriggerIngestApiAdminIngestSourcePostErrors, TriggerIngestApiAdminIngestSourcePostResponses, UpdateProfileApiProfilePutData, UpdateProfileApiProfilePutErrors, UpdateProfileApiProfilePutResponses, UploadResumeApiProfileResumePostData, UploadResumeApiProfileResumePostErrors, UploadResumeApiProfileResumePostResponses } from './types.gen';
+import { zBootstrapGuestApiAuthGuestPostResponse, zCreateImpressionsApiInteractionsImpressionsPostResponse, zCreateInteractionApiInteractionsPostResponse, zDeleteAccountApiAuthAccountDeleteResponse, zDeleteConversationApiConversationsConversationIdDeleteResponse, zDeleteMemoryApiMemoryMemoryIdDeleteResponse, zDeleteResumeApiProfileResumeDeleteResponse, zGetConversationApiConversationsConversationIdGetResponse, zGetJobApiJobsJobIdGetResponse, zGetMeApiAuthMeGetResponse, zGetProfileApiProfileGetResponse, zHealthzApiHealthzGetResponse, zListConversationsApiConversationsGetResponse, zListMemoriesApiMemoryGetResponse, zLoginApiAuthLoginPostResponse, zLogoutApiAuthLogoutPostResponse, zMetaApiMetaGetResponse, zReadyzApiReadyzGetResponse, zRecommendationsApiRecommendationsGetResponse, zRegisterApiAuthRegisterPostResponse, zSavedJobsApiSavedGetResponse, zSearchJobsApiJobsSearchGetResponse, zSessionPingApiSessionPingGetResponse, zTriggerIngestApiAdminIngestSourcePostResponse, zUpdateProfileApiProfilePutResponse, zUploadResumeApiProfileResumePostResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -53,12 +53,51 @@ export const bootstrapGuestApiAuthGuestPost = <ThrowOnError extends boolean = fa
 });
 
 /**
+ * Login
+ *
+ * Log in. What the current guest saved is moved into the account.
+ */
+export const loginApiAuthLoginPost = <ThrowOnError extends boolean = false>(options: Options<LoginApiAuthLoginPostData, ThrowOnError>): RequestResult<LoginApiAuthLoginPostResponses, LoginApiAuthLoginPostErrors, ThrowOnError> => (options.client ?? client).post<LoginApiAuthLoginPostResponses, LoginApiAuthLoginPostErrors, ThrowOnError>({
+    responseValidator: async (data) => await zLoginApiAuthLoginPostResponse.parseAsync(data),
+    url: '/api/auth/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Logout
+ */
+export const logoutApiAuthLogoutPost = <ThrowOnError extends boolean = false>(options?: Options<LogoutApiAuthLogoutPostData, ThrowOnError>): RequestResult<LogoutApiAuthLogoutPostResponses, LogoutApiAuthLogoutPostErrors, ThrowOnError> => (options?.client ?? client).post<LogoutApiAuthLogoutPostResponses, LogoutApiAuthLogoutPostErrors, ThrowOnError>({
+    responseValidator: async (data) => await zLogoutApiAuthLogoutPostResponse.parseAsync(data),
+    url: '/api/auth/logout',
+    ...options
+});
+
+/**
  * Get Me
  */
 export const getMeApiAuthMeGet = <ThrowOnError extends boolean = false>(options?: Options<GetMeApiAuthMeGetData, ThrowOnError>): RequestResult<GetMeApiAuthMeGetResponses, GetMeApiAuthMeGetErrors, ThrowOnError> => (options?.client ?? client).get<GetMeApiAuthMeGetResponses, GetMeApiAuthMeGetErrors, ThrowOnError>({
     responseValidator: async (data) => await zGetMeApiAuthMeGetResponse.parseAsync(data),
     url: '/api/auth/me',
     ...options
+});
+
+/**
+ * Register
+ *
+ * Turn the current guest into an account. A forgotten password cannot be recovered.
+ */
+export const registerApiAuthRegisterPost = <ThrowOnError extends boolean = false>(options: Options<RegisterApiAuthRegisterPostData, ThrowOnError>): RequestResult<RegisterApiAuthRegisterPostResponses, RegisterApiAuthRegisterPostErrors, ThrowOnError> => (options.client ?? client).post<RegisterApiAuthRegisterPostResponses, RegisterApiAuthRegisterPostErrors, ThrowOnError>({
+    responseValidator: async (data) => await zRegisterApiAuthRegisterPostResponse.parseAsync(data),
+    url: '/api/auth/register',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

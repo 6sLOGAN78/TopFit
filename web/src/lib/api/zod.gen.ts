@@ -151,6 +151,7 @@ export const zCandidateProfile = z.object({
  * GuestUser
  */
 export const zGuestUser = z.object({
+    email: z.string().nullish(),
     id: z.uuid(),
     is_guest: z.boolean().optional().default(true)
 });
@@ -279,6 +280,13 @@ export const zJobSource = z.object({
 export const zJobsPayload = z.object({
     closed_job_ids: z.array(z.int()).optional().default([]),
     items: z.array(zJobResult)
+});
+
+/**
+ * Login
+ */
+export const zLogin = z.object({
+    email: z.string().max(320)
 });
 
 /**
@@ -463,6 +471,13 @@ export const zProfileView = z.object({
 export const zReadyzResponse = z.object({
     checks: z.record(z.string(), z.record(z.string(), z.unknown())),
     status: z.string()
+});
+
+/**
+ * Register
+ */
+export const zRegister = z.object({
+    email: z.string().max(320)
 });
 
 /**
@@ -694,6 +709,22 @@ export const zToolStatusPayload = z.object({
     tool: z.string()
 });
 
+/**
+ * Login
+ */
+export const zLoginWritable = z.object({
+    email: z.string().max(320),
+    password: z.string().max(128)
+});
+
+/**
+ * Register
+ */
+export const zRegisterWritable = z.object({
+    email: z.string().max(320),
+    password: z.string().min(10).max(128)
+});
+
 export const zTriggerIngestApiAdminIngestSourcePostHeaders = z.object({
     'x-admin-token': z.string().nullish()
 });
@@ -725,10 +756,29 @@ export const zDeleteAccountApiAuthAccountDeleteResponse = z.void();
  */
 export const zBootstrapGuestApiAuthGuestPostResponse = zGuestSession;
 
+export const zLoginApiAuthLoginPostBody = zLoginWritable;
+
+/**
+ * Successful Response
+ */
+export const zLoginApiAuthLoginPostResponse = zGuestSession;
+
+/**
+ * Successful Response
+ */
+export const zLogoutApiAuthLogoutPostResponse = z.void();
+
 /**
  * Successful Response
  */
 export const zGetMeApiAuthMeGetResponse = zGuestSession;
+
+export const zRegisterApiAuthRegisterPostBody = zRegisterWritable;
+
+/**
+ * Successful Response
+ */
+export const zRegisterApiAuthRegisterPostResponse = zGuestSession;
 
 export const zChatApiChatPostBody = zChatRequest;
 

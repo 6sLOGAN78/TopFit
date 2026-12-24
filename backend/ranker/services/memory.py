@@ -189,7 +189,7 @@ async def _lock_profile(conn: AsyncConnection, owner: UUID) -> bool:
     )
 
 
-async def _refresh_hash(
+async def refresh_hash(
     conn: AsyncConnection, owner: UUID, baseline: Preferences | None = None
 ) -> None:
     row = (
@@ -273,7 +273,7 @@ async def add_memory(
         """),
             rows,
         )
-    await _refresh_hash(conn, owner)
+    await refresh_hash(conn, owner)
     return memory_id
 
 
@@ -358,7 +358,7 @@ async def delete_memory(conn: AsyncConnection, owner: UUID, memory_id: int) -> b
     """),
         {"owner": owner},
     )
-    await _refresh_hash(conn, owner)
+    await refresh_hash(conn, owner)
     return True
 
 
@@ -448,5 +448,5 @@ async def reconcile_explicit_edit(
         owned = from_memory - {v.casefold() for v in previous[name]}
         data[name] = [v for v in data[name] if v.casefold() not in owned]
     baseline = Preferences.model_validate(data)
-    await _refresh_hash(conn, owner, baseline)
+    await refresh_hash(conn, owner, baseline)
     return baseline

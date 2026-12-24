@@ -309,6 +309,10 @@ export type GuestSession = {
  */
 export type GuestUser = {
     /**
+     * Email
+     */
+    email?: string | null;
+    /**
      * Id
      */
     id: string;
@@ -557,6 +561,16 @@ export type JobsPayload = {
      * Items
      */
     items: Array<JobResult>;
+};
+
+/**
+ * Login
+ */
+export type Login = {
+    /**
+     * Email
+     */
+    email: string;
 };
 
 /**
@@ -832,6 +846,16 @@ export type ReadyzResponse = {
      * Status
      */
     status: string;
+};
+
+/**
+ * Register
+ */
+export type Register = {
+    /**
+     * Email
+     */
+    email: string;
 };
 
 /**
@@ -1130,6 +1154,34 @@ export type ToolStatusPayload = {
     tool: string;
 };
 
+/**
+ * Login
+ */
+export type LoginWritable = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * Register
+ */
+export type RegisterWritable = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
 export type TriggerIngestApiAdminIngestSourcePostData = {
     body?: never;
     headers?: {
@@ -1249,6 +1301,76 @@ export type BootstrapGuestApiAuthGuestPostResponses = {
 
 export type BootstrapGuestApiAuthGuestPostResponse = BootstrapGuestApiAuthGuestPostResponses[keyof BootstrapGuestApiAuthGuestPostResponses];
 
+export type LoginApiAuthLoginPostData = {
+    body: LoginWritable;
+    path?: never;
+    query?: never;
+    url: '/api/auth/login';
+};
+
+export type LoginApiAuthLoginPostErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+};
+
+export type LoginApiAuthLoginPostError = LoginApiAuthLoginPostErrors[keyof LoginApiAuthLoginPostErrors];
+
+export type LoginApiAuthLoginPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GuestSession;
+};
+
+export type LoginApiAuthLoginPostResponse = LoginApiAuthLoginPostResponses[keyof LoginApiAuthLoginPostResponses];
+
+export type LogoutApiAuthLogoutPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/logout';
+};
+
+export type LogoutApiAuthLogoutPostErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type LogoutApiAuthLogoutPostError = LogoutApiAuthLogoutPostErrors[keyof LogoutApiAuthLogoutPostErrors];
+
+export type LogoutApiAuthLogoutPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LogoutApiAuthLogoutPostResponse = LogoutApiAuthLogoutPostResponses[keyof LogoutApiAuthLogoutPostResponses];
+
 export type GetMeApiAuthMeGetData = {
     body?: never;
     path?: never;
@@ -1273,6 +1395,47 @@ export type GetMeApiAuthMeGetResponses = {
 };
 
 export type GetMeApiAuthMeGetResponse = GetMeApiAuthMeGetResponses[keyof GetMeApiAuthMeGetResponses];
+
+export type RegisterApiAuthRegisterPostData = {
+    body: RegisterWritable;
+    path?: never;
+    query?: never;
+    url: '/api/auth/register';
+};
+
+export type RegisterApiAuthRegisterPostErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+};
+
+export type RegisterApiAuthRegisterPostError = RegisterApiAuthRegisterPostErrors[keyof RegisterApiAuthRegisterPostErrors];
+
+export type RegisterApiAuthRegisterPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GuestSession;
+};
+
+export type RegisterApiAuthRegisterPostResponse = RegisterApiAuthRegisterPostResponses[keyof RegisterApiAuthRegisterPostResponses];
 
 export type ChatApiChatPostData = {
     body: ChatRequest;

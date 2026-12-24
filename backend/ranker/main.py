@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
 from functools import partial
 
+import anyio
 import anyio.to_thread
 import structlog
 from asgi_correlation_id import CorrelationIdMiddleware
@@ -37,6 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     init_sentry(settings, "api")
     app.state.settings = settings
     app.state.engine = create_engine_from_settings(settings)
+    # Each argon2 hash takes 64 MiB, so a burst of log-ins must queue on a small server.
+    app.state.password_limiter = anyio.CapacityLimiter(2)
     embedder: Embedder | None
     try:
         embedder = await anyio.to_thread.run_sync(partial(build_embedder, settings))

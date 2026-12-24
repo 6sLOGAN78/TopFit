@@ -29,6 +29,7 @@ dependencies = [
     "defusedxml>=0.7.1",
     "python-multipart>=0.0.37",
     "sentry-sdk[fastapi]>=2.75,<3",
+    "argon2-cffi>=25.1,<26",
 ]
 
 [dependency-groups]

@@ -161,7 +161,12 @@ async def test_signed_in_user_gets_the_user_limit(database_url: str, db: Engine)
     engine = create_async_engine(database_url)
     user = scalar(db, "SELECT gen_random_uuid()")
     with db.begin() as conn:
-        conn.execute(text("INSERT INTO users(id,is_guest) VALUES (:id,false)"), {"id": user})
+        conn.execute(
+            text(
+                "INSERT INTO users(id,is_guest,email,password_hash) VALUES (:id,false,'a@b.co','x')"
+            ),
+            {"id": user},
+        )
 
     class State:
         settings = get_settings()

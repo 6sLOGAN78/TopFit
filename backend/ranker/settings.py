@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     search_index_max_stale_s: int = 300
     rate_limit_enabled: bool = True
     rate_limit_guest_per_hour: int = 60
+    rate_limit_user_per_hour: int = 300
     rate_limit_ip_per_hour: int = 300
     rate_limit_job_ip_per_hour: int = 600
     rate_limit_impressions_per_hour: int = 120
@@ -52,6 +53,11 @@ class Settings(BaseSettings):
     rate_limit_chat_guest_per_day: int = 20
     rate_limit_chat_user_per_day: int = 100
     rate_limit_chat_ip_per_day: int = 200
+    # Attempts per 15 minutes, successful ones included.
+    rate_limit_login_per_window: int = 10
+    rate_limit_login_ip_per_window: int = 30
+    rate_limit_login_email_per_window: int = 50
+    rate_limit_register_ip_per_hour: int = 10
     # The request schema caps messages at 2,000 characters; this can only lower it.
     chat_max_message_chars: int = Field(default=2000, ge=1, le=2000)
     chat_max_user_messages: int = 50

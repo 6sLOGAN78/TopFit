@@ -5,17 +5,17 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from ranker.api.errors import error_envelope
+from ranker.api.errors import ApiError, error_envelope
 from ranker.search import ratelimit
 from ranker.search.models import ErrorResponse
-from ranker.services import erasure, sessions
-from ranker.settings import get_settings
+from ranker.services import accounts, erasure, sessions
+from ranker.settings import Settings, get_settings
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -23,6 +23,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class GuestUser(BaseModel):
     id: UUID
     is_guest: bool = True
+    email: str | None = None  # the account's own address, shown back to its owner
 
 
 class GuestSession(BaseModel):
@@ -30,18 +31,8 @@ class GuestSession(BaseModel):
     csrf_token: str
 
 
-async def _current(request: Request) -> sessions.Session | None:
-    if not hasattr(request.state, "session"):
-        state = request.app.state
-        request.state.session = await sessions.resolve(
-            state.engine, state.settings, request.cookies.get(sessions.COOKIE)
-        )
-    current: sessions.Session | None = request.state.session
-    return current
-
-
 async def optional_user(request: Request) -> UUID | None:
-    current = await _current(request)
+    current = await sessions.current(request)
     return current.user_id if current else None
 
 
@@ -54,35 +45,134 @@ async def require_user(request: Request) -> UUID:
 
 def _result(session: sessions.Session, response: Response) -> GuestSession:
     response.headers["Cache-Control"] = "no-store"
-    return GuestSession(user=GuestUser(id=session.user_id), csrf_token=session.csrf_token)
+    user = GuestUser(id=session.user_id, is_guest=session.is_guest, email=session.email)
+    return GuestSession(user=user, csrf_token=session.csrf_token)
+
+
+def _secure(settings: Settings) -> bool:
+    return settings.cookie_secure or settings.app_env == "production"
+
+
+def _set_cookie(settings: Settings, session: sessions.Session, response: Response) -> None:
+    response.set_cookie(
+        sessions.COOKIE,
+        sessions.signer(settings).dumps(str(session.id)),
+        max_age=sessions.MAX_AGE,
+        path="/api",
+        httponly=True,
+        secure=_secure(settings),
+        samesite="lax",
+    )
+
+
+def _clear_cookies(settings: Settings, response: Response) -> None:
+    for name in (sessions.COOKIE, ratelimit.COOKIE):
+        response.delete_cookie(
+            name, path="/api", httponly=True, samesite="lax", secure=_secure(settings)
+        )
 
 
 @router.post("/guest", responses={403: {"model": ErrorResponse}})
 async def bootstrap_guest(request: Request, response: Response) -> GuestSession:
     """Requires the configured Origin and X-Guest-Bootstrap: 1."""
-    session = await _current(request)
+    session = await sessions.current(request)
     if not session:
         state = request.app.state
-        settings = state.settings
         session = await sessions.create(state.engine)
-        response.set_cookie(
-            sessions.COOKIE,
-            sessions.signer(settings).dumps(str(session.id)),
-            max_age=sessions.MAX_AGE,
-            path="/api",
-            httponly=True,
-            secure=settings.cookie_secure or settings.app_env == "production",
-            samesite="lax",
-        )
+        _set_cookie(state.settings, session, response)
     return _result(session, response)
 
 
 @router.get("/me", responses={401: {"model": ErrorResponse}})
 async def get_me(request: Request, response: Response) -> GuestSession:
-    session = await _current(request)
+    session = await sessions.current(request)
     if session is None:
         raise HTTPException(401, "session_required", headers={"Cache-Control": "no-store"})
     return _result(session, response)
+
+
+class Login(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Annotated[str, Field(max_length=320), AfterValidator(accounts.normalize_email)]
+    # No minimum here: a short password is simply wrong.
+    password: SecretStr = Field(max_length=accounts.MAX_PASSWORD)
+
+
+class Register(Login):
+    password: SecretStr = Field(min_length=accounts.MIN_PASSWORD, max_length=accounts.MAX_PASSWORD)
+
+
+async def _signed_in(request: Request) -> sessions.Session:
+    session = await sessions.current(request)
+    if session is None:
+        raise HTTPException(401, "session_required", headers={"Cache-Control": "no-store"})
+    return session
+
+
+@router.post(
+    "/register",
+    responses={code: {"model": ErrorResponse} for code in (401, 403, 409, 429)},
+)
+async def register(body: Register, request: Request, response: Response) -> GuestSession:
+    """Turn the current guest into an account. A forgotten password cannot be recovered."""
+    session = await _signed_in(request)
+    await ratelimit.check_register_limit(request)
+    state = request.app.state
+    try:
+        started = await accounts.register(
+            state.engine,
+            state.password_limiter,
+            session,
+            body.email,
+            body.password.get_secret_value(),
+        )
+    except accounts.EmailTaken:
+        raise ApiError(
+            409, "email_taken", "This email already has an account. Log in instead."
+        ) from None
+    except accounts.NotGuest:
+        raise ApiError(409, "already_signed_in", "You are already logged in.") from None
+    _set_cookie(state.settings, started, response)
+    return _result(started, response)
+
+
+@router.post(
+    "/login",
+    responses={code: {"model": ErrorResponse} for code in (401, 403, 429)},
+)
+async def login(body: Login, request: Request, response: Response) -> GuestSession:
+    """Log in. What the current guest saved is moved into the account."""
+    session = await _signed_in(request)
+    await ratelimit.check_login_limit(request, body.email)
+    state = request.app.state
+    started = await accounts.login(
+        state.engine,
+        state.password_limiter,
+        session,
+        body.email,
+        body.password.get_secret_value(),
+    )
+    if started is None:
+        raise ApiError(401, "wrong_credentials", "Wrong email or password.")
+    _set_cookie(state.settings, started, response)
+    return _result(started, response)
+
+
+@router.post(
+    "/logout",
+    status_code=204,
+    responses={code: {"model": ErrorResponse} for code in (401, 403, 409)},
+)
+async def logout(request: Request, response: Response) -> None:
+    session = await _signed_in(request)
+    if session.is_guest:
+        # A guest has no way back in, so this would throw their data away.
+        raise ApiError(409, "not_signed_in", "You are not logged in.")
+    state = request.app.state
+    await sessions.end(state.engine, session.id)
+    response.headers["Cache-Control"] = "no-store"
+    _clear_cookies(state.settings, response)
 
 
 class BrowserBoundary:
@@ -125,7 +215,7 @@ class BrowserBoundary:
             if valid and path == "/api/auth/guest" and method == "POST":
                 valid = request.headers.get("x-guest-bootstrap") == "1"
             elif valid:
-                session = await _current(request)
+                session = await sessions.current(request)
                 token = request.headers.get("x-csrf-token", "")
                 valid = session is not None and hmac.compare_digest(
                     session.csrf_token.encode(), token.encode()
@@ -178,11 +268,4 @@ async def delete_account(
     if not erased:
         raise HTTPException(401, "session_required", headers=headers)
     response.headers.update(headers)
-    for name in (sessions.COOKIE, ratelimit.COOKIE):
-        response.delete_cookie(
-            name,
-            path="/api",
-            httponly=True,
-            samesite="lax",
-            secure=state.settings.cookie_secure or state.settings.app_env == "production",
-        )
+    _clear_cookies(state.settings, response)
