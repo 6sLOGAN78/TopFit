@@ -197,7 +197,7 @@ _DESCRIPTIONS: dict[str, str] = {
         "names no role. It needs a profile."
     ),
     "update_profile": (
-        "Add facts the user stated about themselves in this chat to their profile: skills they "
+        "Add facts the user stated about themselves to their profile: skills they "
         "have, total years of experience, level, roles they have held and where they live. "
         "Skills and roles are added to the stored ones; the other fields are replaced. Use empty "
         "lists and null for what was not stated. What they want in a job is a preference, not a "

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from ranker.agent.events import Done, Jobs
 from ranker.agent.intent import stated_profile, wants_profile
 from ranker.agent.schemas import UpdateProfileArgs
+from ranker.embeddings.embedder import FakeEmbedder
 from ranker.services import conversations, profiles
 from ranker.services.profile_models import ProfilePatch, ProfileUpdate
 from tests.fixtures.search.jobs_seed import add_job
@@ -113,6 +114,12 @@ def test_the_newest_statement_wins_and_a_wish_changes_nothing() -> None:
     assert stated(said, years_experience=4) == {"years_experience": 4}
 
 
+def test_a_refusal_covers_everything_said_before_it() -> None:
+    said = ["I know Python", "don't save that to my profile", "I know Django"]
+    assert stated(said, skills=["Python", "Django"]) == {"skills": ["Django"]}
+    assert stated(said[:2], skills=["Python"]) == {}
+
+
 def test_wants_profile() -> None:
     assert wants_profile("Can you build my profile?") and wants_profile("I don't have a resume")
     assert not wants_profile("python jobs in Pune") and not wants_profile("save my job")
@@ -172,8 +179,9 @@ async def test_resume_profile_is_extended_never_cleared(engine: AsyncEngine) -> 
         location="Pune",
     )
     ex = await executor(engine, owner, "I also know Django and falconry, and I live in Delhi")
-    embedder = ex._embedder  # pyright: ignore[reportPrivateUsage]
-    await profiles.update_profile(engine, owner, ProfileUpdate(profile=stored), embedder, "fake")
+    await profiles.update_profile(
+        engine, owner, ProfileUpdate(profile=stored), FakeEmbedder(), "fake"
+    )
     args = facts(skills=["Django", "falconry"], location="Delhi")
     outcome = await ex.execute(call("update_profile", args))
     assert outcome.wrote and "falconry" in json.loads(body(outcome))["unknown_skills"]
@@ -193,6 +201,38 @@ async def test_other_chats_and_bad_values_cannot_fill_a_profile(engine: AsyncEng
     assert failed(outcome) and not outcome.wrote
     for bad in (facts(years_experience=99), facts(skills=["x" * 101]), facts(skills=["x"] * 41)):
         assert failed(await ex.execute(call("update_profile", bad)))
+    assert await one(engine, "SELECT count(*) FROM user_profiles") == 0
+
+
+async def test_an_old_message_cannot_undo_an_edit_on_the_profile_page(
+    engine: AsyncEngine,
+) -> None:
+    owner = await new_owner(engine)
+    provider = Scripted(
+        calls(("update_profile", facts(skills=["Python", "Django"], years_experience=3))),
+        says("Stored."),
+        calls(("update_profile", facts(skills=["Django", "SQL"], years_experience=3))),
+        says("Stored."),
+    )
+    events = await run(engine, provider, owner, "I know Python and Django, 3 years")
+    done = events[-1]
+    assert isinstance(done, Done)
+    edit = ProfileUpdate(profile=ProfilePatch(skills=["Python"], years_experience=6))
+    await profiles.update_profile(engine, owner, edit, FakeEmbedder(), "fake")
+    await run(engine, provider, owner, "I also know SQL", done.conversation_id)
+    view = await profiles.get_profile(engine, owner)
+    assert view.profile is not None and view.profile.years_experience == 6
+    assert sorted(view.profile.skills) == ["python", "sql"]
+
+
+async def test_an_unrelated_message_starts_no_profile(engine: AsyncEngine) -> None:
+    owner = await new_owner(engine)
+    args = facts(skills=["Python"], years_experience=3)
+    provider = Scripted(says("Noted."), calls(("update_profile", args)), says("Here."))
+    events = await run(engine, provider, owner, "I know Python, 3 years")
+    done = events[-1]
+    assert isinstance(done, Done)
+    await run(engine, provider, owner, "show me jobs in Pune", done.conversation_id)
     assert await one(engine, "SELECT count(*) FROM user_profiles") == 0
 
 

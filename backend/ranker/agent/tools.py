@@ -18,7 +18,13 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from ranker.agent.intent import save_intent, save_scope, stated_effects, stated_profile
+from ranker.agent.intent import (
+    save_intent,
+    save_scope,
+    stated_effects,
+    stated_profile,
+    wants_profile,
+)
 from ranker.agent.schemas import (
     TOOL_ARG_MODELS,
     CompareJobsArgs,
@@ -164,6 +170,10 @@ def _about(job: JobResult) -> str:
 
 
 _TYPED_ID = re.compile(r"(?<!\d)\d{1,10}(?!\d)")
+
+
+def _given(facts: UpdateProfileArgs) -> dict[str, Any]:
+    return {k: v for k, v in facts.model_dump().items() if v not in (None, [])}
 
 
 def _size(value: Any) -> int:
@@ -413,30 +423,38 @@ class ToolExecutor:
             return _result(call, "No open jobs fit the profile.", degraded=response.degraded)
         return await self._ranked(call, response)
 
-    async def _profile(self, call: ToolCall, args: UpdateProfileArgs) -> ToolOutcome:
+    async def _messages(self) -> list[str]:
+        """The user's messages in this conversation up to the current one, oldest first."""
         async with self._engine.connect() as conn:
-            said = list(
-                await conn.scalars(
-                    text("""
-                    SELECT content FROM messages
-                    WHERE conversation_id=:cid AND user_id=:owner AND role='user' AND id<=:message
-                    ORDER BY id
-                """),
-                    {
-                        "cid": self._conversation_id,
-                        "owner": self._owner,
-                        "message": self._message_id,
-                    },
-                )
+            rows = await conn.scalars(
+                text("""
+                SELECT content FROM messages
+                WHERE conversation_id=:cid AND user_id=:owner AND role='user' AND id<=:message
+                ORDER BY id
+            """),
+                {
+                    "cid": self._conversation_id,
+                    "owner": self._owner,
+                    "message": self._message_id,
+                },
             )
+            return list(rows)
+
+    async def _profile(self, call: ToolCall, args: UpdateProfileArgs) -> ToolOutcome:
+        new = (await profiles.get_profile(self._engine, self._owner)).profile is None
+        # Older messages count only for a new profile. Later they could bring back a fact that
+        # the user has since removed or corrected on the profile page.
+        said = [self._user_text]
+        if new and (wants_profile(self._user_text) or _given(stated_profile(args, said))):
+            said = await self._messages()
         facts = stated_profile(args, said)
-        saved = {k: v for k, v in facts.model_dump().items() if v not in (None, [])}
+        saved = _given(facts)
         if not saved:
             raise _Refused(
                 "nothing saved: only facts the user stated about themselves can be recorded"
             )
         estimated = False
-        if (await profiles.get_profile(self._engine, self._owner)).profile is None:
+        if new:
             if facts.years_experience is None:
                 raise _Refused(
                     "nothing saved yet: a new profile needs the total years of experience. Ask "
@@ -456,7 +474,7 @@ class ToolExecutor:
         outcome: dict[str, Any] = {"saved": saved}
         if estimated:
             outcome["note"] = "The level was estimated from the years. Tell the user."
-        asked = {k: v for k, v in args.model_dump().items() if v not in (None, [])}
+        asked = _given(args)
         if refused := [k for k in asked if k not in saved or _size(asked[k]) > _size(saved[k])]:
             outcome["not_saved"] = f"Not everything in {refused} was stated by the user."
         if unknown := [s for s in facts.skills if s in view.skills_unmapped]:

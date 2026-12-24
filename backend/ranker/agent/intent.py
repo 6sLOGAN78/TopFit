@@ -625,8 +625,12 @@ def _years_stated(messages: Sequence[str]) -> set[float]:
 
 
 def stated_profile(patch: UpdateProfileArgs, messages: Sequence[str]) -> UpdateProfileArgs:
-    """The facts in ``patch`` that the user's own messages, oldest first, state."""
-    messages = [m for m in messages if not _asked(m, _REMEMBER)[1]]
+    """The facts in ``patch`` that the user's own messages, oldest first, state.
+
+    "Don't save that" also covers everything said before it.
+    """
+    refused = [i for i, m in enumerate(messages) if _asked(m, _REMEMBER)[1]]
+    messages = messages[refused[-1] + 1 :] if refused else messages
 
     def kept(effect_field: str, values: Sequence[str]) -> list[str]:
         clean = [" ".join(v.split()) for v in values]
