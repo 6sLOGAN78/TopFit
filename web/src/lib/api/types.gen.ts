@@ -59,6 +59,10 @@ export type ChatMessageView = {
      */
     cited_job_ids: Array<number>;
     /**
+     * Compared Job Ids
+     */
+    compared_job_ids?: Array<number>;
+    /**
      * Content
      */
     content: string;
@@ -557,6 +561,10 @@ export type JobsPayload = {
      * Closed Job Ids
      */
     closed_job_ids?: Array<number>;
+    /**
+     * Compared Job Ids
+     */
+    compared_job_ids?: Array<number>;
     /**
      * Items
      */

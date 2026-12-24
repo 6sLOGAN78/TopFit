@@ -34,6 +34,9 @@ CACHE_PREFIX_TARGET_TOKENS = 1536
 MAX_INT32 = 2147483647
 SEARCH_LIMIT_DEFAULT = 10
 SEARCH_LIMIT_MAX = 20
+COMPARE_MIN, COMPARE_MAX = 2, 3
+MAX_PROFILE_VALUES = 40
+MAX_PROFILE_CHARS = 100
 
 
 def cache_min_tokens(model: str) -> int:
@@ -108,11 +111,51 @@ class SaveJobArgs(_Args):
         return self
 
 
+class CompareJobsArgs(_Args):
+    job_ids: list[int]
+
+    def validate_bounds(self) -> Self:
+        ids = list(dict.fromkeys(self.job_ids))
+        if not COMPARE_MIN <= len(ids) <= COMPARE_MAX:
+            raise LLMOutputInvalid("compare 2 or 3 different jobs")
+        for job_id in ids:
+            _positive_job_id(job_id)
+        return self.model_copy(update={"job_ids": ids})
+
+
+class GetSavedJobsArgs(_Args):
+    pass
+
+
+class GetRecommendationsArgs(_Args):
+    pass
+
+
+class UpdateProfileArgs(_Args):
+    skills: list[str]
+    years_experience: float | None
+    seniority: ProfileSeniority | None
+    primary_roles: list[str]
+    location: str | None
+
+    def validate_bounds(self) -> Self:
+        if self.years_experience is not None and not 0 <= self.years_experience <= 50:
+            raise LLMOutputInvalid("years_experience must be between 0 and 50")
+        texts = [*self.skills, *self.primary_roles, self.location or ""]
+        if len(texts) > MAX_PROFILE_VALUES or any(len(t) > MAX_PROFILE_CHARS for t in texts):
+            raise LLMOutputInvalid("too many or too long profile values")
+        return self
+
+
 TOOL_ARG_MODELS: dict[str, type[_Args]] = {
     "search_jobs": SearchJobsArgs,
     "get_job_details": GetJobDetailsArgs,
     "update_preferences": UpdatePreferencesArgs,
     "save_job": SaveJobArgs,
+    "compare_jobs": CompareJobsArgs,
+    "get_saved_jobs": GetSavedJobsArgs,
+    "get_recommendations": GetRecommendationsArgs,
+    "update_profile": UpdateProfileArgs,
 }
 
 _DESCRIPTIONS: dict[str, str] = {
@@ -137,6 +180,28 @@ _DESCRIPTIONS: dict[str, str] = {
     "save_job": (
         "Save one job to the user's shortlist, only when the user asks to save or bookmark it. "
         "The id must come from a previous tool result."
+    ),
+    "compare_jobs": (
+        "Fetch 2 or 3 jobs side by side when the user asks to compare them. The interface shows "
+        "the user a table of their location, salary, level and skills, so the reply only needs "
+        "the differences that matter. Ids must come from a previous tool result or from the "
+        "user's own message."
+    ),
+    "get_saved_jobs": (
+        "List the jobs on the user's shortlist, newest first, including ones that have closed "
+        "since. Use it when the user asks about their saved, bookmarked or shortlisted jobs."
+    ),
+    "get_recommendations": (
+        "Rank the open jobs against the user's stored profile and preferences, without a search "
+        "query. Use it when the user asks for recommendations or for jobs that fit them, and "
+        "names no role. It needs a profile."
+    ),
+    "update_profile": (
+        "Add facts the user stated about themselves in this chat to their profile: skills they "
+        "have, total years of experience, level, roles they have held and where they live. "
+        "Skills and roles are added to the stored ones; the other fields are replaced. Use empty "
+        "lists and null for what was not stated. What they want in a job is a preference, not a "
+        "profile fact."
     ),
 }
 

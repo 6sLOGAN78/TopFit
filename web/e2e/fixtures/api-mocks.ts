@@ -35,7 +35,14 @@ export const MATRIX = {
   onboarding: ["upload", "review"],
   feed: ["populated", "empty", "degraded", "skipped", "expired"],
   saved: ["populated", "empty", "removed"],
-  chat: ["new", "streamed", "degraded", "unavailable", "interrupted"],
+  chat: [
+    "new",
+    "streamed",
+    "compared",
+    "degraded",
+    "unavailable",
+    "interrupted",
+  ],
   account: ["register", "login", "refused", "signed-in"],
   profile: ["memories", "no-memories", "delete-dialog"],
   "/jobs": [
@@ -234,6 +241,14 @@ const STREAMS: Partial<Record<RouteState<"chat">, Frame[]>> = {
     [
       "done",
       { conversation_id: CONVERSATION.id, message_id: 2, degraded: true },
+    ],
+  ],
+  compared: [
+    ["token", { text: "The first one pays more." }],
+    ["jobs", { items: JOBS, compared_job_ids: JOBS.map((j) => j.id) }],
+    [
+      "done",
+      { conversation_id: CONVERSATION.id, message_id: 2, degraded: false },
     ],
   ],
   unavailable: [

@@ -110,6 +110,14 @@
             "title": "Cited Job Ids",
             "type": "array"
           },
+          "compared_job_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Compared Job Ids",
+            "type": "array"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -1065,6 +1073,14 @@
               "type": "integer"
             },
             "title": "Closed Job Ids",
+            "type": "array"
+          },
+          "compared_job_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Compared Job Ids",
             "type": "array"
           },
           "items": {

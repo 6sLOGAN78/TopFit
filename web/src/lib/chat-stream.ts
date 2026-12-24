@@ -35,8 +35,11 @@ export type ChatStreamOptions = {
   signal: AbortSignal;
   onToken: (text: string) => void;
   onToolStatus: (status: ToolStatusPayload) => void;
-  /** `closed` lists the IDs that were shown earlier and are no longer open. */
-  onJobs: (jobs: JobResult[], closed: number[]) => void;
+  /**
+   * `closed` lists the IDs that were shown earlier and are no longer open, `compared`
+   * those to show side by side.
+   */
+  onJobs: (jobs: JobResult[], closed: number[], compared: number[]) => void;
   onDone: (done: DonePayload) => void;
   onError: (error: ErrorPayload) => void;
   onHttpError: (error: ChatHttpError) => void;
@@ -197,6 +200,7 @@ function dispatch(
         return void options.onJobs(
           parsed.data.items as JobResult[],
           parsed.data.closed_job_ids ?? [],
+          parsed.data.compared_job_ids ?? [],
         );
       break;
     }

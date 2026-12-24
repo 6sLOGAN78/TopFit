@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -181,6 +182,16 @@ export default function Onboarding() {
           >
             {draft ? "Return to your draft" : "Continue without a resume"}
           </Button>
+          <p>
+            Or{" "}
+            <Link
+              href="/chat"
+              className="font-semibold text-primary underline underline-offset-4"
+            >
+              build it in chat
+            </Link>
+            : ask “build my profile” and answer a few questions.
+          </p>
         </section>
       )}
       {draft && (

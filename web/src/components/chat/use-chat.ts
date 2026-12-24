@@ -23,6 +23,10 @@ const STATUS: Record<string, string> = {
   get_job_details: "Checking job details…",
   update_preferences: "Updating preferences…",
   save_job: "Saving job…",
+  compare_jobs: "Comparing jobs…",
+  get_saved_jobs: "Opening your saved jobs…",
+  get_recommendations: "Finding recommendations…",
+  update_profile: "Updating your profile…",
 };
 
 export type Notice = { text: string; search?: boolean };
@@ -38,6 +42,8 @@ export type Turn = {
   /** Set only when Try again must resend the same turn_key. */
   sameKey?: string;
   noMatches?: boolean;
+  /** Jobs shown side by side under the reply, in this order. */
+  compared?: number[];
   /** Ranked without the model or the embeddings. */
   degraded?: boolean;
   /** Turned away before it ran, so it is not part of the conversation. */
@@ -99,6 +105,7 @@ function toTurns(detail: ConversationDetail): Turn[] {
     const turn = turns.at(-1);
     if (!turn) continue;
     turn.reply = m.content;
+    turn.compared = m.compared_job_ids;
     if (m.status === "complete") continue;
     turn.canRetry = true;
     turn.notice = {
@@ -199,6 +206,7 @@ export function useChat() {
       canRetry: false,
       sameKey: undefined,
       noMatches: false,
+      compared: undefined,
       degraded: false,
       refused: false,
     });
@@ -313,7 +321,8 @@ export function useChat() {
           if (tool === "search_jobs" && state === "done") searched = true;
           setStatus(state === "running" ? (STATUS[tool] ?? label) : "");
         },
-        onJobs(items, gone) {
+        onJobs(items, gone, compared) {
+          if (compared.length) patch(id, { compared });
           found += items.length;
           setClosed((all) => new Set([...all, ...gone]));
           setCards(

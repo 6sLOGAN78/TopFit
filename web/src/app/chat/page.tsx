@@ -80,6 +80,7 @@ export default function Chat() {
         <Transcript
           turns={chat.turns}
           cards={cards}
+          closed={chat.closed}
           onRetry={(turn) => {
             chat.retry(turn);
             focusOn(composerId);

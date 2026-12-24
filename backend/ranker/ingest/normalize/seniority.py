@@ -52,7 +52,7 @@ _YEARS_B_RE = re.compile(
 )
 
 
-def _seniority_from_years(minimum: int) -> Seniority:
+def seniority_from_years(minimum: float) -> Literal["junior", "mid", "senior", "lead"]:
     if minimum < 2:
         return "junior"
     if minimum < 5:
@@ -79,7 +79,7 @@ def infer_seniority(title: str, description: str | None) -> tuple[Seniority, str
         text = description[:MAX_DESCRIPTION_SCAN]
         m = _YEARS_A_RE.search(text) or _YEARS_B_RE.search(text)
         if m:
-            return _seniority_from_years(int(m.group("lo"))), "years"
+            return seniority_from_years(int(m.group("lo"))), "years"
     return "unknown", "none"
 
 

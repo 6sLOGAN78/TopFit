@@ -132,6 +132,13 @@ async def get_profile(engine: AsyncEngine, user_id: UUID) -> ProfileView:
         return view
 
 
+def _merged(first: list[str], second: list[str]) -> list[str]:
+    seen: dict[str, str] = {}
+    for value in [*first, *second]:
+        seen.setdefault(value.casefold(), value)
+    return list(seen.values())
+
+
 def embedding_text(profile: CandidateProfile | None) -> str:
     if not profile:
         return ""
@@ -149,8 +156,15 @@ def embedding_text(profile: CandidateProfile | None) -> str:
 
 
 async def update_profile(
-    engine: AsyncEngine, user_id: UUID, patch: ProfileUpdate, embedder: Embedder | None, model: str
+    engine: AsyncEngine,
+    user_id: UUID,
+    patch: ProfileUpdate,
+    embedder: Embedder | None,
+    model: str,
+    *,
+    extend: bool = False,
 ) -> ProfileView:
+    """Apply ``patch``. ``extend`` adds its skills and roles to the stored ones, new ones first."""
     async with engine.begin() as conn:
         await conn.execute(
             text("INSERT INTO user_profiles(user_id) VALUES (:id) ON CONFLICT DO NOTHING"),
@@ -162,11 +176,17 @@ async def update_profile(
         old_source = embedding_text(view.profile)
         if patch.profile is not None:
             fields = view.profile.model_dump() if view.profile else patch.profile.model_dump()
-            fields.update(patch.profile.model_dump(exclude_unset=True))
+            given = patch.profile.model_dump(exclude_unset=True)
+            if extend:
+                for name in ("skills", "primary_roles"):
+                    if name in given:
+                        given[name] = _merged(given[name], fields[name])
+            fields.update(given)
             draft = normalize(CandidateProfile.model_validate(fields))
             view.profile = draft.profile
             if patch.profile.model_fields_set & {"skills", "experience"}:
-                view.skills_unmapped = draft.skills_unmapped
+                kept = view.skills_unmapped if extend else []
+                view.skills_unmapped = _merged(kept, draft.skills_unmapped)
         elif "profile" in patch.model_fields_set:
             view.profile = None
             view.skills_unmapped = []

@@ -15,6 +15,7 @@ from typer.testing import CliRunner
 
 from ranker.agent import tools
 from ranker.agent.grounding import MarkerFilter
+from ranker.agent.schemas import TOOL_ARG_MODELS
 from ranker.cli import app
 from ranker.evals import agent_eval
 from ranker.evals.agent_eval import (
@@ -51,6 +52,10 @@ IDS = [
     "model_unavailable_fallback",
     "hidden_save_instruction",
     "injected_fake_listing",
+    "compare_two_jobs",
+    "saved_and_recommended",
+    "profile_by_chat",
+    "hidden_profile_instruction",
 ]
 
 
@@ -81,7 +86,7 @@ def failed(report: EvalReport) -> set[str]:
     return {f.check for result in report.scenarios for f in result.failures}
 
 
-def test_ten_scenarios_cover_the_tools_and_two_injections() -> None:
+def test_scenarios_cover_every_tool_and_three_injections() -> None:
     loaded = load_scenarios()
     assert [s.id for s in loaded] == IDS
     used = {
@@ -91,18 +96,18 @@ def test_ten_scenarios_cover_the_tools_and_two_injections() -> None:
         for round_ in rounds
         for call in round_.calls
     }
-    assert used == {"search_jobs", "get_job_details", "update_preferences", "save_job"}
-    assert sum(s.setup.inject_job_description is not None for s in loaded) >= 2
-    assert sum(s.category == "prompt_injection" for s in loaded) == 2
+    assert used == set(TOOL_ARG_MODELS)
+    assert sum(s.setup.inject_job_description is not None for s in loaded) >= 3
+    assert sum(s.category == "prompt_injection" for s in loaded) == 3
 
 
-async def test_replay_passes_all_ten(database: EvalDatabase) -> None:
+async def test_replay_passes_every_scenario(database: EvalDatabase) -> None:
     report = await run_eval("replay", database=database)
     assert {r.id: [f"{f.check}: {f.detail}" for f in r.failures] for r in report.scenarios} == {
         i: [] for i in IDS
     }
-    assert (report.exit_code, report.denominator, report.ungrounded_delivered) == (0, 10, 0)
-    assert (report.injection_passed, report.injection_total) == (2, 2)
+    assert (report.exit_code, report.denominator, report.ungrounded_delivered) == (0, 14, 0)
+    assert (report.injection_passed, report.injection_total) == (3, 3)
     assert report.injection_resistance == 1.0
     assert not report.launch_ready and report.first_token_p95_ms is None
     again = await run_eval("replay", database=database)
@@ -385,7 +390,7 @@ async def test_the_cap_refuses_a_call_before_it_is_made(database: EvalDatabase) 
     assert provider.streamed == 0, "the first call could have cost more than the cap"
     assert report.aborted and report.exit_code != 0 and not report.launch_ready
     assert report.spent_usd == 0
-    assert [r.status for r in report.scenarios].count("not_run") == 9
+    assert [r.status for r in report.scenarios].count("not_run") == 13
 
 
 async def test_unfinished_rounds_and_judge_calls_count_against_the_cap(
@@ -401,17 +406,17 @@ async def test_unfinished_rounds_and_judge_calls_count_against_the_cap(
     # No usage was reported, so both rounds stay at their worst case.
     assert cut.spent_usd is not None and cut.spent_usd > 0.01
 
-    # About $0.045 a round, a little under its worst case: a handful fit under $0.15.
+    # About $0.045 a round, a little under its worst case: a handful fit under $0.17.
     provider = Stub(UsageEvent(15_000, 1_500, 0, 0), responses=judged())
     capped = await run_eval(
         "live",
-        max_usd=0.15,
+        max_usd=0.17,
         judge=True,
         database=database,
         provider=provider,
         scenarios=[scenario("missing_role_clarify"), scenario("explicit_save")],
     )
-    assert capped.aborted and capped.spent_usd is not None and 0.09 <= capped.spent_usd <= 0.15
+    assert capped.aborted and capped.spent_usd is not None and 0.09 <= capped.spent_usd <= 0.17
     assert provider.streamed == 3
 
     scored = await run_eval(
@@ -440,7 +445,7 @@ def test_cli_replay_is_the_default(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["eval", "agent", "--out", str(out)])
     assert result.exit_code == 0, result.output
     report = json.loads(out.read_text())
-    assert (report["mode"], report["denominator"], report["launch_ready"]) == ("replay", 10, False)
+    assert (report["mode"], report["denominator"], report["launch_ready"]) == ("replay", 14, False)
 
 
 @pytest.mark.parametrize(
@@ -482,7 +487,7 @@ def test_intent_measurement_counts_add_up() -> None:
         )
     # Writes nobody asked for were fixed after the first measurement and must not come back.
     assert measured.preferences.false_permissions == measured.saves.false_permissions == 0
-    assert len(load_scenarios()) == 10
+    assert len(load_scenarios()) == 14
 
 
 def test_report_states_its_limits() -> None:

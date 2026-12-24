@@ -7,6 +7,7 @@ import * as z from 'zod';
  */
 export const zChatMessageView = z.object({
     cited_job_ids: z.array(z.int()),
+    compared_job_ids: z.array(z.int()).optional().default([]),
     content: z.string(),
     created_at: z.iso.datetime({ offset: true }),
     id: z.int(),
@@ -279,6 +280,7 @@ export const zJobSource = z.object({
  */
 export const zJobsPayload = z.object({
     closed_job_ids: z.array(z.int()).optional().default([]),
+    compared_job_ids: z.array(z.int()).optional().default([]),
     items: z.array(zJobResult)
 });
 

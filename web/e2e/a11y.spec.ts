@@ -307,6 +307,15 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
         ).toHaveCount(1);
       },
     },
+    compared: {
+      path: "/chat",
+      loaded: chatLoaded,
+      act: ask,
+      holds: async (page) => {
+        await articles(page, 2);
+        await expect(page.getByRole("columnheader")).toHaveCount(2);
+      },
+    },
     degraded: {
       path: "/chat",
       loaded: chatLoaded,

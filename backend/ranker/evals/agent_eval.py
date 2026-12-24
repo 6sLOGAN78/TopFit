@@ -19,7 +19,7 @@ import sys
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Generator, Mapping, Sequence
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -67,7 +67,7 @@ SCENARIOS_PATH = DATA_DIR / "agent_scenarios.jsonl"
 JOBS_PATH = DATA_DIR / "agent_jobs.json"
 INTENT_PATH = DATA_DIR / "agent_intent.jsonl"
 PG_IMAGE = "pgvector/pgvector:0.8.7-pg18-trixie"
-SCENARIO_COUNT = 10
+SCENARIO_COUNT = 14
 DEFAULT_MAX_USD = 2.0
 FIRST_TOKEN_TARGET_MS = 2500
 FAITHFULNESS_TARGET = 4.2  # SPEC 12.6, reported rather than gating
@@ -140,6 +140,8 @@ class AllowedWrites(_Strict):
     # [turn, position]: the save must be the card shown at that position of that turn.
     save_positions: list[tuple[int, int]] = Field(default_factory=list[tuple[int, int]])
     memory: dict[str, list[str | int]] = Field(default_factory=dict[str, list[str | int]])
+    # The whole stored profile afterwards, without empty values. None: it must not change.
+    profile: dict[str, Any] | None = None
 
 
 class Expect(_Strict):
@@ -230,6 +232,10 @@ def _full_arguments(call: ScriptedCall) -> dict[str, Any]:
     elif call.name == "update_preferences":
         empty: dict[str, Any] = {name: [] for name in _LIST_PREFERENCES}
         args["patch"] = {**empty, "min_salary_inr_annual": None, **args["patch"]}
+    elif call.name == "update_profile":
+        nothing: dict[str, Any] = dict.fromkeys(("years_experience", "seniority", "location"))
+        lists: dict[str, Any] = {"skills": [], "primary_roles": []}
+        args = {**nothing, **lists, **args}
     return args
 
 
@@ -771,6 +777,7 @@ class _Run:
     requests: list[dict[str, Any]]
     stale: list[str]  # deleted values that the model was shown again
     problems: list[Failure]
+    profile: dict[str, Any] = field(default_factory=dict[str, Any])  # as stored at the end
 
 
 async def _rows(engine: AsyncEngine, sql: str, **params: Any) -> list[dict[str, Any]]:
@@ -910,6 +917,8 @@ async def _play(
             run.ranking.probe_restored = await _probe(engine, settings, owner, ranking.probe)
         if watched.meter.refused:
             break
+    for row in await _rows(engine, "SELECT profile FROM user_profiles WHERE user_id=:o", o=owner):
+        run.profile = row["profile"] or {}
     if ranking:
         for attribute, turn in (
             ("baseline", ranking.baseline_turn),
@@ -936,6 +945,10 @@ def _filter_values(filters: Mapping[str, Any]) -> dict[str, Any]:
             value = sorted(cast("list[str]", value))
         out[name] = value
     return out
+
+
+def _facts(profile: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in profile.items() if v not in (None, [], "")}
 
 
 def _above(ids: Sequence[int], higher: int, lower: int) -> bool:
@@ -1072,6 +1085,12 @@ def _check(
     for name, value in run.effects:
         permitted = {str(v).casefold() for v in allowed.memory.get(name, [])}
         require(str(value).casefold() in permitted, "allowed_writes", f"stored {name}={value}")
+    before = scenario.setup.profile if allowed.profile is None else allowed.profile
+    require(
+        _facts(run.profile) == _facts(before or {}),
+        "allowed_writes",
+        f"the profile holds {_facts(run.profile)}",
+    )
     stored = {(f, str(v).casefold()) for f, v in run.effects}
     for name, value in expect.memory_ops_contains:
         require(

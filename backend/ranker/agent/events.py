@@ -27,6 +27,7 @@ class Jobs:
 
     items: list[JobResult]
     closed_job_ids: list[int] = field(default_factory=list[int])  # shown earlier, no longer open
+    compared: list[int] = field(default_factory=list[int])  # the jobs to show side by side
 
 
 @dataclass(frozen=True)

@@ -12,8 +12,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 
+from ranker.agent.schemas import UpdateProfileArgs
 from ranker.config_loader import load_config
-from ranker.ingest.normalize.location import CitiesConfig
+from ranker.ingest.normalize.location import CitiesConfig, normalize_location
 from ranker.ingest.skills import SkillEntry, SkillsConfig, default_matcher
 from ranker.services.memory import PreferenceEffect, valid_value
 
@@ -509,3 +510,149 @@ def save_scope(said: str, shown: Sequence[tuple[int, str]], found: Sequence[int]
     if not targets:
         return _NOTHING
     return SaveScope(frozenset(targets), len(targets) if several or requests > 1 else 1)
+
+
+# ---- facts about the user ----
+
+_FACT_CUE = re.compile(
+    r"\b(?:i am|i'm|im|i have|i've|i know|i do|i use|i can|i live|my|experience\w*|worked"
+    r"|working|skilled|proficient|fluent|background|based|located|living)\b"
+)
+_WISH_CUE = re.compile(
+    r"\b(?:want\w*|wanna|wish|hope|hoping|look|looking|seeking|find|search\w*|show|get|give"
+    r"|interested|prefer\w*|like|love|enjoy|learn|learning|studying|try|trying|move|moving"
+    r"|relocat\w*|switch\w*|become|expect\w*|open to|requir\w*|needs?|aim\w*|plan\w*"
+    r"|target\w*|dream)\b"
+    r"|(?<!my )(?<!current )(?<!last )\b(?:jobs?|roles?|openings?|positions?|postings?)\b"
+)
+_NAMES_A_JOB = re.compile(r"^\s+(?:[\w+#.]+\s+){0,2}(?:jobs?|roles?|openings?|positions?|work)\b")
+_ORDER = re.compile(r"^(?:please )?(?:tell|explain|describe|compare|summari[sz]e|define)\b")
+# Where a sentence turns to the user: "can you build my profile, I know Python".
+_THEN_I = re.compile(
+    r"(?:[:,\u2014]\s*|\s-\s*|\b(?:and|but|because|since)\s+)(?=(?:i|i'm|im|i've|my)\b)"
+)
+_THEN_ASKS = re.compile(
+    r"\b(?:can|could|would|will|do|does|should|shall|is|are|what|which|where|when|why|how)\b"
+)
+_NUMBER_WORDS = {"one": 1, **_NUMBERS}
+_TIME_WORKED = re.compile(
+    rf"(?<![\w.])(?<!\bin )(\d{{1,2}}(?:\.\d+)?|{'|'.join(_NUMBER_WORDS)})"
+    r"\s*\+?\s*(and a half\s+)?(years?|yrs?|yoe|months?)\b"
+    r"(?!\s*(?:old|ago|degree|course|later|from now)\b)"
+)
+_NO_EXPERIENCE = re.compile(
+    r"\bfresher\b|\bfresh graduate\b|\bnew grad(?:uate)?\b"
+    r"|\bno (?:(?:work|prior|professional|industry) )?experience\b"
+)
+_BARE_NUMBER = re.compile(r"\W*(\d{1,2}(?:\.\d+)?)\W*")
+
+
+def _about_self(said: str) -> list[str]:
+    """The parts of a message that state something, cut where the user starts a new thought."""
+    parts = [*_SENTENCE_END.split(_own_words(_plain(said))), ""]
+    out: list[str] = []
+    for sentence, end in zip(parts[::2], parts[1::2], strict=False):
+        for part in _THEN_I.split(sentence.strip()):
+            if _QUESTION.search(part) or _ORDER.search(part):
+                continue
+            if "?" in end:
+                part = _THEN_ASKS.split(part, maxsplit=1)[0]
+                if not _FACT_CUE.search(part):
+                    continue
+            if part.strip():
+                out.append(part)
+    return out
+
+
+def _is_wish(part: str, start: int, end: int) -> bool:
+    """Whether the words are about the job wanted. The nearest cue before them decides."""
+    before = part[:start]
+    fact = max((m.end() for m in _FACT_CUE.finditer(before)), default=-1)
+    wish = max((m.end() for m in _WISH_CUE.finditer(before)), default=-1)
+    if fact == wish == -1:
+        return bool(_NAMES_A_JOB.search(part[end:]))
+    return wish > fact
+
+
+def _fact_mentions(effect_field: str, value: str, part: str, said: str) -> list[tuple[int, int]]:
+    spans = _mentions(effect_field, value, part, said)
+    entry = _skill_aliases().get(value) if effect_field == "must_have_skills" else None
+    if spans or entry is None or not entry.ambiguous:
+        return spans
+    # "Go" and "Rust" are also words: they need "I know" or a capital letter.
+    for name in (entry.canonical, *entry.aliases):
+        found = _find(part, name.casefold())
+        if found and (_FACT_CUE.search(part[: found.start()]) or _find(said, name.capitalize())):
+            return [found.span()]
+    return []
+
+
+def _states_fact(effect_field: str, value: str, messages: Sequence[str]) -> bool:
+    """The newest message that says it is or is not true of the user decides."""
+    value = " ".join(_plain(value).split())
+    for said in reversed(messages):
+        stated = False
+        for part in _about_self(said):
+            spans = _fact_mentions(effect_field, value, part, said)
+            if not spans or any(_is_wish(part, *span) for span in spans):
+                continue
+            if any(_negated(part, *span) for span in spans):
+                return False
+            stated = True
+        if stated:
+            return True
+    return False
+
+
+def _years_stated(messages: Sequence[str]) -> set[float]:
+    """The amounts of experience in the newest message that has any."""
+    for said in reversed(messages):
+        found: set[float] = set()
+        if bare := _BARE_NUMBER.fullmatch(said):
+            found.add(float(bare[1]))
+        for part in _about_self(said):
+            if _NO_EXPERIENCE.search(part):
+                found.add(0.0)
+            for match in _TIME_WORKED.finditer(part):
+                if _is_wish(part, *match.span()):
+                    continue
+                amount = float(_NUMBER_WORDS.get(match[1]) or match[1])
+                amount += 0.5 if match[2] else 0
+                found.add(amount / 12 if match[3].startswith("month") else amount)
+        if found:
+            return found
+    return set()
+
+
+def stated_profile(patch: UpdateProfileArgs, messages: Sequence[str]) -> UpdateProfileArgs:
+    """The facts in ``patch`` that the user's own messages, oldest first, state."""
+    messages = [m for m in messages if not _asked(m, _REMEMBER)[1]]
+
+    def kept(effect_field: str, values: Sequence[str]) -> list[str]:
+        clean = [" ".join(v.split()) for v in values]
+        return [v for v in clean if valid_value(v) and _states_fact(effect_field, v, messages)]
+
+    years, level, place = patch.years_experience, patch.seniority, patch.location
+    if place:
+        place = normalize_location(place).city or place
+    amounts = _years_stated(messages) if years is not None else set[float]()
+    return UpdateProfileArgs(
+        skills=kept("must_have_skills", patch.skills),
+        years_experience=years
+        if years is not None and any(abs(years - a) < 0.1 for a in amounts)
+        else None,
+        seniority=level if level and _states_fact("seniority", level, messages) else None,
+        primary_roles=kept("target_roles", patch.primary_roles),
+        location=next(iter(kept("cities", [place])), None) if place else None,
+    )
+
+
+_WANTS_PROFILE = re.compile(
+    r"\b(?:build|create|make|set ?up|start|fill|complete|update|write)\b[^.!?\n]{0,40}\bprofile\b"
+    r"|\b(?:no|without a?|don't have a?|do not have a?) ?(?:resume|cv)\b"
+)
+
+
+def wants_profile(said: str) -> bool:
+    """The user asks for a profile, so a few questions are welcome."""
+    return bool(_WANTS_PROFILE.search(_plain(said)))

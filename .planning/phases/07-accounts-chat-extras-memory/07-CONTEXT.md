@@ -37,7 +37,7 @@ Not here: password reset, email, Google sign-in, evals page, admin dashboard, Gr
 - **D-17:** Three read-only tools: `compare_jobs`, `get_saved_jobs`, `get_recommendations`. Jobs they return may be cited and saved like search results.
 - **D-18:** The comparison table is drawn by the page from job records, not written by the model.
 - **D-19:** `get_recommendations` uses the feed without the LLM rerank.
-- **D-20:** `update_profile` stores only skills, years, level, roles and location that the user stated in this chat, checked in code like preferences. The newest message that mentions a value decides. A resume profile is extended, never cleared. A new profile needs the years of experience, because the profile format has no "unknown".
+- **D-20:** `update_profile` stores only skills, years, level, roles and location that the user stated in this chat, checked in code like preferences. The newest message that mentions a value decides. A resume profile is extended, never cleared. A new profile needs the years of experience, because the profile format has no "unknown". It also needs a level: if the user states none, code derives it from the years and chat says so.
 - **D-21:** The one-question limit has one exception: when the user asks to build a profile, chat asks one short question per reply, at most four.
 </decisions>
 

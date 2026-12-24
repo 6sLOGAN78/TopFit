@@ -37,6 +37,7 @@ class ChatMessageView(_Model):
     created_at: datetime
     cited_job_ids: list[int]
     status: Literal["complete", "interrupted", "failed"]
+    compared_job_ids: list[int] = []  # shown side by side, in this order
 
 
 class ConversationDetail(_Model):
@@ -196,6 +197,23 @@ async def list_conversations(
     return [ConversationSummary.model_validate(dict(r)) for r in rows.mappings()]
 
 
+async def compared_jobs(conn: AsyncConnection, conversation_id: UUID) -> dict[int, list[int]]:
+    """For each reply that compared jobs, by its message ID, the jobs in table order."""
+    rows = await conn.execute(
+        text("""
+        SELECT a.id,block.value->'ids' AS ids FROM messages t
+        JOIN messages a ON a.conversation_id=t.conversation_id AND a.turn_key=t.turn_key
+            AND a.role='assistant'
+        CROSS JOIN LATERAL jsonb_array_elements(
+            CASE WHEN jsonb_typeof(t.tool_calls)='array' THEN t.tool_calls ELSE '[]' END
+        ) AS block
+        WHERE t.conversation_id=:cid AND t.role='tool' AND block.value->>'type'='comparison'
+    """),
+        {"cid": conversation_id},
+    )
+    return {row.id: list(row.ids) for row in rows}
+
+
 async def get_detail(
     conn: AsyncConnection, owner: UUID, conversation_id: UUID
 ) -> ConversationDetail | None:
@@ -216,8 +234,15 @@ async def get_detail(
         .mappings()
         .all()
     )
+    compared = await compared_jobs(conn, conversation_id)
     messages = [
-        ChatMessageView.model_validate({**r, "cited_job_ids": list(r["cited_job_ids"])})
+        ChatMessageView.model_validate(
+            {
+                **r,
+                "cited_job_ids": list(r["cited_job_ids"]),
+                "compared_job_ids": compared.get(r["id"], []),
+            }
+        )
         for r in rows
     ]
     # Cards are rebuilt from job records for cited IDs and any [[job:ID]] marker in assistant text.

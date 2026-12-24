@@ -6,6 +6,7 @@ import type { JobResult } from "@/lib/api";
 import { resolveMarkers } from "@/lib/chat-stream";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DegradedNotice } from "@/components/search/degraded-notice";
+import { Comparison } from "./comparison";
 import type { Notice, Turn } from "./use-chat";
 
 export const jobHeadingId = (id: number) => `job-${id}`;
@@ -95,16 +96,21 @@ function Reply({
 export function Transcript({
   turns,
   cards,
+  closed,
   onRetry,
 }: {
   turns: Turn[];
   cards: ReadonlyMap<number, JobResult>;
+  closed: ReadonlySet<number>;
   onRetry: (turn: Turn) => void;
 }) {
   return (
     <ol aria-label="Messages" className="flex flex-col gap-6">
       {turns.map((turn, index) => {
         const last = index === turns.length - 1;
+        const compared = (turn.compared ?? []).flatMap(
+          (id) => cards.get(id) ?? [],
+        );
         return (
           <li key={turn.id} className="flex min-w-0 flex-col gap-3">
             <p className="max-w-full self-end rounded-xl bg-surface p-4 text-sm leading-normal wrap-anywhere whitespace-pre-wrap">
@@ -112,6 +118,9 @@ export function Transcript({
               {turn.message}
             </p>
             {turn.reply ? <Reply turn={turn} cards={cards} /> : null}
+            {compared.length > 1 ? (
+              <Comparison jobs={compared} closed={closed} />
+            ) : null}
             {turn.noMatches ? (
               <p className="text-sm leading-normal">
                 No jobs matched those filters. Try a wider location or lower

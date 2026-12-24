@@ -627,3 +627,56 @@ it("moves focus to the chat list when loading is tried again", async () => {
   );
   await screen.findByRole("option", { name: "Backend" });
 });
+
+it("shows compared jobs side by side, live and after a reload", async () => {
+  const stream = next();
+  const { user } = show();
+  await ask(user, "compare them", 1);
+  await stream.token("The first is closed.");
+  await stream.send("jobs", {
+    items: [job(8), { ...job(7), salary_min_lpa: 12, salary_max_lpa: 18 }],
+    closed_job_ids: [8],
+    compared_job_ids: [8, 7],
+  });
+  await stream.done();
+  const check = () => {
+    const table = within(screen.getByRole("table"));
+    const heads = table.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(heads).toEqual(["Engineer 8Closed", "Engineer 7"]);
+    const salary = table.getByRole("row", { name: /^Salary/ });
+    expect(
+      within(salary)
+        .getAllByRole("cell")
+        .map((c) => c.textContent),
+    ).toEqual(["Salary not stated", "₹12–18 LPA"]);
+  };
+  check();
+
+  api.list.mockResolvedValue(listed());
+  api.detail.mockResolvedValue({
+    data: {
+      id: CID,
+      messages: [
+        { id: 1, role: "user", content: "compare them", status: "complete" },
+        {
+          id: 2,
+          role: "assistant",
+          content: "The first is closed.",
+          status: "complete",
+          compared_job_ids: [8, 7],
+        },
+      ],
+      jobs: [job(8), { ...job(7), salary_min_lpa: 12, salary_max_lpa: 18 }],
+      closed_job_ids: [8],
+    },
+  });
+  cleanup();
+  const again = show();
+  const option = await screen.findByRole("option", { name: "Backend" });
+  await again.user.selectOptions(
+    screen.getByRole("combobox", { name: "Conversation" }),
+    option,
+  );
+  await screen.findByRole("table");
+  check();
+});

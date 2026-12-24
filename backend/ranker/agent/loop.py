@@ -27,6 +27,7 @@ from ranker.agent.audit import NEUTRAL_FALLBACK, audit_reply, decide
 from ranker.agent.context import build_context
 from ranker.agent.events import AgentEvent, Done, Error, Jobs, Token, ToolStatus
 from ranker.agent.grounding import MARKER_RE, MarkerFilter
+from ranker.agent.intent import wants_profile
 from ranker.agent.schemas import TOOL_SPECS, load_system_prompt
 from ranker.agent.tools import LABELS, WRITE_TOOLS, ToolExecutor, ToolOutcome
 from ranker.embeddings.embedder import Embedder
@@ -61,6 +62,11 @@ _ASKED = (
     "You have already asked a clarifying question in this conversation. Do not ask another; "
     "search with what you know."
 )
+_MAX_PROFILE_QUESTIONS = 4
+_PROFILING = (
+    "The user wants to build a profile here. You may ask {left} more short questions about it, "
+    "one per reply."
+)
 
 Status = Literal["complete", "interrupted", "failed"]
 
@@ -77,6 +83,7 @@ class _Turn:
     results: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     job_ids: list[int] = field(default_factory=list[int])  # every job a tool returned
     shown: list[int] = field(default_factory=list[int])  # jobs from the latest lookup
+    compared: list[int] = field(default_factory=list[int])  # shown side by side with the reply
     fallback: bool = False
     degraded: bool = False
     stored: bool = False
@@ -86,7 +93,8 @@ class _Turn:
         return Token(piece)
 
     def cited(self) -> list[int]:
-        return list(dict.fromkeys(int(m) for m in MARKER_RE.findall(self.said)))
+        """Jobs that get a card. A compared job counts even if the reply does not name it."""
+        return list(dict.fromkeys([*self.compared, *map(int, MARKER_RE.findall(self.said))]))
 
 
 @dataclass(frozen=True)
@@ -173,11 +181,12 @@ async def _existing(
 async def _replayed(engine: AsyncEngine, turn: _Replay) -> list[AgentEvent]:
     async with engine.connect() as conn:
         items, closed = await conversations.job_cards(conn, turn.cited)
+        compared = await conversations.compared_jobs(conn, turn.conversation_id)
     events: list[AgentEvent] = []
     if turn.content:
         events.append(Token(turn.content))
     if items:
-        events.append(Jobs(items, sorted(closed)))
+        events.append(Jobs(items, sorted(closed), compared.get(turn.message_id, [])))
     if turn.status == "complete":
         events.append(Done(turn.conversation_id, turn.message_id, False))
     else:
@@ -257,6 +266,8 @@ async def _store(engine: AsyncEngine, turn: _Turn, status: Status) -> None:
     results = list(turn.results)
     if turn.job_ids:
         results.append({"type": "job_ids", "ids": list(dict.fromkeys(turn.job_ids))})
+    if turn.compared:
+        results.append({"type": "comparison", "ids": turn.compared})
     update = text("""
         UPDATE messages SET content=:content,cited_job_ids=CAST(:cited AS bigint[]),
             tool_calls=:calls,status=:status
@@ -330,20 +341,37 @@ async def _last_cards(conn: AsyncConnection, turn: _Turn) -> list[JobResult]:
     return cards
 
 
-async def _asked_before(conn: AsyncConnection, turn: _Turn) -> bool:
-    """An earlier reply asked a question without looking anything up."""
-    return bool(
+async def _questions(conn: AsyncConnection, turn: _Turn) -> int:
+    """How many earlier replies asked a question without looking anything up."""
+    return int(
         await conn.scalar(
             text("""
-        SELECT true FROM messages
+        SELECT count(*) FROM messages
         WHERE conversation_id=:cid AND user_id=:owner AND role='assistant' AND id<:reply
           AND strpos(content,'?')>0 AND cardinality(cited_job_ids)=0
-          AND jsonb_typeof(tool_calls) IS DISTINCT FROM 'array'
-        LIMIT 1
+          AND NOT jsonb_path_exists(COALESCE(tool_calls,'[]'),
+              '$[*] ? (@.name <> "update_profile" && @.name <> "update_preferences")')
     """),
             {"cid": turn.conversation_id, "owner": turn.owner, "reply": turn.reply_id},
         )
+        or 0
     )
+
+
+async def _question_note(conn: AsyncConnection, turn: _Turn) -> str:
+    """What the model is told about asking another question."""
+    asked = await _questions(conn, turn)
+    said = await conn.scalars(
+        text("""
+        SELECT content FROM messages
+        WHERE conversation_id=:cid AND user_id=:owner AND role='user' AND id<:reply
+    """),
+        {"cid": turn.conversation_id, "owner": turn.owner, "reply": turn.reply_id},
+    )
+    if any(wants_profile(message) for message in said):
+        left = _MAX_PROFILE_QUESTIONS - asked
+        return _PROFILING.format(left=left) if left > 0 else _ASKED
+    return _ASKED if asked else ""
 
 
 async def _run_tools(
@@ -368,6 +396,8 @@ async def _run_tools(
         turn.job_ids.extend(outcome.job_ids)
         if not outcome.failed and call.name not in WRITE_TOOLS and outcome.job_ids:
             turn.shown = list(outcome.job_ids)
+            if call.name == "compare_jobs":
+                turn.compared = list(outcome.job_ids)
         turn.degraded |= outcome.degraded
         return status(call, "error" if outcome.failed else "done")
 
@@ -407,10 +437,10 @@ async def _rounds(
         context = await build_context(conn, turn.owner, turn.conversation_id)
     async with engine.connect() as conn:
         allowed = await _known_jobs(conn, turn)
-        asked = await _asked_before(conn, turn)
+        note = await _question_note(conn, turn)
         last_cards = await _last_cards(conn, turn)
     static = load_system_prompt()
-    private = "\n".join(p for p in (context.private_system, _ASKED if asked else "") if p)
+    private = "\n".join(p for p in (context.private_system, note) if p)
     messages: list[MessageParam] = list(context.messages)
     executor = ToolExecutor(
         engine,
@@ -540,7 +570,7 @@ async def _converse(
         yield Error("internal", _INTERNAL)
         return
     if items:
-        yield Jobs(items, sorted(closed))
+        yield Jobs(items, sorted(closed), turn.compared)
     yield error or Done(turn.conversation_id, turn.reply_id, turn.degraded)
 
 
