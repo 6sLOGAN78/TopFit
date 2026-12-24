@@ -37,7 +37,7 @@ def guest(client: TestClient) -> tuple[UUID, dict[str, str]]:
 
 def test_single_head_and_roundtrip(database_url: str) -> None:
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0016"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0017"]
     command.downgrade(cfg, "0013")
     command.upgrade(cfg, "head")
 

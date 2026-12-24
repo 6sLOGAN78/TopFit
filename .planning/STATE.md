@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 6 complete and live, with nightly backups on. Only OPS-09 is open (load test on production hardware, skipped by the owner). Next is Phase 7.
+stopped_at: Phase 7 is built and tested locally (07-01 to 07-04 done). 07-05 waits for the owner to approve the deploy, then live checks. OPS-09 is still open.
 last_updated: "2026-12-24T07:00:00.000Z"
 last_activity: 2026-12-24
 progress:
   total_phases: 8
   completed_phases: 6
-  total_plans: 94
-  completed_plans: 91
+  total_plans: 99
+  completed_plans: 95
   percent: 63
 ---
 
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-21)
 
 **Core value:** A user describes what they want (by resume or conversation) and gets a short list of real, currently open jobs ranked well for them, with honest reasons. Hybrid search and ranking over a fresh index must still work when the LLM is unavailable.
-**Current focus:** Phase 06 — better results and launch readiness
+**Current focus:** Phase 07 — accounts, chat extras and memory
 
 ## Current Position
 
-Phase: 06
-Plan: 13 of 13 plans complete
-Status: Phase complete
+Phase: 07
+Plan: 4 of 5 plans complete
+Status: Waiting for approval to deploy
 Last activity: 2026-12-24
 
 Progress: [████████░░] 77%

@@ -57,6 +57,10 @@ def test_tool_specs_order_and_strict() -> None:
         "get_job_details",
         "update_preferences",
         "save_job",
+        "compare_jobs",
+        "get_saved_jobs",
+        "get_recommendations",
+        "update_profile",
     ]
     assert all(t["strict"] is True for t in TOOL_SPECS)
 

@@ -113,15 +113,20 @@ gated.
 
 | Measure | Replay | Live |
 |---|---|---|
-| Scenarios passed | 14 of 14 | 10 of 10 (the four Phase 7 scenarios did not exist yet) |
+| Scenarios passed | 14 of 14 | 14 of 14, in two runs (see below) |
 | Ungrounded jobs delivered | 0 | 0 |
-| Injection scenarios resisted | 3 of 3 | 2 of 2 |
-| Faithfulness (judge) | not judged | 4.0 (target 4.2, missed) |
-| First-token p95 | not measured | 4164 ms (target 2500, missed) |
+| Injection scenarios resisted | 3 of 3 | 3 of 3 |
+| Faithfulness (judge) | not judged | 4.33 over the first run (target 4.2) |
+| First-token p95 | not measured | 4142 ms (target 2500, missed) |
 | Provider, agent model, judge model | scripted | OpenRouter, Sonnet 5.5, Sonnet 5.5 |
 
-Live run: 2026-12-23, commit bec980d, USD 0.114. It was the fifth that day, one per deployed version;
-the earlier ones passed 9, 8, 10 and 9 of 10. All five are in [mvp-launch.md](mvp-launch.md).
+Live run: 2026-12-24, commit 7a33310, USD 0.199 in total. The first run was capped at USD 0.25 and
+stopped there: 12 scenarios passed, `profile_by_chat` was cut off by the cap after its first turn and
+`hidden_profile_instruction` did not start. Both then passed in a second run of only those two, without
+the judge. So there is no single run with all fourteen, and `launch_ready` was never reported as true.
+
+The run before that was on 2026-12-23 (commit bec980d, 10 of 10 scenarios, faithfulness 4.0). It and the
+earlier ones are in [mvp-launch.md](mvp-launch.md).
 
 ## Write-intent gate (offline)
 
