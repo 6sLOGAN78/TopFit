@@ -9,4 +9,4 @@ completed: 2026-12-24
 
 Register, log in and log out in the web app. Sign-up says that a forgotten password cannot be recovered.
 
-Evidence: [phase-07-launch.md](../../../docs/evals/phase-07-launch.md). Not deployed yet.
+Evidence: [phase-07-launch.md](../../../docs/evals/phase-07-launch.md). Live since 2026-12-24.

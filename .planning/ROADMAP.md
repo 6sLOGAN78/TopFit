@@ -537,5 +537,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 4. Profiles, Ranking & Personalised Feed | 13/13 | Complete | 2026-12-22 |
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
 | 6. Better Results & Launch Readiness | 13/13 | Complete, OPS-09 open | 2026-12-24 |
-| 7. Accounts, Chat Extras & Memory | 4/5 | Built, not deployed | - |
+| 7. Accounts, Chat Extras & Memory | 5/5 | Live, SEC-02 sign-up check open | 2026-12-24 |
 | 8. Public Evals, Observability & Launch Proof | 0/TBD | Not started | - |

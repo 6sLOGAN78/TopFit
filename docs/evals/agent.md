@@ -123,7 +123,9 @@ gated.
 Live run: 2026-12-24, commit 7a33310, USD 0.199 in total. The first run was capped at USD 0.25 and
 stopped there: 12 scenarios passed, `profile_by_chat` was cut off by the cap after its first turn and
 `hidden_profile_instruction` did not start. Both then passed in a second run of only those two, without
-the judge. So there is no single run with all fourteen, and `launch_ready` was never reported as true.
+the judge. So there is no single run with all fourteen, and `launch_ready` was never reported as true. The prompt
+changed afterwards (agent-v1.6, commit 263c15b); that version was checked with chats on the live site only
+([phase-07-launch.md](phase-07-launch.md)), not with the fourteen scenarios and the judge.
 
 The run before that was on 2026-12-23 (commit bec980d, 10 of 10 scenarios, faithfulness 4.0). It and the
 earlier ones are in [mvp-launch.md](mvp-launch.md).

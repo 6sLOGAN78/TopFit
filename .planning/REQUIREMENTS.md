@@ -64,7 +64,7 @@
 - [x] **PROF-02** [MVP]: Resume is parsed into a typed `CandidateProfile` via structured output; on validation failure, one retry with the error, then a clear message
 - [x] **PROF-03** [MVP]: User can review and edit every extracted profile field before saving
 - [x] **PROF-04** [MVP]: Profile embedding is computed from headline, skills and recent roles
-- [ ] **PROF-05**: User without a resume can build a profile through chat
+- [x] **PROF-05**: User without a resume can build a profile through chat
 - [x] **PROF-06** [MVP]: Original resume files are never stored; only extracted text, which the user can delete
 
 ### Ranking (RANK)
@@ -89,7 +89,7 @@
 - [x] **AGENT-04** [MVP]: Agent asks at most one clarifying question, only when role or location/remote preference is completely unknown
 - [x] **AGENT-05** [MVP]: Job text is wrapped as untrusted data; no tool fetches URLs or acts externally; tools take `user_id` from the session, never from model arguments
 - [x] **AGENT-06** [MVP]: Stated preferences become `update_preferences` calls with salary units normalised (LPA → INR annual); the agent confirms briefly what changed
-- [ ] **AGENT-07**: User can ask the agent to compare 2–3 jobs side by side (`compare_jobs`), get saved jobs and get recommendations through tools
+- [x] **AGENT-07**: User can ask the agent to compare 2–3 jobs side by side (`compare_jobs`), get saved jobs and get recommendations through tools
 - [x] **AGENT-08** [MVP]: When the LLM is down or over budget, chat shows a clear message and offers plain search
 - [x] **AGENT-09** [MVP]: Agent system prompt and tool definitions use prompt caching to cut cost and latency
 
@@ -98,7 +98,7 @@
 - [x] **MEM-01** [MVP]: Recent messages within a 6k-token budget are kept; older turns compress into a running summary
 - [x] **MEM-02** [MVP]: After each user turn, a fast model extracts memories (typed kinds and typed effects) plus a preference patch, stored with a link to the source message
 - [x] **MEM-03** [MVP]: Up to 30 active memories and structured preferences are injected into the agent context
-- [ ] **MEM-04**: Contradicting memories supersede older ones (kept for audit with `superseded_by`)
+- [x] **MEM-04**: Contradicting memories supersede older ones (kept for audit with `superseded_by`)
 - [x] **MEM-05** [MVP]: User can view and delete memories; deleting a memory also reverts the preference effect it created
 - [x] **MEM-06** [MVP]: A preference stated in one conversation changes results in a later conversation
 
@@ -243,7 +243,7 @@ Deferred. Tracked but not in the current roadmap.
 | PROF-02 | Phase 4 | Complete |
 | PROF-03 | Phase 4 | Complete |
 | PROF-04 | Phase 4 | Complete |
-| PROF-05 | Phase 7 | Pending |
+| PROF-05 | Phase 7 | Complete |
 | PROF-06 | Phase 4 | Complete |
 | RANK-01 | Phase 4 | Complete |
 | RANK-02 | Phase 4 | Complete |
@@ -262,13 +262,13 @@ Deferred. Tracked but not in the current roadmap.
 | AGENT-04 | Phase 5 | Complete |
 | AGENT-05 | Phase 5 | Complete |
 | AGENT-06 | Phase 5 | Complete |
-| AGENT-07 | Phase 7 | Pending |
+| AGENT-07 | Phase 7 | Complete |
 | AGENT-08 | Phase 5 | Complete |
 | AGENT-09 | Phase 5 | Complete |
 | MEM-01 | Phase 5 | Complete |
 | MEM-02 | Phase 5 | Complete |
 | MEM-03 | Phase 5 | Complete |
-| MEM-04 | Phase 7 | Pending |
+| MEM-04 | Phase 7 | Complete |
 | MEM-05 | Phase 5 | Complete |
 | MEM-06 | Phase 5 | Complete |
 | EVAL-01 | Phase 3 | Verified |

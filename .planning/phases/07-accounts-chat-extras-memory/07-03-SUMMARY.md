@@ -9,4 +9,4 @@ completed: 2026-12-24
 
 A newer wish replaces the memory it contradicts, and the old row is kept with `superseded_by`. A review found that a memory deleted during extraction could come back; that is fixed.
 
-Evidence: [phase-07-launch.md](../../../docs/evals/phase-07-launch.md). Not deployed yet.
+Evidence: [phase-07-launch.md](../../../docs/evals/phase-07-launch.md). Live since 2026-12-24.

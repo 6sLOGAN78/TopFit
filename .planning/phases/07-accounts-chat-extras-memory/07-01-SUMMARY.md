@@ -9,4 +9,4 @@ completed: 2026-12-24
 
 Registering turns the guest's own row into an account. Logging in moves a guest's data into the account in one transaction. Passwords are argon2id hashes, and sign-in attempts are limited.
 
-Evidence: [phase-07-launch.md](../../../docs/evals/phase-07-launch.md). Not deployed yet.
+Evidence: [phase-07-launch.md](../../../docs/evals/phase-07-launch.md). Live since 2026-12-24.
