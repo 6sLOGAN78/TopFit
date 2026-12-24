@@ -51,6 +51,15 @@ Where each statement on the two pages comes from. Checked on 2026-12-24 at `9378
 | When the app does not answer, Caddy logs the path, status and error, not the address, the query or any header | `deploy/Caddyfile` `log` filter | Local run of `caddy:2.11.9-alpine` with the app down, with search words in the link and in `Referer`: none were in the line |
 | At most the newest 50 MB per service | `deploy/bootstrap.sh:115` | Test |
 
+## Totals for the owner
+
+| Claim | Where | Checked by |
+|---|---|---|
+| Service counters have no user, address or text in their labels | `metrics.py` | `test_metrics.py`: `test_no_label_says_who_did_what` |
+| They are kept for 15 days | `deploy/compose.prod.yaml` `--storage.tsdb.retention.time` | Test |
+| The owner's page shows totals only | `services/admin_stats.py` | Code read, and `test_admin_stats.py` |
+| Only an account with the role `admin` can open it. The role is set on the server | `api/admin.py`, `cli.py` `users set-role` | `test_admin_stats.py` |
+
 ## Who else receives it
 
 | Claim | Where | Checked by |

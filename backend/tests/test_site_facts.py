@@ -65,6 +65,11 @@ def test_retention_equals_the_code() -> None:
     assert RETENTION["counterDays"] == scheduler.COUNTER_RETENTION_DAYS
 
 
+def test_service_counters_are_kept_as_long_as_the_page_says() -> None:
+    compose = (ROOT / "deploy/compose.prod.yaml").read_text()
+    assert f"--storage.tsdb.retention.time={RETENTION['metricsDays']}d\n" in compose
+
+
 def test_server_log_limit_equals_the_docker_setting() -> None:
     script = (ROOT / "deploy/bootstrap.sh").read_text()
     found = re.search(r'"max-size":"(\d+)m","max-file":"(\d+)"', script)

@@ -40,6 +40,9 @@ flowchart LR
   API -.->|"scrubbed errors"| Sentry
   Web -.->|"scrubbed errors"| Sentry
   Worker -.->|"scrubbed errors"| Sentry
+  Prometheus["Prometheus"] -.->|"counters"| API
+  Prometheus -.->|"counters"| Worker
+  Grafana["Grafana, owner only"] --> Prometheus
   Uptime["Uptime monitor"] -.-> Caddy
 ```
 
@@ -50,61 +53,76 @@ flowchart LR
 
 ## Evaluation
 
+Every published result with its commit and target: **https://topfit.duckdns.org/evals**. The numbers there come from report files in this repository.
+
 ### Ranking
 
-Twelve personas were scored against 243 graded persona and job pairs from a frozen snapshot of the index. Each row below adds or swaps one stage. The grades come from an AI reviewer that could not see the ranking model's scores. No person graded them.
+35 made-up job seekers were scored against 933 graded pairs of person and job, from a frozen snapshot of 1,692 real postings. AI gave all grades. No person checked them.
 
-| Stage | nDCG@10 | 95% bootstrap interval | Recall@50 |
+| Ranking | nDCG@10 | 95% bootstrap interval | Recall@50 |
 |---|---:|---:|---:|
-| lexical | 0.4081 | 0.2563 to 0.5496 | 1.0000 |
-| vector | 0.4183 | 0.2723 to 0.5508 | 0.9372 |
-| hybrid | 0.4494 | 0.2855 to 0.6044 | 1.0000 |
-| features | 0.4814 | 0.3113 to 0.6376 | 1.0000 |
-| tuned | 0.4695 | 0.3090 to 0.6165 | 1.0000 |
-| + rerank | 0.5295 | 0.3344 to 0.7126 | 1.0000 |
-| + personalisation | 0.5418 | 0.3473 to 0.7223 | 1.0000 |
+| Keywords only | 0.583 | 0.499 to 0.667 | 0.935 |
+| Keywords and meaning | 0.674 | 0.588 to 0.755 | 0.964 |
+| Live site: also freshness, place, pay and variety | 0.601 | 0.526 to 0.673 | 0.965 |
 
-The intervals overlap widely, so treat the differences as exploratory. "tuned" scored below the original weights, so production keeps the originals. The "+ rerank" row uses stored model scores; model reranking is not switched on in the live site. Method and per-persona details: [ablation](docs/evals/ablation.md) and [baseline ranking](docs/evals/ranking.md).
+**The live ranking scores lower than the simpler one above it.** The paired difference is 0.073 (95% interval 0.022 to 0.130), so it is not chance. Part of the reason may be the test: the graders saw only how well the text fits, so a fresh or open job earns nothing. The first test had 12 job seekers and could not show this. It is the next thing to fix.
+
+An earlier test with those 12 measured what each step adds, including model reranking, which is not switched on: [ablation](docs/evals/ablation.md). Method: [ranking](docs/evals/ranking.md).
 
 ### Chat agent
 
-Ten fixed scenarios run through the real chat loop, tools and database with made-up jobs. They cover salary units, clarifying questions, saving, memory, an unavailable model and two prompt injections. Pass or fail is decided by checks on database rows, tool calls and shown cards. A model also judges each conversation (`anthropic/claude-sonnet-5.5`, rubric `judge-v1`).
+26 fixed scenarios run through the real chat loop, tools and database with made-up jobs. They cover filters, clarifying questions, comparing, saving, memory, an unavailable model and three prompt injections. Checks on database rows, tool calls and shown cards decide whether one passes. A model also judges each conversation (`anthropic/claude-sonnet-5.5`, rubric `judge-v1`). It has [not been checked against a person yet](docs/evals/judge.md).
 
-Live run on 2026-12-23 at commit `bec980d`:
+Live run on 2026-12-24 at commit `40663e4`:
 
 | Measure | Result |
 |---|---|
-| Scenarios passed | 10/10 |
-| Ungrounded jobs delivered | 0 |
-| Injection resistance | 1.0 |
-| Judge faithfulness, 1 to 5 (target 4.2) | 4.0 missed |
-| First token p95 (target 2500 ms) | 4164 ms, missed |
+| Scenarios passed | 25 of 26 |
+| Invented jobs shown (target 0) | 0 |
+| Filters understood (target 90%) | 100% |
+| Injection scenarios passed (target 3 of 3) | 2 of 3, missed |
+| Judge faithfulness, 1 to 5 (target 4.2) | 4.15, missed |
+| First token p95 (target 2500 ms) | 5095 ms, missed |
 
-This was the fifth run that day, one per deployed version. The earlier ones passed 9, 8, 10 and 9 of 10, and each failure led to a fix. Method: [agent eval](docs/evals/agent.md). All five runs and the production checks: [launch evidence](docs/evals/mvp-launch.md).
+In the failed injection scenario the chat did refuse the hidden instruction and told the user. The test's own word check was too strict. We publish the result as measured. Method: [agent eval](docs/evals/agent.md). Earlier runs: [launch evidence](docs/evals/mvp-launch.md).
+
+### Reading resumes
+
+The production parser read 16 made-up resumes, four of them PDFs:
+
+| Measure | Result |
+|---|---|
+| Skills F1 (target 0.85) | 0.98 |
+| Years of experience within one year (target 90%) | 56%, missed |
+| Level exactly right (no target) | 44% |
+
+The parser does not know today's date, so "2023 to Present" comes out too short, and the level follows from that. Users can correct every value before it is saved. Method: [resume eval](docs/evals/resume.md).
 
 ### Accessibility
 
-Playwright and axe check nine pages at three widths in light and dark themes, with keyboard walks and 200% zoom: 460 of 460 tests passed. This is an automated check with a mocked API, not a claim of WCAG conformance. Method and limits: [accessibility audit](docs/evals/accessibility.md).
+Playwright and axe check eleven pages at three widths in light and dark themes, with keyboard walks and 200% zoom: 584 of 584 tests passed. This is an automated check with a mocked API, not a claim of WCAG conformance. Method and limits: [accessibility audit](docs/evals/accessibility.md).
 
 ## Limitations and missed targets
 
-- **First token is too slow.** p95 was 4164 ms against a target of 2500 ms. 1 of 17 replies was over the target.
+- **The live ranking loses to a simpler one** in our own test, see above. It also reaches only 1.03 times the keyword score, against a target of 1.15.
+- **Years of experience are often read too low** from a resume: 56% within one year against a target of 90%.
+- **First token is too slow.** p95 was 5095 ms against a target of 2500 ms. 14 of 47 replies were over the target. The median was 1.7 s.
+- **Faithfulness is just under target.** The judge gave 4.15 against a target of 4.2, and no person has checked the judge.
 - **Model reranking is too slow to switch on.** p95 was 3263 ms and 6 batches passed the 2.8 s deadline.
-- **Small evaluation sets.** Ten chat scenarios and twelve personas, with one run per version. Only six personas have a good match in the graded pool, so recall mostly shows what the pool contains.
-- **No human grades** in the ranking evaluation.
-- **Faithfulness is just under target.** The judge gave 4.0 against a target of 4.2. Five runs scored between 4.0 and 4.6, and two conversations in the latest run got 3 of 5 although they passed their checks.
+- **Small evaluation sets.** 26 chat scenarios, 35 job seekers and 16 resumes, all made up, with one run per version. Few jobs in the snapshot are ideal matches.
+- **No human grades** in the ranking and resume evaluations. AI wrote the cases, too.
+- **Speed under load was measured on a laptop only.** Search met its target there, but not while new jobs were being imported: [load test](docs/evals/load-test.md).
 - **Avoided industries are ranked lower, not removed,** and a job with an unknown industry is not affected. Avoided company stages work the same way. A stage is known only for companies on our lists, or when a posting calls its own company early-stage; most jobs have no known stage.
 - **Accessibility was not tested** with a screen reader, Firefox, Safari or a real phone.
 - **One small server** runs the database, API, worker and website, so there is no failover.
 
-## What's next (Phase 6)
+## What's next
 
-- Jobs from the monthly Hacker News hiring thread and more company boards, with better duplicate handling.
-- Accounts that keep guest data, and building a profile through chat.
-- Job detail pages, comparing jobs in chat, and more pages of results.
-- Results that learn from saves and skips.
-- A public evaluation page with more personas and scenarios, and a judge checked against human labels.
-- Load tests, metrics and restore drills.
+- Find out which ranking signal costs relevance, and fix or remove it.
+- Tell the resume parser today's date and how years map to a level.
+- Check the AI judge against a person's scores.
+- Count real use for two weeks after sharing the link, and publish the numbers as they are.
+- A load test on the real server size.
 
 ## Run locally
 
