@@ -10,6 +10,8 @@ This is a shared dynamic-DNS subdomain. Caddy serves the website and the API fro
 
 Try "backend roles in Bengaluru, Python, at least ₹10 LPA, remote is fine" in the chat. No account is needed.
 
+**Demo video (1:51):** [topfit-demo.mp4](https://github.com/6sLOGAN78/TopFit/releases/download/demo-2026-12-25/topfit-demo.mp4). The resume in it is made up.
+
 ## Architecture
 
 ```mermaid

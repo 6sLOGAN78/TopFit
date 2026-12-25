@@ -162,7 +162,7 @@
 
 - [x] **LNCH-01** [MVP]: README has the live link, architecture diagram, ablation table, eval method and honest notes on missed targets
 - [ ] **LNCH-02**: At least 20 real users and 100 logged interactions within 2 weeks of launch
-- [ ] **LNCH-03**: A 2-minute demo video and 3–5 ADRs in `docs/decisions/` are published
+- [x] **LNCH-03**: A 2-minute demo video and 3–5 ADRs in `docs/decisions/` are published
 
 ## v2 Requirements
 
@@ -317,7 +317,7 @@ Deferred. Tracked but not in the current roadmap.
 | OPS-11 | Phase 8 | Complete |
 | LNCH-01 | Phase 5 | Complete |
 | LNCH-02 | Phase 8 | Open: count starts on the day the link is shared, ends 14 days later |
-| LNCH-03 | Phase 8 | Open: 9 ADRs published, the demo video waits for approval |
+| LNCH-03 | Phase 8 | Complete |
 
 **Coverage:**
 - v1 requirements: 116 total (89 marked [MVP])

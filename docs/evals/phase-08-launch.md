@@ -20,6 +20,10 @@ This deploy changed: database migration 0018 (a role for each user), three new s
 | Roles | 06:24 | One account is `admin`. Seven guests made by our own tests are `tester` |
 | Search, resume, feed, save, skip, chat, comparison, memory, deleting a guest | 06:31 | Pass, done by the demo recording with a made-up resume |
 
+## Demo video
+
+Approved by the owner and [published](https://github.com/6sLOGAN78/TopFit/releases/download/demo-2026-12-25/topfit-demo.mp4) on 2026-12-25 (LNCH-03).
+
 ## Memory
 
 The server has 3905 MB. Under 300 MB available would mean switching monitoring off.
@@ -49,6 +53,5 @@ At this rate chat may pause before the end of December, and the credit lasts rou
 
 - Memory during an import with monitoring running.
 - The owner's ratings of 26 conversations (EVAL-07). Until then `/evals` says that the AI judge has not been checked against a person.
-- The demo video waits for the owner's approval (LNCH-03).
 - Sharing the link, then 20 real users and 100 actions within 14 days (LNCH-02).
 - Seen in the recording: chat once wrote internal job numbers ("The first two jobs I mentioned were 1231 and 23128"). The jobs were right.

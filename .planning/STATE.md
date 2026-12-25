@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 8 is live (0b2705b). 08-10 waits for the owner (ratings, demo video, sharing the link). OPS-09 is still open.
+stopped_at: Phase 8 is live (0b2705b). 08-10 waits for the owner (ratings, sharing the link). OPS-09 is still open.
 last_updated: "2026-12-25T06:40:00.000Z"
 last_activity: 2026-12-25
 progress:

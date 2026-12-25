@@ -572,4 +572,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Fr
 | 5. Grounded Agent, Memory & MVP Launch | 17/17 | Complete | 2026-12-23 |
 | 6. Better Results & Launch Readiness | 13/13 | Complete, OPS-09 open | 2026-12-24 |
 | 7. Accounts, Chat Extras & Memory | 5/5 | Complete | 2026-12-24 |
-| 8. Public Evals, Observability & Launch Proof | 9/10 | Live 2026-12-25. 08-10 waits for the owner: ratings, video, sharing | - |
+| 8. Public Evals, Observability & Launch Proof | 9/10 | Live 2026-12-25. 08-10 waits for the owner: ratings, sharing | - |
