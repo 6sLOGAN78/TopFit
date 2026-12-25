@@ -9,7 +9,7 @@ import {
 import facts from "@/content/site-facts.json";
 
 export const metadata: Metadata = {
-  title: "Privacy · TopFit",
+  title: "Privacy | TopFit",
   description: "What TopFit stores, who receives it, and how to delete it.",
 };
 

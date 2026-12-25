@@ -323,7 +323,9 @@ export function AdminDashboard() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-10 px-4 py-8 leading-relaxed">
       <header className="space-y-4">
-        <h1 className="text-2xl font-semibold">How TopFit is doing</h1>
+        <h1 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+          How TopFit is doing
+        </h1>
         <div role="group" aria-label="Period" className="flex gap-2">
           {([7, 28] as const).map((value) => (
             <Button

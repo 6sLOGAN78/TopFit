@@ -56,7 +56,10 @@ export default function Chat() {
             }}
           />
         ) : null}
-        <h1 id="chat-heading" className="text-2xl font-semibold">
+        <h1
+          id="chat-heading"
+          className="text-3xl leading-tight font-semibold text-balance sm:text-4xl"
+        >
           What kind of job are you looking for?
         </h1>
         {loading && !loading.failed ? (

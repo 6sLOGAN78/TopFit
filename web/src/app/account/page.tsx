@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AccountPanel } from "@/components/account/account-panel";
 
 export const metadata: Metadata = {
-  title: "Account · TopFit",
+  title: "Account | TopFit",
   description: "Create an account to keep your saved jobs and preferences.",
 };
 

@@ -59,7 +59,9 @@ export default function Profile() {
 
   return (
     <div className="mx-auto w-full max-w-[688px] space-y-8 px-4 py-8 md:px-6">
-      <h1 className="text-2xl font-semibold">Profile</h1>
+      <h1 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+        Profile
+      </h1>
       {session.data?.user.is_guest ? (
         <p className="text-sm">
           You’re using TopFit as a guest, so this is kept only for this browser.{" "}

@@ -168,14 +168,12 @@ def _posted_text(posted: datetime, now: datetime) -> str:
 
 
 def why_matched(*, matched_terms: list[str], place: str, posted: datetime, now: datetime) -> str:
-    """Rule-based explanation, e.g. ``Matches python, backend · Bengaluru · posted 2d ago``."""
-    parts: list[str] = []
-    if matched_terms:
-        parts.append("Matches " + ", ".join(matched_terms[:MAX_WHY_TERMS]))
-    if place:
-        parts.append(place)
-    parts.append(_posted_text(posted, now))
-    return " · ".join(parts)
+    """Rule-based explanation, e.g. ``Matches python, backend. Bengaluru, posted 2d ago``."""
+    posted_text = _posted_text(posted, now)
+    about = f"{place}, {posted_text}" if place else posted_text[0].upper() + posted_text[1:]
+    if not matched_terms:
+        return about
+    return f"Matches {', '.join(matched_terms[:MAX_WHY_TERMS])}. {about}"
 
 
 _LEVELS = ("intern", "junior", "mid", "senior", "lead")

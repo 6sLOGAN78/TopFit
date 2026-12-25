@@ -53,8 +53,8 @@ it("says Met, Missed and Not measured in words", () => {
     .getAllByRole("definition")
     .map((dd) => dd.textContent);
   expect(values).toEqual([
-    "90% · MetTarget 85% or more",
-    "56% · MissedTarget 90% or more",
+    "90%, MetTarget 85% or more",
+    "56%, MissedTarget 90% or more",
     "Not measured",
   ]);
   expect(

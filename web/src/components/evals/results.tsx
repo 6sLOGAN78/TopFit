@@ -50,7 +50,7 @@ export function verdict(metric: Metric): "Met" | "Missed" | null {
   return metric.met === null ? null : metric.met ? "Met" : "Missed";
 }
 
-function showTarget(metric: Metric): string | null {
+export function showTarget(metric: Metric): string | null {
   if (metric.target === null) return null;
   const target = showNumber(metric.target, metric.unit);
   if (metric.target === 0) return "Target 0";
@@ -91,7 +91,7 @@ export function RunResult({ run }: { run: Run }) {
               <dt className="min-w-0 basis-64 grow">{metric.label}</dt>
               <dd className="tabular-nums sm:text-right">
                 <strong>{showValue(metric)}</strong>
-                {word ? <span className="font-semibold"> · {word}</span> : null}
+                {word ? <span className="font-semibold">, {word}</span> : null}
                 {details.length ? (
                   <span className="block text-sm text-muted-foreground">
                     {details.join(". ")}
@@ -162,7 +162,7 @@ export function History({
                     return (
                       <li key={metric.key}>
                         {metric.label}: {showValue(metric)}
-                        {word ? ` · ${word}` : null}
+                        {word ? `, ${word}` : null}
                       </li>
                     );
                   })}

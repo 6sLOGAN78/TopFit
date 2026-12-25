@@ -237,7 +237,7 @@ def _query_terms(q: str) -> list[str]:
 
 def _place(row: Any) -> str:
     if row["remote_type"] == "remote":
-        return "Remote · India OK" if row["remote_eligibility"] in _REGION_CERTAIN else "Remote"
+        return "Remote, India OK" if row["remote_eligibility"] in _REGION_CERTAIN else "Remote"
     cities = list(row["cities"] or [])
     if len(cities) > 1:
         return "Multiple cities: " + ", ".join(cities[:2])

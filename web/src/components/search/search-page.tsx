@@ -8,7 +8,7 @@ import {
   type SearchUrlState,
 } from "@/lib/search-params";
 import { SearchBar } from "./search-bar";
-import { SearchHero } from "./search-hero";
+import { Landing } from "@/components/landing/landing";
 import { ResultsList } from "./results-list";
 
 const EMPTY_STATE: SearchUrlState = {
@@ -40,11 +40,11 @@ export function SearchPage() {
   }
 
   if (state.q.trim() === "") {
-    return <SearchHero onSearch={search} />;
+    return <Landing onSearch={search} />;
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pt-8 sm:px-6">
       <SearchBar key={state.q} q={state.q} onSearch={search} />
       <ResultsList
         key={sp.toString()}

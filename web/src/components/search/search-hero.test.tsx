@@ -16,7 +16,11 @@ afterEach(() => {
 
 it("hydrates cleanly when the header has already loaded the job count", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   const hero = (client: QueryClient) => (
     <QueryClientProvider client={client}>
       <SearchHero onSearch={() => {}} />

@@ -109,24 +109,24 @@ describe("regionTag", () => {
   it("maps remote regions", () => {
     for (const r of ["india", "apac", "worldwide"]) {
       expect(regionTag(job("remote", r))).toEqual({
-        text: "Remote · India OK",
+        text: "Remote, India OK",
         style: "green",
         icon: "Globe",
       });
     }
     expect(regionTag(job("remote", "unknown"))).toMatchObject({
-      text: "Remote · Region not stated",
+      text: "Remote, Region not stated",
       style: "outline",
     });
-    expect(regionTag(job("remote", "us_only"))?.text).toBe("Remote · US only");
-    expect(regionTag(job("remote", "eu_only"))?.text).toBe("Remote · EU only");
+    expect(regionTag(job("remote", "us_only"))?.text).toBe("Remote, US only");
+    expect(regionTag(job("remote", "eu_only"))?.text).toBe("Remote, EU only");
     expect(regionTag(job("remote", "other_region"))?.text).toBe(
-      "Remote · Other region",
+      "Remote, Other region",
     );
   });
   it("maps hybrid, onsite and unknown", () => {
     expect(regionTag(job("hybrid", "unknown", 3))?.text).toBe(
-      "Hybrid · 3 days on-site",
+      "Hybrid, 3 days on-site",
     );
     expect(regionTag(job("hybrid", "unknown"))?.text).toBe("Hybrid");
     expect(regionTag(job("onsite", "unknown"))?.text).toBe("On-site");

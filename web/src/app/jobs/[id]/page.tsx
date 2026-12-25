@@ -3,7 +3,7 @@ import { JobPage } from "@/components/jobs/job-page";
 
 // The text belongs to third parties, so search engines should index the original instead.
 export const metadata: Metadata = {
-  title: "Job details · TopFit",
+  title: "Job details | TopFit",
   robots: { index: false, follow: false },
 };
 

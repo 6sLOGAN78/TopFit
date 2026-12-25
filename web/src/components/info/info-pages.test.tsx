@@ -28,16 +28,20 @@ function text(page: React.ReactNode) {
 const link = (name: string) =>
   screen.getByRole("link", { name }).getAttribute("href");
 
-it("links all three pages in the footer of the layout", async () => {
+it("links the information pages in the footer of the layout", async () => {
   const html = renderToStaticMarkup(
     await RootLayout({ children: null } as LayoutProps<"/">),
   );
   const doc = new DOMParser().parseFromString(html, "text/html");
   const links = [...doc.querySelectorAll("footer a")];
   expect(links.map((a) => a.getAttribute("href"))).toEqual([
+    "/",
+    "/chat",
+    "/onboarding",
     "/about",
     "/evals",
     "/privacy",
+    "https://github.com/6sLOGAN78/TopFit",
   ]);
 });
 

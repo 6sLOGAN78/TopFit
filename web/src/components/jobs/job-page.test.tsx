@@ -133,7 +133,7 @@ it("credits and links the source of an open job", async () => {
   expect(link.getAttribute("href")).toBe("https://example.com/job");
   expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   screen.getByText(/via Greenhouse/);
-  screen.getByText("Acme · Pune");
+  screen.getByText("Acme, Pune");
   screen.getByText("₹10–20 LPA");
   screen.getByText(/gave only an excerpt/);
   expect(screen.queryByText("Also listed on")).toBeNull();
@@ -183,8 +183,8 @@ it("explains a rank from the user's own search, largest part first", async () =>
   });
   screen.getByText("Good fit");
   screen.getByText("Matches python");
-  screen.getByText(/Missing skills · kafka/);
-  screen.getByText(/Consider · Salary range/);
+  screen.getByText(/Missing skills: kafka/);
+  screen.getByText(/Consider: Salary range/);
   screen.getByText(/not your chance of being hired/);
   expect(screen.queryByText(/left out here/)).toBeNull();
 });

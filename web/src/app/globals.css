@@ -49,6 +49,18 @@
   --color-link: var(--link);
   --color-charcoal: var(--charcoal);
   --color-overlay: var(--overlay);
+  /* Coloured paper. The same in both themes, always with ink text on it. */
+  --color-ink: #1a1a1a;
+  --color-ink-muted: #5d5b54;
+  --color-paper: #ffffff;
+  --color-brand: #5645d4;
+  --color-brand-hover: #6a5ae0;
+  --color-tint-peach: #ffe8d4;
+  --color-tint-rose: #fde0ec;
+  --color-tint-mint: #d9f3e1;
+  --color-tint-lavender: #e6e0f5;
+  --color-tint-sky: #dcecfa;
+  --color-tint-yellow: #f9e79f;
 }
 
 /* data-theme is set before the first paint (lib/theme.ts). The bare :root covers
@@ -134,6 +146,12 @@
 /* The hero is navy in both themes, so its focus rings are white. */
 [data-surface="navy"] {
   --ring: var(--on-dark);
+}
+
+/* Coloured paper stays light in the dark theme, so everything on it uses ink. */
+[data-surface="paper"] {
+  --ring: #1a1a1a;
+  color: #1a1a1a;
 }
 
 @layer base {

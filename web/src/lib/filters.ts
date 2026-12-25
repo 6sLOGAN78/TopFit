@@ -208,7 +208,7 @@ export function setAsideText(
     }
   }
   if (parts.length === 0) return null;
-  return `Of the ${universe} most relevant jobs, set aside: ${parts.join(" · ")}`;
+  return `Of the ${universe} most relevant jobs, set aside: ${parts.join(", ")}`;
 }
 
 /** Label for one relaxation; null for filters the user cannot relax (geo). */

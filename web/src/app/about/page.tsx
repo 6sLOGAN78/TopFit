@@ -4,7 +4,7 @@ import { InfoPage, List, Section, TextLink } from "@/components/info/info-page";
 import facts from "@/content/site-facts.json";
 
 export const metadata: Metadata = {
-  title: "About · TopFit",
+  title: "About | TopFit",
   description: "How TopFit finds jobs and decides their order.",
 };
 

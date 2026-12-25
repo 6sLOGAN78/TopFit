@@ -88,7 +88,7 @@ function job(id: number): JobResult {
     salary_max_lpa: 20,
     salary_is_estimate: !odd,
     ghost_reasons: odd ? [] : ["stale_60d"],
-    why_matched: `Matches Python · https://example.com/${"averylongpath".repeat(6)}`,
+    why_matched: `Matches Python. https://example.com/${"averylongpath".repeat(6)}`,
     onsite_days_per_week: null,
     source: "remotive",
     source_display_name: "Remotive",

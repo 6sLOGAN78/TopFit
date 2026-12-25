@@ -141,7 +141,15 @@ async function failedPage(page: Page, text: string, button: string) {
 
 async function footerLinks(page: Page) {
   const links = page.getByRole("contentinfo").getByRole("link");
-  await expect(links).toHaveText(["About", "Test results", "Privacy"]);
+  await expect(links).toHaveText([
+    "Search",
+    "Chat",
+    "Upload a resume",
+    "About",
+    "Test results",
+    "Privacy",
+    "Source code",
+  ]);
 }
 
 const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
@@ -424,7 +432,7 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
         // Markup in the description stays text.
         await visible(page, '<script>document.title = "run"</script>');
         await expect(page.locator("main img, main script")).toHaveCount(0);
-        await expect(page).toHaveTitle("Job details · TopFit");
+        await expect(page).toHaveTitle("Job details | TopFit");
         await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
           "content",
           "noindex, nofollow",
@@ -541,7 +549,9 @@ const STATES: { [R in Route_]: Record<RouteState<R>, State> } = {
       path: "/privacy",
       loaded: (page) => page.getByRole("heading", { level: 1 }),
       holds: async (page) => {
-        await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+        await expect(
+          page.getByRole("main").getByRole("heading", { level: 2 }),
+        ).toHaveText([
           "What we store",
           "Why",
           "Who else receives it",

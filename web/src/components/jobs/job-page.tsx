@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Ban, Check, CircleAlert, ExternalLink } from "lucide-react";
+import { Ban, CircleAlert } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getJobApiJobsJobIdGet,
@@ -19,6 +19,7 @@ import {
   JobSourceLine,
   JobTags,
 } from "@/components/search/job-card";
+import { Ribbon } from "@/components/vendor/ribbon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { MatchBreakdown } from "./match-breakdown";
 
@@ -45,7 +46,6 @@ function Outside({
       {...opened}
     >
       {children}
-      <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
       <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
@@ -80,9 +80,7 @@ function SaveButton({
           });
         }}
       >
-        {saved ? (
-          <Check aria-hidden="true" className="size-4 text-success" />
-        ) : null}
+        <Ribbon saved={saved} />
         {saved ? "Saved" : "Save"}
       </Button>
       <span role="status" className="sr-only">
@@ -116,12 +114,12 @@ function MatchSection({ match, open }: { match: Match | null; open: boolean }) {
           ) : null}
           {match.missing_skills?.length ? (
             <p className="text-sm text-muted-foreground">
-              Missing skills · {match.missing_skills.join(", ")}
+              Missing skills: {match.missing_skills.join(", ")}
             </p>
           ) : null}
           {match.concerns?.length ? (
             <p className="text-sm text-warning">
-              Consider · {match.concerns.join(" · ")}
+              Consider: {match.concerns.join("; ")}
             </p>
           ) : null}
           <MatchBreakdown match={match} />
@@ -157,11 +155,14 @@ function Detail({
         </p>
       )}
       <header className="flex flex-col gap-3">
-        <h1 id="job-title" className="text-2xl font-semibold">
+        <h1
+          id="job-title"
+          className="text-3xl leading-tight font-semibold text-balance sm:text-4xl"
+        >
           {job.title}
         </h1>
         <p className="text-base leading-normal text-charcoal">
-          {job.company ?? "Company not stated"} · {placeText(job)}
+          {job.company ?? "Company not stated"}, {placeText(job)}
         </p>
         <JobTags
           job={{
@@ -277,7 +278,9 @@ export function JobPage({
     <div className="mx-auto flex w-full max-w-[848px] flex-col gap-4 px-4 py-8 md:px-6">
       {missing ? (
         <>
-          <h1 className="text-2xl font-semibold">We can’t find this job</h1>
+          <h1 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+            We can’t find this job
+          </h1>
           <p className="text-sm leading-normal text-muted-foreground">
             It may have been removed, or the link may be wrong.
           </p>
@@ -292,7 +295,7 @@ export function JobPage({
         <Detail detail={query.data} searchLogId={searchLogId} />
       ) : query.isError ? (
         <div role="alert" className="space-y-3">
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <h1 className="flex items-center gap-2 text-3xl leading-tight font-semibold text-balance sm:text-4xl">
             <CircleAlert aria-hidden="true" className="size-6 shrink-0" />
             Couldn’t load this job
           </h1>

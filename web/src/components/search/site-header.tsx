@@ -10,6 +10,22 @@ import { SettingsSheet } from "./settings-sheet";
 
 // The root header survives client-side navigation. Keep the previous search in this tab only.
 let lastSearch = "/";
+
+/** Three bars, longest first: a ranked list. */
+function Mark() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true" className="size-7">
+      <rect width="32" height="32" rx="7" className="fill-brand" />
+      <path
+        d="M8 10.5h16M8 16h11M8 21.5h6"
+        className="stroke-paper"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function SiteHeader() {
   const path = usePathname();
   const params = useSearchParams();
@@ -22,18 +38,19 @@ export function SiteHeader() {
   const toggle = useRef<HTMLButtonElement>(null);
   return (
     <header
-      className="border-b bg-background"
+      className="border-b border-hairline bg-background"
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !menu) return;
         setMenu(false);
         toggle.current?.focus();
       }}
     >
-      <div className="mx-auto flex min-h-14 w-full max-w-3xl flex-wrap items-center justify-between px-4 sm:px-6">
+      <div className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between px-4 sm:px-6">
         <Link
           href="/"
-          className="flex min-h-11 items-center rounded-md text-base font-semibold"
+          className="flex min-h-11 items-center gap-2 rounded-md text-lg font-semibold"
         >
+          <Mark />
           TopFit
         </Link>
         <Button
@@ -52,7 +69,7 @@ export function SiteHeader() {
           id="site-nav"
           aria-label="Jobs"
           className={cn(
-            "order-last w-full flex-col pb-2 sm:order-none sm:flex sm:w-auto sm:flex-row sm:gap-4 sm:pb-0",
+            "order-last w-full flex-col pb-2 sm:order-none sm:flex sm:w-auto sm:flex-row sm:pb-0 md:gap-1",
             menu ? "flex" : "hidden",
           )}
         >
@@ -69,7 +86,7 @@ export function SiteHeader() {
               href={href === "/" && path !== "/" ? lastSearch : href}
               aria-current={path === href ? "page" : undefined}
               onClick={() => setMenu(false)}
-              className="flex min-h-11 items-center rounded-md px-1 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:underline-offset-8 sm:px-2"
+              className="flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 md:px-3"
             >
               {label}
             </Link>

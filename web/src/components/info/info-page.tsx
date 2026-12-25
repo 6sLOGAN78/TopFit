@@ -20,7 +20,9 @@ export function InfoPage({
   return (
     <div className="mx-auto w-full max-w-[672px] space-y-10 px-4 py-8 leading-relaxed">
       <header className="space-y-3">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+          {title}
+        </h1>
         <p className="text-sm text-muted-foreground">
           Last updated{" "}
           <time dateTime={facts.lastUpdated}>

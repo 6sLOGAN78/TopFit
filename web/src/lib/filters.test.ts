@@ -110,7 +110,7 @@ describe("wording", () => {
         { cities: ["Bengaluru"], min_salary_lpa: 10, seniority: ["senior"] },
       ),
     ).toBe(
-      "Of the 200 most relevant jobs, set aside: 34 below ₹10 LPA · 12 outside Bengaluru · 8 not senior · 18 US/EU-only remote",
+      "Of the 200 most relevant jobs, set aside: 34 below ₹10 LPA, 12 outside Bengaluru, 8 not senior, 18 US/EU-only remote",
     );
   });
 
@@ -187,7 +187,7 @@ it("edits, explains and relaxes job type and posting date", () => {
       ],
       f,
     ),
-  ).toContain("5 not contract or internship · 2 posted more than 24 hours ago");
+  ).toContain("5 not contract or internship, 2 posted more than 24 hours ago");
   expect(relaxLabel({ filter: "employment_type", count: 1 }, f)).toBe(
     "Any job type (+1 job)",
   );

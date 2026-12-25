@@ -29,7 +29,7 @@
       "reasons": ["Matches python"],
       "missing_skills": [],
       "concerns": [],
-      "why_matched": "Matches python · Bengaluru · posted 2d ago"
+      "why_matched": "Matches python. Bengaluru, posted 2d ago"
     },
     {
       "id": 2,
@@ -55,7 +55,7 @@
       "posted_at": null,
       "first_seen_at": "2026-09-01T09:00:00+05:30",
       "last_seen_at": "2026-11-22T06:00:00+05:30",
-      "why_matched": "Matches python · Bengaluru · posted 2d ago"
+      "why_matched": "Matches python. Bengaluru, posted 2d ago"
     }
   ],
   "next_cursor": "abc123",

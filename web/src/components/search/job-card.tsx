@@ -15,7 +15,6 @@ import {
   Check,
   CircleCheck,
   CircleHelp,
-  ExternalLink,
   Globe,
   TriangleAlert,
 } from "lucide-react";
@@ -242,12 +241,38 @@ export function JobSourceLine({
 
   return (
     <p className="text-xs leading-[1.4] text-muted-foreground">
-      via {job.source_display_name} ·{" "}
-      <Absolute iso={postedIso}>{formatPosted(job, now)}</Absolute> ·{" "}
+      via {job.source_display_name},{" "}
+      <Absolute iso={postedIso}>{formatPosted(job, now)}</Absolute>,{" "}
       <Absolute iso={job.last_seen_at}>
         {formatChecked(job.last_seen_at, now)}
       </Absolute>
     </p>
+  );
+}
+
+const PAPERS = [
+  "bg-tint-sky",
+  "bg-tint-peach",
+  "bg-tint-lavender",
+  "bg-tint-mint",
+  "bg-tint-rose",
+  "bg-tint-yellow",
+];
+
+/** The company's first letter. One company always gets the same colour. */
+function CompanyTile({ name }: { name: string | null }) {
+  const text = name?.trim() || "?";
+  const sum = [...text].reduce((n, c) => n + c.codePointAt(0)!, 0);
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex size-11 shrink-0 items-center justify-center rounded-lg text-lg font-semibold text-ink",
+        PAPERS[sum % PAPERS.length],
+      )}
+    >
+      {[...text][0].toUpperCase()}
+    </span>
   );
 }
 
@@ -286,26 +311,31 @@ export function JobCard({
       ref={card}
       tabIndex={personal ? -1 : undefined}
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-2 rounded-xl bg-card wrap-anywhere p-4 ring-1 ring-border sm:p-6"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-hairline bg-card p-5 wrap-anywhere transition-colors duration-150 hover:border-hairline-strong sm:p-6"
     >
-      <h3
-        id={titleId}
-        tabIndex={headingId ? -1 : undefined}
-        className="rounded-sm text-base leading-normal font-semibold text-foreground"
-      >
-        {/* A list has 20 or more cards, so do not prefetch a page for each. */}
-        <Link
-          href={jobPath(job.id, searchLogId)}
-          prefetch={false}
-          {...onOpened(job.id, searchLogId, "click")}
-          className="relative block rounded-sm underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline"
-        >
-          <span className="line-clamp-2">{job.title}</span>
-        </Link>
-      </h3>
-      <p className="text-sm leading-normal wrap-anywhere text-charcoal">
-        {job.company ?? "Company not stated"} · {placeText(job)}
-      </p>
+      <div className="flex min-w-0 gap-4">
+        <CompanyTile name={job.company} />
+        <div className="min-w-0">
+          <h3
+            id={titleId}
+            tabIndex={headingId ? -1 : undefined}
+            className="rounded-sm text-lg leading-snug font-semibold text-foreground"
+          >
+            {/* A list has 20 or more cards, so do not prefetch a page for each. */}
+            <Link
+              href={jobPath(job.id, searchLogId)}
+              prefetch={false}
+              {...onOpened(job.id, searchLogId, "click")}
+              className="relative block rounded-sm underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline"
+            >
+              <span className="line-clamp-2">{job.title}</span>
+            </Link>
+          </h3>
+          <p className="mt-0.5 text-sm leading-normal wrap-anywhere text-charcoal">
+            {job.company ?? "Company not stated"}, {placeText(job)}
+          </p>
+        </div>
+      </div>
       <JobTags job={job} closed={closed} personal={personal} />
       <SkillRow job={job} />
       {job.reasons?.length ? (
@@ -322,15 +352,15 @@ export function JobCard({
       ) : null}
       {job.missing_skills?.length ? (
         <p className="text-sm text-muted-foreground">
-          Missing skills · {job.missing_skills.join(", ")}
+          Missing skills: {job.missing_skills.join(", ")}
         </p>
       ) : null}
       {job.concerns?.length ? (
         <p className="text-sm text-warning">
-          Consider · {job.concerns.join(" · ")}
+          Consider: {job.concerns.join("; ")}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4">
         <JobSourceLine job={job} now={now} />
         <div className="flex flex-wrap items-center gap-2">
           {actions}
@@ -346,7 +376,6 @@ export function JobCard({
               )}
             >
               {personal ? "Open" : "View posting"}
-              <ExternalLink aria-hidden="true" />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           ) : null}

@@ -128,7 +128,11 @@ export default function Onboarding() {
     <div className="mx-auto w-full max-w-[688px] space-y-8 px-4 py-8 md:px-6">
       <header className="space-y-2">
         <p className="text-sm text-muted-foreground">Step {step} of 3</p>
-        <h1 ref={heading} tabIndex={-1} className="text-base font-semibold">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-3xl leading-tight font-semibold text-balance sm:text-4xl"
+        >
           {headings[step - 1]}
         </h1>
         <div className="flex gap-2" aria-hidden>
@@ -151,7 +155,7 @@ export default function Onboarding() {
             replace or delete it. You can enter your details manually instead.
           </p>
           <label className="grid gap-3 font-semibold">
-            PDF, DOCX or TXT · Up to 5 MB and 10 pages
+            PDF, DOCX or TXT, up to 5 MB and 10 pages
             <input
               ref={file}
               className="w-full min-w-0 cursor-pointer rounded-lg border border-input pr-2 font-normal file:mr-2 file:min-h-11 file:cursor-pointer file:bg-primary file:px-3 file:font-semibold file:text-primary-foreground"

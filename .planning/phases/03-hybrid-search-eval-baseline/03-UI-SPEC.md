@@ -21,6 +21,11 @@ Product display name is **TopFit** (package/image names stay `ranker`). Update `
 
 ---
 
+> **Changed 25 December 2026.** The landing page was rebuilt. It keeps the DESIGN.md colours and type, and adds
+> `motion`, `gsap`, `three`, `vanta` and `lenis` plus components from the libraries listed in `web/THIRD_PARTY.md`.
+> The "shadcn official registry only" rule below no longer applies to `web/src/components/vendor`.
+> All motion stops for people who ask for reduced motion, and the moving hero background has a pause button.
+
 ## Design System
 
 | Property | Value | Source |

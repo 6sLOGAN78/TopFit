@@ -1,0 +1,209 @@
+{
+  "captured": "2026-12-25",
+  "searches": [
+    {
+      "label": "Bengaluru",
+      "query": "backend engineer python bengaluru",
+      "jobs": [
+        {
+          "id": 23128,
+          "title": "Senior Software Engineer - AI Engineering: Agent Foundations",
+          "company": "GitLab",
+          "place": "Bengaluru",
+          "pay": null,
+          "why": "Matches python, engineer",
+          "posted": "2026-12-21"
+        },
+        {
+          "id": 4925,
+          "title": "Staff Forward Deployed AI Engineer",
+          "company": "MongoDB",
+          "place": "Bengaluru",
+          "pay": null,
+          "why": "Matches python, engineer",
+          "posted": "2026-11-26"
+        },
+        {
+          "id": 9833,
+          "title": "Associate Lead Data Scientist - AI Engineer",
+          "company": "Sigmoid",
+          "place": "Bengaluru",
+          "pay": null,
+          "why": "Matches python, engineer",
+          "posted": "2026-12-03"
+        },
+        {
+          "id": 14549,
+          "title": "DataOps - Solution Architect",
+          "company": "Sigmoid",
+          "place": "Bengaluru",
+          "pay": null,
+          "why": null,
+          "posted": "2026-12-09"
+        },
+        {
+          "id": 25085,
+          "title": "Software Engineer (Backend)",
+          "company": "Scripbox",
+          "place": "Bengaluru",
+          "pay": null,
+          "why": "Matches backend, engineer",
+          "posted": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "label": "Remote",
+      "query": "backend engineer python remote",
+      "jobs": [
+        {
+          "id": 23142,
+          "title": "Senior Python Backend Engineer (m/f/x)",
+          "company": "Makersite GmbH",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python, backend, engineer",
+          "posted": "2026-12-21"
+        },
+        {
+          "id": 4357,
+          "title": "Engineering Productivity Engineer",
+          "company": "Supabase",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python, engineer",
+          "posted": "2026-11-25"
+        },
+        {
+          "id": 1209,
+          "title": "Engineering Manager, Security (Cloud, Infrastructure & Application Security)",
+          "company": "Replit",
+          "place": "Remote",
+          "pay": "₹221.2 to 342.5 LPA",
+          "why": "Matches python",
+          "posted": "2026-11-10"
+        },
+        {
+          "id": 22340,
+          "title": "Senior React Full-stack Developer",
+          "company": "Lemon.io",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python",
+          "posted": "2026-12-18"
+        },
+        {
+          "id": 25103,
+          "title": "Backend Software Engineer",
+          "company": "Enveritas",
+          "place": "Remote",
+          "pay": "₹125.1 to 143.7 LPA",
+          "why": "Matches python, backend, engineer",
+          "posted": "2026-12-04"
+        }
+      ]
+    },
+    {
+      "label": "Remote, ₹12 LPA or more",
+      "query": "backend engineer python remote at least 12 LPA",
+      "jobs": [
+        {
+          "id": 23142,
+          "title": "Senior Python Backend Engineer (m/f/x)",
+          "company": "Makersite GmbH",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python, backend, engineer",
+          "posted": "2026-12-21"
+        },
+        {
+          "id": 4357,
+          "title": "Engineering Productivity Engineer",
+          "company": "Supabase",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python, engineer",
+          "posted": "2026-11-25"
+        },
+        {
+          "id": 1209,
+          "title": "Engineering Manager, Security (Cloud, Infrastructure & Application Security)",
+          "company": "Replit",
+          "place": "Remote",
+          "pay": "₹221.2 to 342.5 LPA",
+          "why": "Matches python",
+          "posted": "2026-11-10"
+        },
+        {
+          "id": 25103,
+          "title": "Backend Software Engineer",
+          "company": "Enveritas",
+          "place": "Remote",
+          "pay": "₹125.1 to 143.7 LPA",
+          "why": "Matches python, backend, engineer",
+          "posted": "2026-12-04"
+        },
+        {
+          "id": 22340,
+          "title": "Senior React Full-stack Developer",
+          "company": "Lemon.io",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python",
+          "posted": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "label": "Anywhere",
+      "query": "backend engineer python",
+      "jobs": [
+        {
+          "id": 23134,
+          "title": "Senior Backend Engineer",
+          "company": "Turing",
+          "place": "Mumbai",
+          "pay": null,
+          "why": "Matches python, backend, engineer",
+          "posted": "2026-12-21"
+        },
+        {
+          "id": 23142,
+          "title": "Senior Python Backend Engineer (m/f/x)",
+          "company": "Makersite GmbH",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python, backend, engineer",
+          "posted": "2026-12-21"
+        },
+        {
+          "id": 25323,
+          "title": "Data & Backend Software Engineer (f/m/d)",
+          "company": "Isar Aerospace",
+          "place": "Europe only",
+          "pay": null,
+          "why": "Matches python, backend, engineer",
+          "posted": "2026-12-24"
+        },
+        {
+          "id": 4357,
+          "title": "Engineering Productivity Engineer",
+          "company": "Supabase",
+          "place": "Remote",
+          "pay": null,
+          "why": "Matches python, engineer",
+          "posted": "2026-11-25"
+        },
+        {
+          "id": 54,
+          "title": "Engineering Manager - Distributed Systems, Python / Go",
+          "company": "Canonical",
+          "place": "Europe only",
+          "pay": null,
+          "why": "Matches python",
+          "posted": "2026-10-01"
+        }
+      ]
+    }
+  ]
+}

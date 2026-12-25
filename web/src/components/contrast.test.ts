@@ -135,3 +135,29 @@ it("every theme colour is mapped, and none is defined elsewhere", () => {
     expect(css).toContain(`--color-${name}: var(--${name});`);
   expect(css).not.toMatch(/\.dark\b/);
 });
+
+// Coloured paper and the brand button are the same in both themes.
+describe("fixed colours", () => {
+  const fixed = Object.fromEntries(
+    [...css.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6});/g)].map(
+      ([, name, value]) => [name, value],
+    ),
+  );
+  const all = { ...tokens("light"), ...fixed, "hero-wave": "#333c68" };
+  const papers = Object.keys(fixed).filter((name) => name.startsWith("tint-"));
+
+  it("has every paper colour", () => expect(papers).toHaveLength(6));
+  it.each([
+    ...papers.map((paper) => ["ink", paper]),
+    ["ink-muted", "paper"],
+    ["paper", "brand"],
+    ["paper", "brand-hover"],
+    ["paper", "ink"],
+    ["tint-yellow", "navy"],
+    ["on-dark/80/navy", "navy"],
+    // The brightest facet the hero waves draw behind text, measured from screenshots.
+    ["on-dark/80/hero-wave", "hero-wave"],
+  ])("text %s on %s reaches 4.5:1", (fg, bg) => {
+    expect(ratio(colour(all, fg), colour(all, bg))).toBeGreaterThanOrEqual(4.5);
+  });
+});

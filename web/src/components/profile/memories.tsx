@@ -222,7 +222,7 @@ export function MemoryList({
                 <p className="font-semibold">{memory.content}</p>
                 <p>
                   {memory.effects.length
-                    ? memory.effects.map(effectText).join(" · ")
+                    ? memory.effects.map(effectText).join(", ")
                     : "Does not change your preferences"}
                 </p>
                 <p className="text-muted-foreground">

@@ -3,7 +3,7 @@ import { EvalsPage } from "@/components/evals/evals-page";
 import published from "@/content/eval-runs.json";
 
 export const metadata: Metadata = {
-  title: "Test results · TopFit",
+  title: "Test results | TopFit",
   description: "How well TopFit ranks jobs, chats and reads resumes.",
 };
 

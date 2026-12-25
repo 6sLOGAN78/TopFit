@@ -114,16 +114,16 @@ def test_why_matched_formats() -> None:
     posted = NOW - timedelta(days=2, hours=1)
     assert (
         why_matched(matched_terms=["python", "backend"], place="Bengaluru", posted=posted, now=NOW)
-        == "Matches python, backend · Bengaluru · posted 2d ago"
+        == "Matches python, backend. Bengaluru, posted 2d ago"
     )
     assert (
-        why_matched(matched_terms=[], place="Remote · India OK", posted=posted, now=NOW)
-        == "Remote · India OK · posted 2d ago"
+        why_matched(matched_terms=[], place="Remote, India OK", posted=posted, now=NOW)
+        == "Remote, India OK, posted 2d ago"
     )
     assert (
         why_matched(matched_terms=[], place="", posted=NOW - timedelta(hours=3), now=NOW)
-        == "posted today"
+        == "Posted today"
     )
     assert why_matched(matched_terms=list("abcde"), place="", posted=posted, now=NOW).startswith(
-        "Matches a, b, c ·"
+        "Matches a, b, c. Posted"
     )

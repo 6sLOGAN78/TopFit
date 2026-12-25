@@ -23,6 +23,7 @@ import { JobCard } from "../search/job-card";
 import { DegradedNotice } from "../search/degraded-notice";
 import { isExpiredCursor, loadedText, LoadMore } from "../search/load-more";
 import { Button, buttonVariants } from "../ui/button";
+import { Ribbon } from "@/components/vendor/ribbon";
 import { SkipDialog } from "./skip-dialog";
 
 /** A saved, skipped or removed job stays in the cached list, marked, so Undo can restore it. */
@@ -193,7 +194,11 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   return (
     <div className="mx-auto flex w-full max-w-[848px] flex-col gap-4 px-4 py-8 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-3xl leading-tight font-semibold text-balance sm:text-4xl"
+        >
           {saved ? "Saved jobs" : "For you"}
         </h1>
         {!saved && first ? (
@@ -314,6 +319,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
                       disabled={mutation.isPending}
                       onClick={() => submit({ ...event, action: "save" })}
                     >
+                      <Ribbon saved={false} />
                       Save
                     </Button>
                     <SkipDialog

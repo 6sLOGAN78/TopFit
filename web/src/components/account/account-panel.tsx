@@ -52,14 +52,18 @@ export function AccountPanel() {
   if (session.isPending)
     return (
       <>
-        <h1 className="text-2xl font-semibold">Account</h1>
+        <h1 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+          Account
+        </h1>
         <p role="status">Loading your account</p>
       </>
     );
   if (!session.data)
     return (
       <>
-        <h1 className="text-2xl font-semibold">Account</h1>
+        <h1 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+          Account
+        </h1>
         <Problem text="Couldn’t load your account." />
         <Button
           variant="outline"
@@ -111,7 +115,11 @@ function SignedIn({ email }: { email: string }) {
 
   return (
     <>
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="text-3xl leading-tight font-semibold text-balance sm:text-4xl"
+      >
         Account
       </h1>
       <p className="break-words">
@@ -183,7 +191,11 @@ function Credentials() {
   return (
     <>
       <header className="space-y-2">
-        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-3xl leading-tight font-semibold text-balance sm:text-4xl"
+        >
           {text.title}
         </h1>
         <p className="text-sm text-muted-foreground">{text.intro}</p>

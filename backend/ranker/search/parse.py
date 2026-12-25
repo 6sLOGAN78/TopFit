@@ -418,7 +418,7 @@ def _chips(filters: SearchFilters, sources: dict[str, ChipSource]) -> list[Chip]
     if filters.min_salary_lpa is not None:
         label = f"₹{filters.min_salary_lpa} LPA+"
         if filters.exclude_estimates:
-            label += " · no estimates"
+            label += ", no estimates"
         chips.append(
             Chip(
                 field="min_salary",

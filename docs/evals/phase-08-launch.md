@@ -34,7 +34,7 @@ The server has 3905 MB. Under 300 MB available would mean switching monitoring o
 | Right after the deploy | 06:23 | 2440 MB | 98 MB |
 | After the first demo | 06:27 | 2316 MB | 145 MB |
 | Lowest point in the first minutes | until 06:32 | 2236 MB | |
-| During an import, with monitoring | open | not measured yet | |
+| Lowest point during the afternoon import, with monitoring | 09:43 to 11:43 | 1022 MB | running |
 
 The rows after the deploy look good partly because the worker had just restarted (91 MB, against 1.2 to 1.4 GB after imports).
 
@@ -51,7 +51,6 @@ At this rate chat may pause before the end of December, and the credit lasts rou
 
 ## Open
 
-- Memory during an import with monitoring running.
 - The owner's ratings of 26 conversations (EVAL-07). Until then `/evals` says that the AI judge has not been checked against a person.
 - Sharing the link, then 20 real users and 100 actions within 14 days (LNCH-02).
 - Seen in the recording: chat once wrote internal job numbers ("The first two jobs I mentioned were 1231 and 23128"). The jobs were right.

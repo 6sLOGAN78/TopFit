@@ -84,20 +84,20 @@ export function regionTag(
         case "worldwide":
         case "india":
         case "apac":
-          return { text: "Remote · India OK", style: "green", icon: "Globe" };
+          return { text: "Remote, India OK", style: "green", icon: "Globe" };
         case "us_only":
-          return { text: "Remote · US only", style: "outline", icon: "Globe" };
+          return { text: "Remote, US only", style: "outline", icon: "Globe" };
         case "eu_only":
-          return { text: "Remote · EU only", style: "outline", icon: "Globe" };
+          return { text: "Remote, EU only", style: "outline", icon: "Globe" };
         case "other_region":
           return {
-            text: "Remote · Other region",
+            text: "Remote, Other region",
             style: "outline",
             icon: "Globe",
           };
         default:
           return {
-            text: "Remote · Region not stated",
+            text: "Remote, Region not stated",
             style: "outline",
             icon: "CircleHelp",
           };
@@ -106,7 +106,7 @@ export function regionTag(
       return {
         text:
           job.onsite_days_per_week != null
-            ? `Hybrid · ${job.onsite_days_per_week} days on-site`
+            ? `Hybrid, ${job.onsite_days_per_week} days on-site`
             : "Hybrid",
         style: "neutral",
         icon: "Building2",
@@ -128,7 +128,7 @@ export function staleReasons(reasons: JobResult["ghost_reasons"]): string[] {
   return reasons.map((r) => STALE_SENTENCES[r]);
 }
 
-/** Short place text for the "company · place" row. */
+/** Short place text for the "company, place" row. */
 export function placeText(
   job: Pick<JobResult, "city" | "cities" | "remote_type">,
 ): string {

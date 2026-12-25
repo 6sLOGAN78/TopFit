@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Sparkles, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import type { Chip, MetaResponse, SearchFilters } from "@/lib/api";
 import {
   applyChipEdit,
@@ -387,7 +387,6 @@ export function FilterChips({
               >
                 {model ? (
                   <>
-                    <Sparkles aria-hidden="true" className="size-3.5" />
                     <span className="sr-only">suggested by {model}</span>
                   </>
                 ) : null}
