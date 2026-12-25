@@ -9,7 +9,7 @@ Files in `src/components/vendor` are adapted from these projects. The top of eac
 | Questions (`accordion.tsx`)                   | [coss ui](https://coss.com/ui)                                       | MIT                  |
 | Test numbers (`stat.tsx`)                     | [Dice UI](https://diceui.com)                                        | MIT                  |
 | Save bookmark (`ribbon.tsx`)                  | [Kokonut UI](https://kokonutui.com) Save Button                      | MIT                  |
-| Dome of dots (`structure-flow.ts`)            | [ThreeUI](https://github.com/MengTo/threeui) Structure Flow, Meng To | MIT                  |
+| Globe of dots (`structure-flow.ts`)           | [ThreeUI](https://github.com/MengTo/threeui) Structure Flow, Meng To | MIT                  |
 
 Layouts rebuilt from an idea, without copied code:
 

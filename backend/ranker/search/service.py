@@ -83,6 +83,7 @@ SOURCE_DISPLAY_NAMES = {
     "lever": "Lever",
     "ashby": "Ashby",
     "hn": "Hacker News",
+    "remoteok": "RemoteOK",
 }
 
 _INSERT_LOG = text(

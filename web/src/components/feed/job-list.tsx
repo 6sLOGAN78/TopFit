@@ -229,12 +229,18 @@ export function JobList({ saved = false }: { saved?: boolean }) {
         <DegradedNotice on="feed" />
       ) : null}
       {missing ? (
-        <Link
-          href="/onboarding"
-          className={buttonVariants({ className: "h-11 self-start" })}
-        >
-          Create your profile
-        </Link>
+        <>
+          <p className="max-w-prose text-muted-foreground">
+            Add a resume or a few details, and this page will list open jobs in
+            the order that fits you.
+          </p>
+          <Link
+            href="/onboarding"
+            className={buttonVariants({ className: "h-11 self-start" })}
+          >
+            Create your profile
+          </Link>
+        </>
       ) : null}
       {items.map((job, index) => {
         const event = {

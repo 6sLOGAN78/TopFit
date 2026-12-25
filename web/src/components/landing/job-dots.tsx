@@ -16,7 +16,7 @@ const FILTERS = [
 ];
 const number = new Intl.NumberFormat("en-IN");
 
-/** One dot for each open job. A filter lifts its share of the dots into a block. */
+/** One dot for each open job. A filter lights up its share of the dots. */
 export function JobDots() {
   const [chosen, setChosen] = useState(0);
   const section = useRef<HTMLElement>(null);
@@ -46,11 +46,11 @@ export function JobDots() {
             }
             gsap.registerPlugin(ScrollTrigger);
             dots.gather(0);
-            // Loose dots settle into the dome as the section scrolls in.
+            // Loose dots spread out into a globe as the section scrolls in.
             trigger = ScrollTrigger.create({
               trigger: box,
               start: "top 90%",
-              end: "top 20%",
+              end: "top 35%",
               scrub: true,
               onUpdate: (self) => dots.gather(self.progress),
               onRefresh: (self) => dots.gather(self.progress),
@@ -94,8 +94,8 @@ export function JobDots() {
             Every dot is one open job
           </h2>
           <p className="text-lg leading-relaxed text-on-dark/80">
-            Few of them are for you. Pick a filter to see how many are left on
-            25 December 2026.
+            Pick a filter and its jobs light up. Drag the globe to spin it.
+            Counted on 25 December 2026.
           </p>
           <ul className="flex flex-col border-t border-on-dark/25">
             {FILTERS.map(({ label, count }, i) => (
@@ -116,7 +116,7 @@ export function JobDots() {
         <canvas
           ref={canvas}
           aria-hidden="true"
-          className="h-80 w-full sm:h-[28rem] lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[58%]"
+          className="h-80 w-full cursor-grab touch-pan-y active:cursor-grabbing sm:h-[28rem] lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[58%]"
         />
       </div>
     </section>
