@@ -118,6 +118,7 @@ try {
 
   // 3. Feed
   await page.waitForURL("**/feed");
+  await say("Now it ranks the open jobs against this resume");
   await article(page).first().waitFor();
   await say(
     "Your feed: ranked by skills, level, place, pay and age of the job",
@@ -162,6 +163,15 @@ try {
     await jobs.getByRole("article").first().waitFor();
     await pause(5);
     await send("Compare the first two for me");
+    // The page does not follow the answer by itself.
+    await page
+      .locator("li p", { hasText: "Compare the first two for me" })
+      .evaluate((message) =>
+        window.scrollBy({
+          top: message.getBoundingClientRect().top - 80,
+          behavior: "smooth",
+        }),
+      );
     await say("It compares them using only what the postings say");
     await pause(6);
     await open(

@@ -108,12 +108,12 @@
 - [x] **EVAL-02** [MVP]: Personas (10–15 for MVP, ≥ 30 for v1) have pooled candidates graded 0–3, with independent blind AI review of a seeded subset and agreement reported (owner-approved Phase 3 change, 2026-12-21)
 - [x] **EVAL-03** [MVP]: Ranking eval reports nDCG@10, Recall@50, MRR and P@5 with bootstrap confidence intervals
 - [x] **EVAL-04** [MVP]: One command produces the ablation table (lexical → vector → hybrid → features → tuned → + rerank → + personalisation), using a different model family or human labels to avoid the reranker grading itself
-- [ ] **EVAL-05**: Resume-parse eval on ≥ 15 gold resumes reports skills F1 and years-of-experience accuracy
+- [x] **EVAL-05**: Resume-parse eval on ≥ 15 gold resumes reports skills F1 and years-of-experience accuracy
 - [x] **EVAL-06** [MVP]: Agent scenario eval (10 for MVP, ≥ 25 for v1) checks tool choice, filter extraction, no ungrounded jobs and 100% prompt-injection resistance, plus an LLM judge for faithfulness
 - [ ] **EVAL-07**: Judge scores are calibrated against ≥ 50 human labels and agreement is reported
 - [x] **EVAL-08** [MVP]: CI runs the no-LLM ranking eval on the frozen snapshot using exact (deterministic) vector search and fails if nDCG@10 drops > 0.02 from baseline
-- [ ] **EVAL-09**: Eval results are stored per git SHA and shown on a public `/evals` page
-- [ ] **EVAL-10**: Online metrics (save rate, CTR@10, skip rate, searches per session) are computed from logs and shown on the admin dashboard
+- [x] **EVAL-09**: Eval results are stored per git SHA and shown on a public `/evals` page
+- [x] **EVAL-10**: Online metrics (save rate, CTR@10, skip rate, searches per session) are computed from logs and shown on the admin dashboard
 
 ### Frontend (UI)
 
@@ -130,7 +130,7 @@
 - [x] **UI-11**: `/about` explains how ranking works; `/privacy` explains what is stored and how to delete it
 - [x] **UI-12** [MVP]: Pages work at 360 px width with no horizontal scroll, are keyboard-accessible, meet WCAG AA contrast and support light/dark mode
 - [x] **UI-13** [MVP]: Every loading, empty, error, degraded and LLM-unavailable state is designed
-- [ ] **UI-14**: Admin dashboard shows ingest runs, index size by source, online metrics and LLM cost per day
+- [x] **UI-14**: Admin dashboard shows ingest runs, index size by source, online metrics and LLM cost per day
 - [x] **UI-15**: Impressions are tracked (batched) when cards become visible
 
 ### Accounts and Security (SEC)
@@ -151,12 +151,12 @@
 - [x] **OPS-03** [MVP]: Alembic migrations run automatically on deploy; deploy runs a `/readyz` + one-search smoke test
 - [x] **OPS-04** [MVP]: `/healthz` and `/readyz` (DB reachable, model loaded) exist; JSON logs carry request IDs
 - [x] **OPS-05** [MVP]: Errors go to Sentry (or equivalent); an uptime monitor pings `/healthz`
-- [ ] **OPS-06**: Prometheus `/metrics` exposes request latency, LLM latency/tokens and ingest counts (multiprocess-safe)
+- [x] **OPS-06**: Prometheus `/metrics` exposes request latency, LLM latency/tokens and ingest counts (multiprocess-safe)
 - [x] **OPS-07**: Daily database backups run and a restore procedure is documented in `docs/runbook.md`
 - [x] **OPS-08**: Log retention keeps `search_logs` within the database storage budget
 - [ ] **OPS-09**: Load test shows `/jobs/search` sustaining 20 rps with p95 < 300 ms
 - [x] **OPS-10** [MVP]: Typed API contract, following the owner's protask pattern adapted to a Python backend: Pydantic models are the single source of truth; the FastAPI OpenAPI schema is exported to `docs/openapi.json` and CI fails if it is stale; Zod schemas and a typed TanStack Query client are generated from it for the web app (e.g. Orval or @hey-api/openapi-ts; chosen at Phase 3 research), so API/UI drift fails the web build and responses are runtime-validated; a Scalar API reference page is served at `/api/docs`; Schemathesis fuzzes every endpoint against the schema (no 5xx, responses match declared types and status codes)
-- [ ] **OPS-11**: Prometheus and Grafana run as Compose services on the production host (not exposed directly; Grafana is served behind Caddy at `/grafana` with a login). Prometheus scrapes the `/metrics` endpoint from OPS-06. Grafana dashboards and datasources are provisioned as code in the repo, covering request rate/latency p50/p95/p99 and error rate, search latency, LLM calls/tokens/cost and degraded-mode rate, ingest runs and index size, and host/container memory. At least one alert rule exists (e.g. 5xx rate or readyz down). Retention and memory limits are set so the stack fits the VM budget recorded in ADR 0000
+- [x] **OPS-11**: Prometheus and Grafana run as Compose services on the production host (not exposed directly; Grafana is served behind Caddy at `/grafana` with a login). Prometheus scrapes the `/metrics` endpoint from OPS-06. Grafana dashboards and datasources are provisioned as code in the repo, covering request rate/latency p50/p95/p99 and error rate, search latency, LLM calls/tokens/cost and degraded-mode rate, ingest runs and index size, and host/container memory. At least one alert rule exists (e.g. 5xx rate or readyz down). Retention and memory limits are set so the stack fits the VM budget recorded in ADR 0000
 
 ### Launch (LNCH)
 
@@ -275,12 +275,12 @@ Deferred. Tracked but not in the current roadmap.
 | EVAL-02 | Phase 3 | Verified |
 | EVAL-03 | Phase 3 | Verified |
 | EVAL-04 | Phase 4 | Complete |
-| EVAL-05 | Phase 8 | Pending |
+| EVAL-05 | Phase 8 | Complete |
 | EVAL-06 | Phase 5 | Complete |
-| EVAL-07 | Phase 8 | Pending |
+| EVAL-07 | Phase 8 | Open: waits for the owner to rate 26 conversations (52 scores) |
 | EVAL-08 | Phase 3 | Complete |
-| EVAL-09 | Phase 8 | Pending |
-| EVAL-10 | Phase 8 | Pending |
+| EVAL-09 | Phase 8 | Complete |
+| EVAL-10 | Phase 8 | Complete |
 | UI-01 | Phase 3 | Verified |
 | UI-02 | Phase 4 | Complete |
 | UI-03 | Phase 4 | Complete |
@@ -294,7 +294,7 @@ Deferred. Tracked but not in the current roadmap.
 | UI-11 | Phase 6 | Complete |
 | UI-12 | Phase 5 | Complete |
 | UI-13 | Phase 5 | Complete |
-| UI-14 | Phase 8 | Pending |
+| UI-14 | Phase 8 | Complete |
 | UI-15 | Phase 6 | Complete |
 | SEC-01 | Phase 4 | Complete |
 | SEC-02 | Phase 7 | Complete |
@@ -309,15 +309,15 @@ Deferred. Tracked but not in the current roadmap.
 | OPS-03 | Phase 3 | Verified |
 | OPS-04 | Phase 1 | Complete |
 | OPS-05 | Phase 5 | Complete |
-| OPS-06 | Phase 8 | Pending |
+| OPS-06 | Phase 8 | Complete |
 | OPS-07 | Phase 6 | Complete |
 | OPS-08 | Phase 6 | Complete |
 | OPS-09 | Phase 6 | Open: passes on a laptop, not measured on production hardware |
 | OPS-10 | Phase 3 | Verified |
-| OPS-11 | Phase 8 | Pending |
+| OPS-11 | Phase 8 | Complete |
 | LNCH-01 | Phase 5 | Complete |
-| LNCH-02 | Phase 8 | Pending |
-| LNCH-03 | Phase 8 | Pending |
+| LNCH-02 | Phase 8 | Open: count starts on the day the link is shared, ends 14 days later |
+| LNCH-03 | Phase 8 | Open: 9 ADRs published, the demo video waits for approval |
 
 **Coverage:**
 - v1 requirements: 116 total (89 marked [MVP])
