@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -17,6 +17,14 @@ def _truncate(database_url: str) -> None:
     with eng.begin() as conn:
         conn.execute(text("TRUNCATE rate_limit_counters"))
     eng.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _away_from_the_hour() -> Iterator[None]:
+    """The limit counts per clock hour, so a test that crosses one would start a new window."""
+    start = datetime.now(UTC).replace(minute=10, second=0, microsecond=0)
+    with time_machine.travel(start, tick=True):
+        yield
 
 
 def _get(c: TestClient, **extra: str) -> int:

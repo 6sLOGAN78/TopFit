@@ -33,7 +33,7 @@ It is a complete production system: scheduled ingestion from eight public source
 
 The code name in this repository is Ranker.
 
-| At a glance | |
+| At a glance | Result |
 |---|---|
 | Open jobs indexed | 2,421 on 25 December 2026 |
 | Invented jobs shown by the chat in the latest test | 0 |
@@ -53,7 +53,7 @@ This is a shared dynamic-DNS subdomain. Caddy serves the website and the API fro
 
 ## Features
 
-| | |
+| Feature | What you get |
 |---|---|
 | **Plain-language search** | City, pay and work mode become filters you can see and remove |
 | **A reason on every job** | Each card says what matched, where the job was found and when it was last checked |
@@ -197,7 +197,19 @@ The parser does not know today's date, so "2023 to Present" comes out too short,
 
 ### Reading job postings
 
-`normalize_job` is scored against 78 real postings (Greenhouse, Ashby, Lever, Arbeitnow, RemoteOK, Remotive, Jobicy) that Claude labelled from the posting text before any scoring run; none are owner-reviewed yet. Only 10 of them are in-scope tech roles, so the field numbers are a smoke test, not precision estimates: scope accuracy 0.91 (n=70), remote type 0.89, seniority 0.89, employment type 1.00, salary 1.00 (coverage 0.22), remote eligibility 0.67, industry 0.44 (n=9 each). CI fails if any field drops below its recorded floor. Method, error patterns and gaps (Internshala returned a bot challenge, Adzuna has no keys): [docs/evals/ingest-normalisation.md](docs/evals/ingest-normalisation.md). Run it with `cd backend && uv run python -m ranker.cli eval ingest --markdown`; `ranker runs report` prints the per-run ingest counters.
+The code that turns a posting into fields was scored against 78 real postings, labelled by Claude before any scoring run. No person has reviewed the labels.
+
+| Field | Accuracy | Postings |
+|---|---:|---:|
+| In scope or not | 0.91 | 70 |
+| Employment type | 1.00 | 9 |
+| Pay (found in 22% of postings) | 1.00 | 9 |
+| Remote type | 0.89 | 9 |
+| Level | 0.89 | 9 |
+| Open to which countries | 0.67 | 9 |
+| Industry | 0.44 | 9 |
+
+Only 10 of the 78 are technical roles in scope, so the field rows are a smoke test, not precise estimates. CI fails if any field drops below its recorded floor. Internshala answers with a bot check and Adzuna has no key, so neither supplies jobs. Method: [normalisation eval](docs/evals/ingest-normalisation.md).
 
 ### Accessibility
 
