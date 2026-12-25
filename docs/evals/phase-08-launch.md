@@ -20,6 +20,19 @@ This deploy changed: database migration 0018 (a role for each user), three new s
 | Roles | 06:24 | One account is `admin`. Seven guests made by our own tests are `tester` |
 | Search, resume, feed, save, skip, chat, comparison, memory, deleting a guest | 06:31 | Pass, done by the demo recording with a made-up resume |
 
+## New design (2026-12-25)
+
+Commit `529e9f7`, approved by the owner from screenshots ([CI run](https://github.com/6sLOGAN78/TopFit/actions/runs/51780531135)). It changed the website and the wording of the match reasons, with no database change.
+
+| Check | Result |
+|---|---|
+| All CI jobs, images and deploy | Pass |
+| Smoke test | 10 of 10 |
+| Live home page and search at desktop and phone size | Pass, no browser errors. Not tried on a real phone |
+| Test data | At least three guests from these checks were not deleted. They have no personal data |
+
+A 25-second video of the new design is [published](https://github.com/6sLOGAN78/TopFit/releases/download/video-2026-12-25/topfit-video.mp4).
+
 ## Demo video
 
 Approved by the owner and [published](https://github.com/6sLOGAN78/TopFit/releases/download/demo-2026-12-25/topfit-demo.mp4) on 2026-12-25 (LNCH-03).

@@ -2,6 +2,8 @@
 
 Describe the job you want, by uploading a resume or just chatting, and get a short list of real, currently open jobs ranked for you, with honest reasons. Search and ranking keep working when the language model is unavailable. The code name in this repository is Ranker.
 
+![The TopFit home page, with a search box and a pile of job cards](docs/images/home.jpg)
+
 ## Live
 
 https://topfit.duckdns.org
@@ -15,6 +17,34 @@ Try "backend roles in Bengaluru, Python, at least ₹10 LPA, remote is fine" in 
 **Video (25 seconds):** [topfit-video.mp4](https://github.com/6sLOGAN78/TopFit/releases/download/video-2026-12-25/topfit-video.mp4). Music: "Happy Beats & Business Moves Vol. 12" by [Sascha Ende](https://ende.app), CC BY 4.0, shortened.
 
 **Longer demo (1:51), in the older design:** [topfit-demo.mp4](https://github.com/6sLOGAN78/TopFit/releases/download/demo-2026-12-25/topfit-demo.mp4). The resume in it is made up.
+
+## What it does
+
+- **Search in plain words.** City, pay and work mode turn into filters you can see and remove.
+- **A reason on every job.** Each card says what matched, where the job was found and when it was last checked.
+- **Chat.** Ask for jobs, compare them, or rule things out ("no fintech please").
+- **Resume upload.** PDF, DOCX or TXT. The file is read in memory and never stored.
+- **It learns from you.** Saves, skips and stated preferences change later results, and you can delete all of it.
+- **Fresh jobs.** Eight public sources, checked twice a day: Greenhouse, Lever, Ashby, Arbeitnow, Remotive, RemoteOK, Jobicy and Hacker News.
+
+![Search results for "remote python backend", each with a reason](docs/images/results.jpg)
+
+![A section of the home page where every dot is one open job](docs/images/dots.jpg)
+
+![The home page and search results at phone size](docs/images/phone.jpg)
+
+## Built with
+
+| Part | Tools |
+|---|---|
+| API and worker | Python 3.14, FastAPI, Pydantic, SQLAlchemy, Alembic, APScheduler |
+| Search and data | PostgreSQL 18 with pgvector and full-text search, fastembed (`bge-small-en-v1.5`, runs on the server's CPU) |
+| Language model | Claude models through OpenRouter, behind one gateway with a monthly budget |
+| Website | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI, Motion, GSAP, Three.js, Vanta.js, Lenis |
+| Running it | Docker Compose, Caddy, GitHub Actions, one Azure VM, Prometheus, Grafana, Sentry |
+| Tests | pytest with a real Postgres, Vitest, Playwright with axe |
+
+Interface components adapted from other libraries are credited in [web/THIRD_PARTY.md](web/THIRD_PARTY.md).
 
 ## Architecture
 

@@ -1,10 +1,12 @@
 # Accessibility and layout audit (web)
 
-- **Date:** 2026-12-24
-- **Tested commit:** `93c4d66`
+- **Date:** 2026-12-25
+- **Tested commit:** `529e9f7`, the new home page and look
 - **Command:** `make web-a11y` (or `npm run test:a11y` in `web/`). First time: `npx playwright install chromium`.
-- **Result:** 584 of 584 tests passed on 2026-12-25, with the new pages `/evals`, `/admin` and the not-found page. No exceptions and no `test.fixme`.
-- **Before that:** 460 of 460 tests passed. No exceptions and no `test.fixme`. One sentence on `/about` changed after this run.
+- **Result:** 584 of 584 tests passed. No exceptions and no `test.fixme`.
+- **Text over the moving background:** axe cannot judge text on a canvas. The brightest wave behind the text was measured from screenshots, one line was too dim and was fixed, and `contrast.test.ts` now covers it.
+- **Before the redesign:** 584 of 584 passed on 2026-12-25, with the new pages `/evals`, `/admin` and the not-found page.
+- **Before that:** at `93c4d66`, 460 of 460 tests passed. No exceptions and no `test.fixme`. One sentence on `/about` changed after this run.
 - **Earlier run:** at `4d86b08`, 459 of 460 passed. "views and opens, search, refused" waits 5 s for the job page, and the local web server took 4.97 s to answer that one request. The cause of the delay is not known.
 
 This is an automated check of the cases below. It is not a conformance claim; see [Limits](#limits).
@@ -105,4 +107,4 @@ Each fault was added temporarily, caught, and reverted.
 - Focus rings are checked for presence, not for contrast or clipping. `contrast.test.ts` covers ring colour against the theme tokens.
 - Hover states are not audited.
 - Not every state exists here: save or delete failures, rate limits and search errors are outside the matrix (only the job page and a failed next page of a search are covered).
-- CI runs the same spec on every push; it last passed at `bec980d`.
+- CI runs the same spec on every push; it last passed at `cb8aae2`.
