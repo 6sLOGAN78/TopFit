@@ -18,15 +18,16 @@ function Actions({ job, position }: { job: JobResult; position: number }) {
     ...createInteractionApiInteractionsPostMutation(),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: ["private", "jobs"] }),
-    // The buttons were disabled or are about to go, so keep focus on their card.
-    onSettled: focusCard,
+    // The buttons go at once and come back only after an error, so keep focus on their card.
+    onMutate: focusCard,
   });
   const submit = (body: Interaction) => mutation.mutate({ body });
   const event = { job_id: job.id, position, search_log_id: null };
-  if (mutation.isSuccess)
+  if (mutation.isSuccess || mutation.isPending)
     return (
       <span
-        role="status"
+        // Read aloud only when the server has confirmed it.
+        role={mutation.isSuccess ? "status" : undefined}
         className="flex items-center gap-1 text-sm font-semibold"
       >
         <Check aria-hidden="true" className="size-4 text-success" />
@@ -55,10 +56,7 @@ function Actions({ job, position }: { job: JobResult; position: number }) {
           Couldn’t update this job.
           <Button
             className="h-11"
-            onClick={() => {
-              submit(mutation.variables.body);
-              focusCard();
-            }}
+            onClick={() => submit(mutation.variables.body)}
           >
             Retry
           </Button>

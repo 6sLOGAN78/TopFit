@@ -227,6 +227,8 @@ SKIP_MIGRATE=1 IMAGE_TAG=<previous tag> ./deploy.sh
 
 Deploy outside the import times (03:30 to 07:30 and 15:30 to 17:00 IST), so that migrations do not wait for an import. A migration that waits 10 seconds for a lock stops the deploy, and the old version keeps running. Run the deploy again.
 
+**This also happens by itself.** If the new version does not start within 4 minutes, `deploy.sh` starts the one before it and the CI job fails with "runs again". `.env` then names the old version. It does not cover a version that starts and then misbehaves, or a failed smoke test: go back by hand as above. If neither version starts, look at `docker compose -f compose.prod.yaml logs --tail=100 api`.
+
 ### A job source is down
 
 Its runs fail and the other sources continue. An empty or failed run never expires that source's jobs, so search keeps working with older data.
@@ -247,6 +249,8 @@ SELECT purpose, model, error, count(*) FROM llm_calls
 WHERE NOT success AND created_at > now() - interval '1 day' GROUP BY 1, 2, 3 ORDER BY 4 DESC;
 SELECT sum(cost_usd) FROM llm_calls WHERE created_at >= date_trunc('month', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc';
 ```
+
+After 5 failures in a row a model is not called for 60 seconds, so that users do not wait for each timeout. Then one call tests it. The log lines are `llm_paused` and `llm_resumed`.
 
 Check the provider's status page, the key and its credit, and `LLM_MONTHLY_BUDGET_USD`. After a change in `.env` run `docker compose -f compose.prod.yaml up -d api worker`. `restart` does not read the file again.
 

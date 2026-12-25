@@ -3,6 +3,8 @@
 # Usage: IMAGE_TAG=<tag> ./deploy.sh
 # To go back to an older image add SKIP_MIGRATE=1: it does not know the newer migrations and
 # `alembic upgrade head` would stop the rollback.
+# If the new version does not start, the version that ran before is started again. The exit code
+# is still 1, so the release counts as failed.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -33,15 +35,39 @@ set_env IMAGE_TAG "$IMAGE_TAG"
 # Named, so that a failed download of a monitoring image cannot stop a release.
 APP=(db api worker web caddy)
 
-dc pull "${APP[@]}"
-dc up -d --wait db
-# Migrate BEFORE the new api starts so readyz passes on first boot.
-if [ "${SKIP_MIGRATE:-0}" != 1 ]; then
-  dc run --rm api alembic upgrade head
+start_app() { dc up -d --wait --wait-timeout 240 --remove-orphans "${APP[@]}"; }
+
+# Joined with && because `set -e` does nothing inside a function that is tested by `if`.
+replaced=0
+release() {
+  dc pull "${APP[@]}" &&
+    dc up -d --wait db &&
+    # Migrate BEFORE the new api starts so readyz passes on first boot.
+    { [ "${SKIP_MIGRATE:-0}" = 1 ] || dc run --rm api alembic upgrade head; } &&
+    replaced=1 &&
+    start_app &&
+    # Bind-mounted Caddyfile edits are otherwise never applied.
+    dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+}
+
+if ! release; then
+  failed="$IMAGE_TAG"
+  if [ -z "$PREVIOUS_IMAGE_TAG" ] || [ "$PREVIOUS_IMAGE_TAG" = "$failed" ]; then
+    echo "ERROR: $failed was not deployed, and there is no earlier version to go back to" >&2
+    exit 1
+  fi
+  # Exported too: Compose prefers the shell's IMAGE_TAG, still the new one, over .env.
+  export IMAGE_TAG="$PREVIOUS_IMAGE_TAG"
+  set_env IMAGE_TAG "$IMAGE_TAG"
+  if [ "$replaced" = 0 ]; then
+    echo "ERROR: $failed was not deployed. $IMAGE_TAG was never stopped" >&2
+  elif start_app; then
+    echo "ERROR: $failed did not start. $IMAGE_TAG runs again" >&2
+  else
+    echo "ERROR: $failed did not start, and neither did $IMAGE_TAG. See docs/runbook.md" >&2
+  fi
+  exit 1
 fi
-dc up -d --wait --wait-timeout 240 --remove-orphans "${APP[@]}"
-# Bind-mounted Caddyfile edits are otherwise never applied.
-dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 
 # --- monitoring: any failure here is a warning, the release above is already live ---
 

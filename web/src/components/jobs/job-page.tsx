@@ -64,16 +64,17 @@ function SaveButton({
     onSuccess: () =>
       client.invalidateQueries({ queryKey: ["private", "jobs"] }),
   });
-  const { isSuccess: saved, isPending: saving } = mutation;
+  // Shown as saved at once. If the request fails, the button says Save again, with an error.
+  const saved = mutation.isSuccess || mutation.isPending;
   return (
     <>
       {/* Never disabled or removed, so the keyboard keeps its place. */}
       <Button
         className="h-11 px-4 font-semibold"
         variant="outline"
-        aria-disabled={saving || saved}
+        aria-disabled={saved}
         onClick={() => {
-          if (saving || saved) return;
+          if (saved) return;
           mutation.mutate({
             body: { job_id: jobId, action: "save", search_log_id: searchLogId },
           });
@@ -85,7 +86,7 @@ function SaveButton({
         {saved ? "Saved" : "Save"}
       </Button>
       <span role="status" className="sr-only">
-        {saved ? "Job saved." : ""}
+        {mutation.isSuccess ? "Job saved." : ""}
       </span>
       {mutation.isError ? (
         <p role="alert" className="text-sm text-destructive">

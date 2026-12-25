@@ -8,6 +8,7 @@ import asyncio
 import json
 import time
 from collections.abc import AsyncGenerator, Mapping, Sequence
+from contextlib import aclosing
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
@@ -18,11 +19,13 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ranker.llm.breaker import Attempt, Breaker
 from ranker.llm.cost import cost_usd, worst_case_cost
 from ranker.llm.errors import (
     BudgetExceeded,
     LLMError,
     LLMOutputInvalid,
+    LLMPaused,
     LLMUnavailable,
     UnknownModelPrice,
 )
@@ -129,6 +132,7 @@ class LLMGateway:
         self._settings = settings
         self._provider = provider
         self._extra: dict[str, ExtraProvider] = dict(extra or {})
+        self._breaker = Breaker()
 
     def available(self, provider: str | None = None) -> bool:
         if provider in (None, "haiku"):
@@ -349,6 +353,42 @@ class LLMGateway:
             log.warning("llm_unavailable", purpose=purpose, reason="private_data_refused")
             count_llm_call(purpose=purpose, model=model, outcome="refused")
             raise LLMUnavailable("LLM model not allowed for personal data")
+        try:
+            with self._breaker.call(model) as attempt:
+                return await self._structured(
+                    attempt,
+                    prov,
+                    model,
+                    purpose=purpose,
+                    schema=schema,
+                    system=system,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                    est_input_tokens=est_input_tokens,
+                    user_id=user_id,
+                    private=private,
+                    reserve_usd=reserve_usd,
+                )
+        except LLMPaused:
+            count_llm_call(purpose=purpose, model=model, outcome="refused")
+            raise
+
+    async def _structured[T: BaseModel](
+        self,
+        attempt: Attempt,
+        prov: Provider,
+        model: str,
+        *,
+        purpose: str,
+        schema: type[T],
+        system: str,
+        messages: list[MessageParam],
+        max_tokens: int,
+        est_input_tokens: int,
+        user_id: UUID | None,
+        private: bool,
+        reserve_usd: Decimal | None,
+    ) -> T:
         row_id, fallback_cost = await self._reserve(
             user_id=user_id,
             purpose=purpose,
@@ -374,7 +414,9 @@ class LLMGateway:
                         # Passed only when set, so public-data calls are exactly as before.
                         **({"private": True} if private else {}),
                     )
+                attempt.answered = True
             except TimeoutError as exc:
+                attempt.answered = False
                 recorded = True
                 await self._fail(
                     row_id, user_id, purpose, model, started, LLMUnavailable.__name__, fallback_cost
@@ -382,11 +424,13 @@ class LLMGateway:
                 raise LLMUnavailable("LLM call timed out") from exc
             except LLMOutputInvalid as exc:
                 # Unusable output can still be billed: charge the reported usage.
+                attempt.answered = True
                 recorded = True
                 await self._fail_billed(row_id, user_id, purpose, model, started, exc, reserve_usd)
                 raise
             except LLMError as exc:
                 # The provider reported a definite failure before returning usage.
+                attempt.failed(exc)
                 recorded = True
                 await self._fail(row_id, user_id, purpose, model, started, type(exc).__name__)
                 raise
@@ -459,6 +503,42 @@ class LLMGateway:
             if prov.available():
                 count_llm_call(purpose=purpose, model=model, outcome="refused")
             raise LLMUnavailable("LLM provider not configured for agent streaming")
+        try:
+            with self._breaker.call(model) as attempt:
+                items = self._round(
+                    attempt,
+                    model,
+                    purpose=purpose,
+                    system_static=system_static,
+                    system_private=system_private,
+                    tools=tools,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                    est_input_tokens=est_input_tokens,
+                    user_id=user_id,
+                )
+                async with aclosing(items):
+                    async for item in items:
+                        yield item
+        except LLMPaused:
+            count_llm_call(purpose=purpose, model=model, outcome="refused")
+            raise
+
+    async def _round(
+        self,
+        attempt: Attempt,
+        model: str,
+        *,
+        purpose: str,
+        system_static: str,
+        system_private: str,
+        tools: Sequence[Mapping[str, Any]],
+        messages: list[MessageParam],
+        max_tokens: int,
+        est_input_tokens: int,
+        user_id: UUID | None,
+    ) -> AsyncGenerator[StreamItem]:
+        prov = self._provider
         row_id, fallback_cost = await self._reserve(
             user_id=user_id,
             purpose=purpose,
@@ -487,14 +567,17 @@ class LLMGateway:
                 try:
                     async with asyncio.timeout(self._settings.llm_timeout_seconds):
                         ev = await anext(events)
+                    attempt.answered = True
                 except StopAsyncIteration:
                     break
                 except TimeoutError as exc:
                     error = LLMUnavailable.__name__
+                    attempt.answered = False
                     raise LLMUnavailable("LLM call timed out") from exc
                 except LLMError as exc:
                     error = type(exc).__name__
                     bill_fallback = False
+                    attempt.failed(exc)
                     raise
                 if isinstance(ev, UsageEvent):
                     usage = ev

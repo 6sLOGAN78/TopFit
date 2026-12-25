@@ -167,6 +167,23 @@ it("retries a failed Undo and keeps one Undo row", async () => {
     [2, "unsave"],
   ]);
 });
+it("shows a save at once and takes it back when it fails", async () => {
+  let fail: (error: Error) => void = () => {};
+  api.feed.mockResolvedValueOnce(page([1, 2, 3]));
+  api.post.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  const u = show();
+  await u.click((await screen.findAllByText("Save"))[1]);
+  await focused(undoButton);
+  expect(cards()).toEqual([1, 3]);
+  // Not confirmed yet, so it is not read aloud and cannot be undone.
+  expect(status()).toBe("");
+  await u.click(undoButton());
+  expect(api.post).toHaveBeenCalledTimes(1);
+  fail(new Error());
+  await focused(() => screen.getByRole("button", { name: "Retry" }));
+  expect(cards()).toEqual([1, 2, 3]);
+  expect(screen.queryByText("Undo")).toBeNull();
+});
 it("keeps a removed job away when more jobs load", async () => {
   let more: (value: unknown) => void = () => {};
   api.feed
@@ -391,7 +408,7 @@ it("cannot refresh while a save is on its way", async () => {
   await u.click(button("Refresh results"));
   expect(api.feed).toHaveBeenCalledTimes(2);
   finish({});
-  await focused(undoButton);
+  await waitFor(() => expect(status()).toBe("Job saved."));
   await u.click(button("Refresh results"));
   await waitFor(() => expect(cards()).toEqual([2]));
 });

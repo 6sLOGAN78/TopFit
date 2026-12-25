@@ -223,6 +223,18 @@ it("saves once and keeps focus on the button", async () => {
   expect(api.post.mock.calls[1][0].body.search_log_id).toBe(LOG);
 });
 
+it("shows Saved before the server answers, and says it afterwards", async () => {
+  let finish: (value: unknown) => void = () => {};
+  api.post.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  const { user } = show(detail({ match: searchMatch }), LOG);
+  await user.click(await screen.findByRole("button", { name: "Save" }));
+  await user.click(await screen.findByRole("button", { name: "Saved" }));
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Job saved.")).toBeNull();
+  finish({});
+  await screen.findByText("Job saved.");
+});
+
 it("tells a missing job from a failed request", async () => {
   api.get.mockRejectedValueOnce({ error: { code: "not_found" } });
   show();

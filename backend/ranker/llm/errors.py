@@ -16,6 +16,10 @@ class LLMAuthError(LLMUnavailable):
     """Provider rejected the credentials (401/403). Never retried."""
 
 
+class LLMPaused(LLMUnavailable):
+    """Not called: the model failed several times in a row and gets a rest."""
+
+
 class BudgetExceeded(LLMError):
     def __init__(self, resets_at: datetime | None = None) -> None:
         super().__init__("monthly LLM budget exceeded")

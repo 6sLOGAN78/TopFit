@@ -27,7 +27,8 @@ def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
         (tmp_path / "bin").mkdir()
     _stand_in(
         tmp_path / "bin" / "docker",
-        'echo "$@" >> calls\n[ -z "$FAIL" ] || case "$*" in *"$FAIL"*) exit 1;; esac',
+        'echo "$@" >> calls\n[ -z "$FAIL" ] || [ "$IMAGE_TAG" = "$GOOD" ] || '
+        'case "$*" in *"$FAIL"*) exit 1;; esac\necho "$IMAGE_TAG $*" >> worked',
     )
     # The real one would change the crontab of whoever runs the tests.
     _stand_in(
@@ -117,6 +118,36 @@ def test_a_failure_of_the_app_stops_the_deploy(tmp_path: Path, step: str) -> Non
     assert done.returncode != 0
     assert "Deployed" not in done.stdout
     assert MONITORING not in (tmp_path / "calls").read_text()
+
+
+@pytest.mark.parametrize("step", ["up -d --wait --wait-timeout", "caddy reload"])
+def test_a_version_that_does_not_start_is_replaced_by_the_one_before(
+    tmp_path: Path, step: str
+) -> None:
+    done = _run(tmp_path, FAIL=step, GOOD="old")
+    assert done.returncode != 0 and "new did not start. old runs again" in done.stderr
+    # Compose reads the shell's IMAGE_TAG before .env, so both must be back.
+    last = (tmp_path / "worked").read_text().splitlines()[-1]
+    assert last.startswith("old ") and "up -d --wait --wait-timeout" in last
+    env = (tmp_path / ".env").read_text()
+    assert "\nIMAGE_TAG=old\n" in env and "OTHER=1" in env
+    assert (tmp_path / "calls").read_text().count("alembic") == 1
+
+
+@pytest.mark.parametrize("step", ["pull db api", "alembic"])
+def test_a_failure_before_the_switch_leaves_the_running_version_alone(
+    tmp_path: Path, step: str
+) -> None:
+    done = _run(tmp_path, FAIL=step, GOOD="old")
+    assert done.returncode != 0 and "old was never stopped" in done.stderr
+    assert "--wait-timeout" not in (tmp_path / "calls").read_text()
+    assert "\nIMAGE_TAG=old\n" in (tmp_path / ".env").read_text()
+
+
+def test_nothing_is_restarted_when_the_same_version_is_deployed_again(tmp_path: Path) -> None:
+    done = _run(tmp_path, FAIL="up -d --wait --wait-timeout", IMAGE_TAG="old")
+    assert done.returncode != 0 and "no earlier version" in done.stderr
+    assert (tmp_path / "calls").read_text().count("--wait-timeout") == 1
 
 
 def test_container_memory_leaves_out_file_cache(tmp_path: Path) -> None:

@@ -81,33 +81,54 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   // The cursor the API refused. Marking a job as gone clears the query's own error.
   const [refused, setRefused] = useState<string | number>();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const isUndo = ({ action }: Interaction) =>
+    action === "unskip" || action === (saved ? "save" : "unsave");
+  /** A page still loading was started from the old list and would bring the job back. */
+  async function stopLoading() {
+    const loading = client.isFetching({ queryKey }) > 0;
+    await client.cancelQueries({ queryKey });
+    return loading;
+  }
+  const mark = (id: number, gone: boolean) =>
+    client.setQueryData<InfiniteData<{ items: Listed[] }>>(
+      queryKey,
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            items: page.items.map((job) =>
+              job.id === id ? { ...job, gone } : job,
+            ),
+          })),
+        },
+    );
   const mutation = useMutation({
     ...createInteractionApiInteractionsPostMutation(),
-    onSuccess: async (_, { body }) => {
-      const undone =
-        body.action === "unskip" || body.action === (saved ? "save" : "unsave");
-      // A page still loading was started from the old list and would bring the job back.
-      const loading = client.isFetching({ queryKey }) > 0;
-      await client.cancelQueries({ queryKey });
-      client.setQueryData<InfiniteData<{ items: Listed[] }>>(
-        queryKey,
-        (data) =>
-          data && {
-            ...data,
-            pages: data.pages.map((page) => ({
-              ...page,
-              items: page.items.map((job) =>
-                job.id === body.job_id ? { ...job, gone: !undone } : job,
-              ),
-            })),
-          },
-      );
-      if (loading) void loadMore(false);
+    // Show the result at once. If the request fails, onError puts everything back.
+    onMutate: async ({ body }) => {
+      const undone = isUndo(body);
+      const before = { last, restored };
+      const loading = await stopLoading();
+      mark(body.job_id, !undone);
+      setLast(undone ? undefined : body);
+      setRestored(undone ? body.job_id : undefined);
+      return { ...before, loading };
+    },
+    onError: (_, { body }, before) => {
+      mark(body.job_id, isUndo(body));
+      setLast(before?.last);
+      setRestored(before?.restored);
+      if (before?.loading) void loadMore(false);
+    },
+    onSuccess: async (_, { body }, before) => {
+      const undone = isUndo(body);
+      const loading = await stopLoading();
+      mark(body.job_id, !undone);
+      if (loading || before.loading) void loadMore(false);
       void client.invalidateQueries({
         queryKey: ["private", "jobs", owner, saved ? "feed" : "saved"],
       });
-      setLast(undone ? undefined : body);
-      setRestored(undone ? body.job_id : undefined);
       setAnnouncement(undone ? "" : (DONE[body.action] ?? ""));
     },
   });
@@ -236,8 +257,12 @@ export function JobList({ saved = false }: { saved?: boolean }) {
                   ref={focusOnMount}
                   className="h-11"
                   variant="outline"
-                  disabled={mutation.isPending}
-                  onClick={() => submit({ ...last, action, reason: null })}
+                  // Not `disabled`: the button has the focus while the request runs.
+                  aria-disabled={mutation.isPending}
+                  onClick={() => {
+                    if (mutation.isPending) return;
+                    submit({ ...last, action, reason: null });
+                  }}
                 >
                   Undo
                 </Button>

@@ -20,7 +20,7 @@ from ranker.api.auth import BrowserBoundary
 from ranker.api.chat import STREAM_MODELS
 from ranker.api.errors import install_error_handlers, use_error_envelope_in_openapi
 from ranker.api.health import embedding_selfcheck
-from ranker.db import create_engine_from_settings
+from ranker.db.engine import API_STATEMENT_SECONDS, create_engine_from_settings
 from ranker.embeddings import Embedder, build_embedder
 from ranker.llm.client import LLMGateway, build_gateway
 from ranker.observability import RequestLogMiddleware, configure_logging, init_sentry
@@ -39,7 +39,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     configure_logging(settings.log_level)
     init_sentry(settings, "api")
     app.state.settings = settings
-    app.state.engine = create_engine_from_settings(settings)
+    app.state.engine = create_engine_from_settings(
+        settings, statement_seconds=API_STATEMENT_SECONDS
+    )
     app.state.db_gauges = metrics.DbGauges(app.state.engine, settings.llm_monthly_budget_usd)
     # Each argon2 hash takes 64 MiB, so a burst of log-ins must queue on a small server.
     app.state.password_limiter = anyio.CapacityLimiter(2)

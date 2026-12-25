@@ -27,7 +27,11 @@
 	# /api/* does not match /api, so match both. Path is passed through unchanged.
 	@api path /api /api/*
 	handle @api {
-		# No compression here and no buffering: SSE-safe.
+		# Only JSON. Chat streams text/event-stream, which must reach the browser piece by piece.
+		encode zstd gzip {
+			match header Content-Type application/json*
+		}
+		# No buffering, for the same reason.
 		reverse_proxy api:8000 {
 			flush_interval -1
 		}
