@@ -112,12 +112,18 @@ Production runs `37ce52a` (image tag `sha-37ce52a`). Compared with it:
 
 ## Rolling back a bad deploy
 
-On the server, with the tag of the last good release (`grep ^PREVIOUS_IMAGE_TAG= .env`; for the
-Phase 8 release it is `sha-f200a3a`):
+If a new version does not start within 4 minutes, `deploy.sh` starts the one before it by itself
+and the CI job fails. `.env` then names the old version, and there is nothing to roll back.
+
+If the new version runs but is wrong, or the smoke test fails, go back by hand on the server, with
+the tag of the last good release (`grep ^PREVIOUS_IMAGE_TAG= .env`; for the release after Phase 8 it is
+`sha-0b2705b`, the Phase 8 release):
 
 ```
-cd /srv/ranker && SKIP_MIGRATE=1 IMAGE_TAG=sha-f200a3a ./deploy.sh
+cd /srv/ranker && SKIP_MIGRATE=1 IMAGE_TAG=sha-0b2705b ./deploy.sh
 ```
+
+To go back to before Phase 8, use `sha-f200a3a`.
 
 This replaces the API, worker and web together. **Migrations are not rolled back** by any script,
 and an old image stops at a migration it does not know, which is why `SKIP_MIGRATE=1` is needed.

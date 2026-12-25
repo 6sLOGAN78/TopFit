@@ -81,6 +81,8 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   // The cursor the API refused. Marking a job as gone clears the query's own error.
   const [refused, setRefused] = useState<string | number>();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // Undo was pressed before the action was saved. It is sent afterwards, so the two stay in order.
+  const undoNext = useRef(false);
   const isUndo = ({ action }: Interaction) =>
     action === "unskip" || action === (saved ? "save" : "unsave");
   /** A page still loading was started from the old list and would bring the job back. */
@@ -116,6 +118,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
       return { ...before, loading };
     },
     onError: (_, { body }, before) => {
+      undoNext.current = false; // The job is back already.
       mark(body.job_id, isUndo(body));
       setLast(before?.last);
       setRestored(before?.restored);
@@ -130,6 +133,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
         queryKey: ["private", "jobs", owner, saved ? "feed" : "saved"],
       });
       setAnnouncement(undone ? "" : (DONE[body.action] ?? ""));
+      if (undoNext.current) undo(body);
     },
   });
 
@@ -172,6 +176,7 @@ export function JobList({ saved = false }: { saved?: boolean }) {
     setLast(undefined);
     setRestored(undefined);
     setRefused(undefined);
+    undoNext.current = false;
     mutation.reset();
     headingRef.current?.focus();
     void client.resetQueries({ queryKey, exact: true });
@@ -179,6 +184,11 @@ export function JobList({ saved = false }: { saved?: boolean }) {
   function submit(body: Interaction) {
     setAnnouncement("");
     mutation.mutate({ body });
+  }
+  function undo(done: Interaction) {
+    undoNext.current = false;
+    const action = REVERSE[done.action as keyof typeof REVERSE];
+    submit({ ...done, action, reason: null });
   }
   return (
     <div className="mx-auto flex w-full max-w-[848px] flex-col gap-4 px-4 py-8 md:px-6">
@@ -245,7 +255,6 @@ export function JobList({ saved = false }: { saved?: boolean }) {
           ) : null;
         if (job.gone) {
           if (last?.job_id !== job.id) return null;
-          const action = REVERSE[last.action as keyof typeof REVERSE];
           return (
             <div
               key={`undo-${job.id}`}
@@ -257,11 +266,9 @@ export function JobList({ saved = false }: { saved?: boolean }) {
                   ref={focusOnMount}
                   className="h-11"
                   variant="outline"
-                  // Not `disabled`: the button has the focus while the request runs.
-                  aria-disabled={mutation.isPending}
                   onClick={() => {
-                    if (mutation.isPending) return;
-                    submit({ ...last, action, reason: null });
+                    if (mutation.isPending) undoNext.current = true;
+                    else undo(last);
                   }}
                 >
                   Undo

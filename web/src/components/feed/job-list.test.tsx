@@ -175,7 +175,7 @@ it("shows a save at once and takes it back when it fails", async () => {
   await u.click((await screen.findAllByText("Save"))[1]);
   await focused(undoButton);
   expect(cards()).toEqual([1, 3]);
-  // Not confirmed yet, so it is not read aloud and cannot be undone.
+  // Not confirmed yet, so it is not read aloud, and Undo waits. After a failure it is not needed.
   expect(status()).toBe("");
   await u.click(undoButton());
   expect(api.post).toHaveBeenCalledTimes(1);
@@ -183,6 +183,23 @@ it("shows a save at once and takes it back when it fails", async () => {
   await focused(() => screen.getByRole("button", { name: "Retry" }));
   expect(cards()).toEqual([1, 2, 3]);
   expect(screen.queryByText("Undo")).toBeNull();
+  expect(api.post).toHaveBeenCalledTimes(1);
+});
+it("sends an early Undo once the save is stored", async () => {
+  let finish: (value: unknown) => void = () => {};
+  api.feed.mockResolvedValueOnce(page([1, 2, 3]));
+  api.post
+    .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    .mockResolvedValue({});
+  const u = show();
+  await u.click((await screen.findAllByText("Save"))[1]);
+  await focused(undoButton);
+  await u.click(undoButton());
+  expect(bodies().map((b) => b.action)).toEqual(["save"]);
+  finish({});
+  await focused(() => card(2));
+  expect(cards()).toEqual([1, 2, 3]);
+  expect(bodies().map((b) => b.action)).toEqual(["save", "unsave"]);
 });
 it("keeps a removed job away when more jobs load", async () => {
   let more: (value: unknown) => void = () => {};
