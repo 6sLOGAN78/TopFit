@@ -10,7 +10,11 @@ This is a shared dynamic-DNS subdomain. Caddy serves the website and the API fro
 
 Try "backend roles in Bengaluru, Python, at least ₹10 LPA, remote is fine" in the chat. No account is needed.
 
-**Demo video (1:51):** [topfit-demo.mp4](https://github.com/6sLOGAN78/TopFit/releases/download/demo-2026-12-25/topfit-demo.mp4). The resume in it is made up.
+[![TopFit: find open jobs that fit you](https://github.com/6sLOGAN78/TopFit/releases/download/video-2026-12-25/topfit-video.jpg)](https://github.com/6sLOGAN78/TopFit/releases/download/video-2026-12-25/topfit-video.mp4)
+
+**Video (25 seconds):** [topfit-video.mp4](https://github.com/6sLOGAN78/TopFit/releases/download/video-2026-12-25/topfit-video.mp4). Music: "Happy Beats & Business Moves Vol. 12" by [Sascha Ende](https://ende.app), CC BY 4.0, shortened.
+
+**Longer demo (1:51), in the older design:** [topfit-demo.mp4](https://github.com/6sLOGAN78/TopFit/releases/download/demo-2026-12-25/topfit-demo.mp4). The resume in it is made up.
 
 ## Architecture
 
