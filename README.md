@@ -69,7 +69,7 @@ This is a shared dynamic-DNS subdomain. Caddy serves the website and the API fro
 
 ![The home page, with a search box and a pile of job cards](docs/images/home.jpg)
 
-![A section of the home page where every dot is one open job](docs/images/dots.jpg)
+![A globe on the home page where every dot is one open job, with the remote jobs lit in yellow](docs/images/dots.jpg)
 
 ![The home page and search results at phone size](docs/images/phone.jpg)
 
